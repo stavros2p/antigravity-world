@@ -23,7 +23,7 @@ namespace AntigravityWorld
 {
     internal static partial class App
     {
-        internal const string AppVersion = "1.0.19";
+        internal const string AppVersion = "1.0.20";
         internal static readonly object FileLock = new object();
         internal static readonly object StateLock = new object();
         internal static readonly object CacheLock = new object();
@@ -765,10 +765,11 @@ namespace AntigravityWorld
                 lock (StateLock)
                 {
                     var mem = LoadJsonFile(MemoriesPath);
+                    if (reqObj.ContainsKey("notes") && reqObj["notes"] != null) mem["notes"] = reqObj["notes"];
                     if (reqObj.ContainsKey("score") && reqObj["score"] != null) mem["score"] = reqObj["score"];
                     if (reqObj.ContainsKey("mood") && !string.IsNullOrEmpty(Str(reqObj, "mood"))) mem["mood"] = Str(reqObj, "mood");
                     if (reqObj.ContainsKey("addNote") && !string.IsNullOrEmpty(Str(reqObj, "addNote"))) SaveMemoryFact(Str(reqObj, "addNote"));
-                    if (reqObj.ContainsKey("score") || reqObj.ContainsKey("mood")) SaveJsonFile(MemoriesPath, mem);
+                    if (reqObj.ContainsKey("notes") || reqObj.ContainsKey("score") || reqObj.ContainsKey("mood")) SaveJsonFile(MemoriesPath, mem);
                 }
                 SendJson(stream, GetStatePayload());
                 return;
