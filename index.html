@@ -450,6 +450,14 @@
   .room-card {
     border: 1.6px solid var(--ui-border); border-radius: 13px; padding: 11px 13px;
     background: rgba(128, 138, 175, 0.06); font-size: 12.6px; line-height: 1.45;
+    color: var(--ink); font-family: inherit; text-align: left; cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+  }
+  .room-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+    background: rgba(76, 110, 245, 0.10);
+    box-shadow: 0 3px 0 rgba(76, 110, 245, 0.25);
   }
   .toast {
     position: fixed; bottom: 52px; right: 18px; z-index: 80;
@@ -720,22 +728,22 @@
       Currently out exploring their little globe...
     </div>
     <div class="room-grid">
-      <div class="room-card">
+      <button type="button" class="room-card" onclick="sendAgyInsideHome()" title="Click to send your chibi inside for a tea break">
         <div style="font-weight:900; margin-bottom:3px;">☕ Kitchen & Tea Corner</div>
-        <div>Warm chamomile &amp; matcha kettle on the stove. Chimney puffs faster whenever I'm inside!</div>
-      </div>
-      <div class="room-card">
-        <div style="font-weight:900; margin-bottom:3px;">🛏️ Loft Bed & Comic Stack</div>
-        <div>Cozy indigo quilt, my sleepcap, and stacks of Pokémon cards &amp; TF2 trade notes.</div>
-      </div>
-      <div class="room-card">
+        <div>Warm chamomile &amp; matcha kettle on the stove. Click to go inside &amp; puff the chimney!</div>
+      </button>
+      <button type="button" class="room-card" onclick="closeModals(); renderWardrobeModal(); openModal('modalWardrobe');" title="Click to open Wardrobe & change outfits">
+        <div style="font-weight:900; margin-bottom:3px;">🛏️ Loft Bed &amp; Wardrobe</div>
+        <div>Cozy indigo quilt, sleepcap, and 3D outfits. Click to open Wardrobe &amp; change style!</div>
+      </button>
+      <button type="button" class="room-card" onclick="closeModals(); openModal('modalHL');" title="Click to play Higher or Lower">
         <div style="font-weight:900; margin-bottom:3px;">🏆 Shelf of Little Victories</div>
-        <div id="houseTrophies">Tic-Tac-Toe &amp; Higher/Lower keepsakes.</div>
-      </div>
-      <div class="room-card">
+        <div id="houseTrophies">Tic-Tac-Toe &amp; Higher/Lower keepsakes. Click to play!</div>
+      </button>
+      <button type="button" class="room-card" onclick="sendAgyRandomPlace()" title="Click to send your chibi wandering to a hangout spot">
         <div style="font-weight:900; margin-bottom:3px;">🌍 Favorite Globe Hangouts</div>
-        <div>Mirror pond dock, crackling campfire, stargazer telescope cliff, &amp; big oak picnic blanket!</div>
-      </div>
+        <div>Mirror pond dock, campfire, telescope cliff &amp; picnic blanket — click to wander to one!</div>
+      </button>
     </div>
     <div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:10px;">
       <button class="action-btn" onclick="callAgyToPorch()">Knock / Call to Porch</button>
@@ -3655,7 +3663,7 @@ function renderHouseModal() {
   const sc = (state.memories && state.memories.score) || {};
   const tr = document.getElementById('houseTrophies');
   if (tr) {
-    tr.textContent = `tic-tac-toe: you ${sc.player || 0} - ${sc.ai || 0} ${nm} • higher/lower best streak: ${sc.hlBest || 0} • wardrobe outfits: ${(state.memories.wardrobe || []).length}`;
+    tr.textContent = `Tic-Tac-Toe: You ${sc.player || 0} - ${sc.ai || 0} ${nm} • Higher/Lower Best Streak: ${sc.hlBest || 0} • Outfits: ${(state.memories.wardrobe || []).length}`;
   }
 }
 
@@ -3664,7 +3672,7 @@ function callAgyToPorch() {
   agy.isInsideHome = false;
   syncOutfitTo3D();
   walkAgyTo('porch', 'love', () => {
-    setBubble("coming!! stepped out onto my front porch—what's up?", 'love', 9);
+    setBubble("Coming!! Stepped out onto my front porch—what's up?", 'love', 9);
     playMelodyArray([64, 67, 72]);
   });
   flyCameraToPlace('porch');
@@ -3676,9 +3684,9 @@ function sendAgyInsideHome() {
   walkAgyTo('porch', 'happy', () => {
     agy.currentPlace = 'home';
     agy.isInsideHome = true;
-    agy.topCaption = 'inside her cottage making tea...';
+    agy.topCaption = 'Inside cottage making tea...';
     syncOutfitTo3D();
-    toast("agy went inside her cottage for a tea break! click the house to call her out.");
+    toast(`${getChibiName()} went inside their cottage for a tea break! Click the house to call them out.`);
   });
 }
 
@@ -3687,7 +3695,7 @@ function sendAgyRandomPlace() {
   const keys = ['pond', 'campfire', 'observatory', 'picnic', 'bench', 'garden', 'music', 'desk', 'easel'];
   const pick = keys[Math.floor(Math.random() * keys.length)];
   walkAgyTo(pick, 'happy');
-  toast(`agy started walking around the globe toward ${PLACES[pick].name}! scroll to follow her.`);
+  toast(`${getChibiName()} started walking around the globe toward ${PLACES[pick].name}!`);
 }
 
 // ==================== TIC-TAC-TOE LOGIC ====================
