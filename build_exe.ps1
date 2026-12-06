@@ -45,11 +45,15 @@ if (Test-Path $IconPath) {
   $cscArgs += "/win32icon:$IconPath"
 }
 
-foreach ($asset in @("index.html", "world.ico")) {
+foreach ($asset in @("index.html", "world.ico", "hl_catalog.json")) {
   $ap = Join-Path $Root $asset
   if (Test-Path $ap) {
     $cscArgs += "/resource:$ap,$asset"
   }
+}
+$threeJs = Join-Path $Root "data\three.min.js"
+if (Test-Path $threeJs) {
+  $cscArgs += "/resource:$threeJs,three.min.js"
 }
 
 $csFiles = Get-ChildItem (Join-Path $Root "src") -Filter "*.cs" | Sort-Object Name | ForEach-Object { $_.FullName }

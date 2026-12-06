@@ -7049,7 +7049,7 @@ function drawCrowdChibisOverlay(ink, paper) {
   const now = performance.now();
   crowdAgents.forEach(ca => {
     const p = projectWorldToOverlay(ca.posU.clone().multiplyScalar(R_GLOBE + 1.48));
-    if (!p) continue;
+    if (!p) return;
     octx.font = 'bold 11.5px "Segoe UI", "Trebuchet MS", sans-serif';
     const label = (ca.prof && ca.prof.miiName) ? ca.prof.miiName : 'visitor';
     const lw = octx.measureText(label).width + 14;
