@@ -677,21 +677,38 @@ def resolve_in_world_song(query):
         artist = (d0.get("artist") or {}).get("name", "")
         album_art = (d0.get("album") or {}).get("cover_medium", "")
         preview = d0.get("preview", "")
-    yt_ids = []
-    try:
-        _, _, raw_b = http_get_bytes("https://www.youtube.com/results?search_query=" + urllib.parse.quote(f"{artist} {track} audio".strip()), timeout=8)
-        for m in re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', raw_b.decode("utf-8", errors="ignore")):
-            if m not in yt_ids:
-                yt_ids.append(m)
-                if len(yt_ids) >= 8:
-                    break
-    except Exception:
-        pass
+    base_q = f"{artist} {track}".strip() if artist and track != q else q
+    raw_ids = []
+    for sfx in (" lyrics", " audio"):
+        try:
+            _, _, raw_b = http_get_bytes("https://www.youtube.com/results?search_query=" + urllib.parse.quote(base_q + sfx), timeout=6)
+            for m in re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', raw_b.decode("utf-8", errors="ignore")):
+                if m not in raw_ids:
+                    raw_ids.append(m)
+                    if len(raw_ids) >= 12:
+                        break
+        except Exception:
+            pass
+        if len(raw_ids) >= 10:
+            break
+    embed_ids, rest_ids = [], []
+    chk = 0
+    for vid in raw_ids:
+        if chk < 5 and len(embed_ids) < 3:
+            chk += 1
+            st_o, _, _ = http_get_bytes("https://www.youtube.com/oembed?url=" + urllib.parse.quote(f"https://www.youtube.com/watch?v={vid}") + "&format=json", timeout=2)
+            if st_o == 200:
+                embed_ids.append(vid)
+                continue
+        rest_ids.append(vid)
+    yt_ids = embed_ids + rest_ids
     if not yt_ids and not preview:
         return {"ok": False, "error": f"Could not find stream for '{q}'"}
     return {
         "ok": True, "source": "world_player", "display": f"{artist} — {track}" if artist else track,
-        "track": track, "artist": artist, "albumArt": album_art, "videoIds": yt_ids, "previewUrl": preview,
+        "track": track, "artist": artist, "albumArt": album_art,
+        "ytIds": yt_ids, "videoIds": yt_ids,
+        "fallbackAudioUrl": preview, "previewUrl": preview,
     }
 
 

@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="referrer" content="strict-origin-when-cross-origin" />
 <title>Antigravity's Little Globe</title>
 <style>
   :root {
@@ -1020,7 +1021,7 @@
         <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:200px;">
           <img id="worldAlbumArt" src="" alt="" style="width:46px;height:46px;border:1.6px solid var(--ink);border-radius:5px;object-fit:cover;display:none;" />
           <div>
-            <div style="font-size:12.5px; color:var(--ink-soft); font-weight:700;" id="spStatusBadge">Plays right inside Antigravity World (no Spotify needed)</div>
+            <div style="font-size:12.5px; color:var(--ink-soft); font-weight:700;" id="spStatusBadge">Plays full songs free (no Spotify Premium needed)</div>
             <div style="font-weight:900; font-size:16.5px; margin-top:2px;" id="spModalTrack">Not playing right now</div>
           </div>
         </div>
@@ -1028,7 +1029,8 @@
           <button class="action-btn secondary" onclick="spCmd('prev')" title="Previous track">⏮</button>
           <button class="action-btn secondary" id="btnWorldPlayPause" onclick="spCmd('toggle')" title="Play / Pause">⏯</button>
           <button class="action-btn secondary" onclick="stopInWorldMusic()" title="Stop">⏹</button>
-          <button class="action-btn secondary" onclick="spCmd('next')" title="Next / Try next stream">⏭</button>
+          <button class="action-btn secondary" onclick="spCmd('next')" title="Next / Switch stream">⏭</button>
+          <button class="action-btn secondary" onclick="tryAltFullStream()" title="Try next full-length stream" style="font-size:11.5px; padding:6px 9px;">↻ Alt</button>
         </div>
       </div>
 
@@ -5930,7 +5932,7 @@ document.body.appendChild(worldAudioEl);
 
 const worldYtHost = document.createElement('div');
 worldYtHost.id = 'worldYtHost';
-worldYtHost.style.cssText = 'position:fixed;bottom:4px;left:4px;width:180px;height:102px;opacity:0.004;pointer-events:none;overflow:hidden;z-index:0;';
+worldYtHost.style.cssText = 'position:fixed;bottom:4px;left:4px;width:220px;height:200px;opacity:0.004;pointer-events:none;overflow:hidden;z-index:0;';
 document.body.appendChild(worldYtHost);
 
 window.onYouTubeIframeAPIReady = function() {
@@ -6006,8 +6008,8 @@ function updateMusicOverlayUI() {
     }
     if (mTrack) mTrack.textContent = (inWorldNow.paused ? '❚❚ ' : '♪ ') + inWorldNow.display;
     if (mBadge) mBadge.textContent = inWorldNow.mode === 'preview'
-      ? 'in-world audio preview • use volume mixer below'
-      : 'playing full song inside antigravity world • mixer active';
+      ? '30s preview fallback • click ↻ Alt to try another full stream'
+      : 'Playing full song for free • no Spotify Premium needed';
     if (artEl) {
       if (inWorldNow.albumArt) { artEl.src = inWorldNow.albumArt; artEl.style.display = 'block'; }
       else artEl.style.display = 'none';
@@ -6020,7 +6022,7 @@ function updateMusicOverlayUI() {
   } else {
     if (pill) pill.style.display = 'none';
     if (mTrack) mTrack.textContent = 'not playing right now';
-    if (mBadge) mBadge.textContent = 'plays right inside antigravity world (no spotify needed)';
+    if (mBadge) mBadge.textContent = 'Plays full songs free (no Spotify Premium needed)';
     if (artEl) artEl.style.display = 'none';
   }
 
@@ -6059,7 +6061,20 @@ worldAudioEl.onended = () => {
   updateMusicOverlayUI();
 };
 
+let ytCandidateWatchdog = null;
+function clearYtWatchdog() {
+  if (ytCandidateWatchdog) { clearTimeout(ytCandidateWatchdog); ytCandidateWatchdog = null; }
+}
+function tryAltFullStream() {
+  if (!inWorldNow.ytIds || inWorldNow.ytIds.length === 0) {
+    toast('No alternate stream available for this track.');
+    return;
+  }
+  const nextIdx = (inWorldNow.ytIdx + 1) % inWorldNow.ytIds.length;
+  launchYtCandidate(nextIdx);
+}
 function launchYtCandidate(idx) {
+  clearYtWatchdog();
   if (!inWorldNow.ytIds || idx >= inWorldNow.ytIds.length) {
     playFallbackAudio();
     return;
@@ -6069,15 +6084,22 @@ function launchYtCandidate(idx) {
   const vid = inWorldNow.ytIds[idx];
   if (!window.YT || !window.YT.Player || !ytApiReady) {
     pendingYtStart = true;
-    // If YouTube script is blocked/offline, fall back gracefully after 2.6s
     setTimeout(() => {
       if (pendingYtStart && !ytApiReady) {
         pendingYtStart = false;
         playFallbackAudio();
       }
-    }, 2600);
+    }, 6000);
     return;
   }
+
+  ytCandidateWatchdog = setTimeout(() => {
+    if (inWorldNow.mode === 'youtube' && !inWorldNow.paused && inWorldNow.ytIdx === idx) {
+      let pSt = -1;
+      try { if (ytPlayer && typeof ytPlayer.getPlayerState === 'function') pSt = ytPlayer.getPlayerState(); } catch {}
+      if (pSt !== 1) launchYtCandidate(idx + 1);
+    }
+  }, 5000);
 
   try {
     if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
@@ -6087,8 +6109,8 @@ function launchYtCandidate(idx) {
     }
     worldYtHost.innerHTML = '<div id="worldYtInner"></div>';
     ytPlayer = new YT.Player('worldYtInner', {
-      width: '180', height: '102', videoId: vid,
-      playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, origin: window.location.origin },
+      width: '220', height: '200', videoId: vid,
+      playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, enablejsapi: 1, origin: window.location.origin },
       events: {
         onReady: (ev) => {
           saveAndApplyMixer();
@@ -6096,31 +6118,37 @@ function launchYtCandidate(idx) {
         },
         onStateChange: (ev) => {
           if (ev.data === YT.PlayerState.PLAYING) {
+            clearYtWatchdog();
             inWorldNow.isPlaying = true;
             inWorldNow.paused = false;
             saveAndApplyMixer();
             updateMusicOverlayUI();
           } else if (ev.data === YT.PlayerState.PAUSED) {
+            clearYtWatchdog();
             inWorldNow.isPlaying = false;
             inWorldNow.paused = true;
             updateMusicOverlayUI();
           } else if (ev.data === YT.PlayerState.ENDED) {
+            clearYtWatchdog();
             inWorldNow.isPlaying = false;
             inWorldNow.paused = false;
             updateMusicOverlayUI();
           }
         },
         onError: () => {
+          clearYtWatchdog();
           launchYtCandidate(inWorldNow.ytIdx + 1);
         }
       }
     });
   } catch (e) {
+    clearYtWatchdog();
     playFallbackAudio();
   }
 }
 
 function stopInWorldMusic() {
+  clearYtWatchdog();
   pendingYtStart = false;
   inWorldNow.isPlaying = false;
   inWorldNow.paused = false;
@@ -6137,9 +6165,9 @@ function startInWorldTrack(res, recordHistory = true) {
   inWorldNow.track = res.track || inWorldNow.display;
   inWorldNow.artist = res.artist || '';
   inWorldNow.albumArt = res.albumArt || '';
-  inWorldNow.ytIds = Array.isArray(res.ytIds) ? res.ytIds : [];
+  inWorldNow.ytIds = Array.isArray(res.ytIds) ? res.ytIds : (Array.isArray(res.videoIds) ? res.videoIds : []);
   inWorldNow.ytIdx = 0;
-  inWorldNow.fallbackAudioUrl = res.fallbackAudioUrl || '';
+  inWorldNow.fallbackAudioUrl = res.fallbackAudioUrl || res.previewUrl || '';
   inWorldNow.isPlaying = true;
   inWorldNow.paused = false;
 

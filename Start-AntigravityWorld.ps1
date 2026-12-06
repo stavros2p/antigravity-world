@@ -640,19 +640,40 @@ function Resolve-InWorldSong([string]$query) {
     } catch {}
   }
 
-  $searchPhrase = $(if ($artist -and $track -and ($track -ne $q)) { "$artist $track audio" } else { "$q audio" })
-  $ytIds = New-Object System.Collections.ArrayList
-  try {
-    $ytHtml = $Http.GetStringAsync("https://www.youtube.com/results?search_query=$([Uri]::EscapeDataString($searchPhrase))").GetAwaiter().GetResult()
-    $matches = [regex]::Matches($ytHtml, '"videoId":"([A-Za-z0-9_-]{11})"')
-    foreach ($m in $matches) {
-      $vid = [string]$m.Groups[1].Value
-      if (-not $ytIds.Contains($vid)) {
-        [void]$ytIds.Add($vid)
-        if ($ytIds.Count -ge 8) { break }
+  $baseQ = $(if ($artist -and $track -and ($track -ne $q)) { "$artist $track" } else { "$q" })
+  $rawIds = New-Object System.Collections.ArrayList
+  foreach ($sfx in @(" lyrics", " audio")) {
+    try {
+      $ytHtml = $Http.GetStringAsync("https://www.youtube.com/results?search_query=$([Uri]::EscapeDataString($baseQ + $sfx))").GetAwaiter().GetResult()
+      $matches = [regex]::Matches($ytHtml, '"videoId":"([A-Za-z0-9_-]{11})"')
+      foreach ($m in $matches) {
+        $vid = [string]$m.Groups[1].Value
+        if (-not $rawIds.Contains($vid)) {
+          [void]$rawIds.Add($vid)
+          if ($rawIds.Count -ge 12) { break }
+        }
       }
+    } catch {}
+    if ($rawIds.Count -ge 10) { break }
+  }
+  $embedIds = New-Object System.Collections.ArrayList
+  $restIds = New-Object System.Collections.ArrayList
+  $chk = 0
+  foreach ($vid in $rawIds) {
+    $added = $false
+    if ($chk -lt 5 -and $embedIds.Count -lt 3) {
+      $chk++
+      try {
+        $cts = New-Object System.Threading.CancellationTokenSource(1400)
+        $oe = $Http.GetAsync("https://www.youtube.com/oembed?url=$([Uri]::EscapeDataString('https://www.youtube.com/watch?v=' + $vid))&format=json", $cts.Token).GetAwaiter().GetResult()
+        if ($oe.IsSuccessStatusCode) { [void]$embedIds.Add($vid); $added = $true }
+      } catch {}
     }
-  } catch {}
+    if (-not $added) { [void]$restIds.Add($vid) }
+  }
+  $ytIds = New-Object System.Collections.ArrayList
+  foreach ($v in $embedIds) { [void]$ytIds.Add($v) }
+  foreach ($v in $restIds) { [void]$ytIds.Add($v) }
 
   if ($ytIds.Count -eq 0 -and -not $fallbackUrl) {
     return @{ ok = $false; error = "Could not find an audio stream for '$q' right now." }
@@ -668,7 +689,9 @@ function Resolve-InWorldSong([string]$query) {
     display = $display
     albumArt = $albumArt
     ytIds = $ytIds.ToArray()
+    videoIds = $ytIds.ToArray()
     fallbackAudioUrl = $fallbackUrl
+    previewUrl = $fallbackUrl
   }
 }
 
