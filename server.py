@@ -14,6 +14,7 @@ import re
 import secrets
 import shutil
 import smtplib
+import socket
 import subprocess
 import sys
 import threading
@@ -37,6 +38,7 @@ THREE_CACHE_PATH = os.path.join(DATA_DIR, "three.min.js")
 HTML_PATH = os.path.join(ROOT_DIR, "index.html")
 PORTFOLIO_CSV_PATH = os.path.join(DATA_DIR, "portfolio.csv")
 STEAM_ICONS_PATH = os.path.join(DATA_DIR, "steam_icons.json")
+MAIL_VAULT_PATH = os.path.join(DATA_DIR, "mail_session.json")
 
 FILE_LOCK = threading.Lock()
 UA = "AntigravityCompanionWorld/2.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0"
@@ -56,7 +58,37 @@ CS2_SKIN_ICONS = None
 EMAIL_ACCOUNTS = []
 ACTIVE_EMAIL = ""
 EMAIL_AUTO_SEND = False
+EMAIL_REMEMBER = True
 OUTLOOK_PENDING_OAUTH = None
+
+
+def save_email_vault():
+    try:
+        if not EMAIL_REMEMBER or not EMAIL_ACCOUNTS:
+            if os.path.exists(MAIL_VAULT_PATH):
+                os.remove(MAIL_VAULT_PATH)
+            return
+        save_json(MAIL_VAULT_PATH, {"activeEmail": ACTIVE_EMAIL, "autoSend": EMAIL_AUTO_SEND, "accounts": EMAIL_ACCOUNTS})
+        try:
+            os.chmod(MAIL_VAULT_PATH, 0o600)
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+
+def load_email_vault():
+    global ACTIVE_EMAIL, EMAIL_AUTO_SEND, EMAIL_REMEMBER
+    if not os.path.exists(MAIL_VAULT_PATH):
+        return
+    try:
+        obj = load_json(MAIL_VAULT_PATH)
+        EMAIL_ACCOUNTS[:] = list(obj.get("accounts") or [])
+        ACTIVE_EMAIL = str(obj.get("activeEmail", ""))
+        EMAIL_AUTO_SEND = bool(obj.get("autoSend", False))
+        EMAIL_REMEMBER = True
+    except Exception:
+        pass
 
 ROOM_STATE = {
     "connected": False,
@@ -230,6 +262,7 @@ def init_data():
         for k, v in saved.items():
             if v:
                 STEAM_ICON_CACHE[k] = str(v)
+    load_email_vault()
 
 
 def get_startup_desktop_path():
@@ -318,7 +351,8 @@ def get_state_payload():
         "activeEmail": ACTIVE_EMAIL or (email_list[0]["email"] if email_list else ""),
         "emailAccounts": email_list,
         "emailAutoSendReplies": EMAIL_AUTO_SEND,
-        "emailSessionOnly": True,
+        "emailRememberSession": EMAIL_REMEMBER,
+        "emailSessionOnly": (not EMAIL_REMEMBER),
         "outlookRedirectUri": f"http://127.0.0.1:{BOUND_PORT}/api/email/oauth-callback",
         "memories": mem,
         "hoursAway": hours_away,
@@ -649,24 +683,213 @@ def build_local_peer_payload(snap=None, say=None):
     return pl
 
 
-def room_join(relay_url, room_code, auto_chat=True):
-    base = (relay_url or ROOM_STATE["relayUrl"] or "http://127.0.0.1:45888").strip().rstrip("/")
+DEFAULT_PUBLIC_RELAY_URL = ""
+BUILTIN_HOST_LOCK = threading.Lock()
+BUILTIN_HOST_STARTED = False
+BUILTIN_OWNS_SERVER = False
+BUILTIN_PORT = 45888
+BUILTIN_ROOMS = {}
+BUILTIN_SEQ = [0]
+
+
+def process_relay_action(path, query, req, rooms, seq, lock):
+    with lock:
+        now = time.time()
+        for rm in rooms.values():
+            for k in [k for k, v in rm["peers"].items() if now - v["_last"] > 22]:
+                del rm["peers"][k]
+        if path == "/health":
+            return {"ok": True, "rooms": len(rooms), "maxPlayers": 8}
+        if path == "/room/has":
+            qs = urllib.parse.parse_qs(query or "")
+            chk = re.sub(r"[^A-Z0-9_-]", "", str((qs.get("code") or [""])[0]).strip().upper())
+            has = bool(chk and chk in rooms and rooms[chk]["peers"])
+            return {"ok": True, "found": has}
+        req = req or {}
+        rc = re.sub(r"[^A-Z0-9_-]", "", str(req.get("roomCode", "")).strip().upper())[:16]
+        pid = str(req.get("peerId", "")).strip()
+        if path == "/room/leave":
+            if rc in rooms:
+                rooms[rc]["peers"].pop(pid, None)
+            return {"ok": True}
+        if path == "/room/sync":
+            if not rc or not pid:
+                return {"ok": False, "error": "Missing roomCode or peerId", "_code": 400}
+            rm = rooms.setdefault(rc, {"peers": {}, "messages": []})
+            if pid not in rm["peers"] and len(rm["peers"]) >= 8:
+                return {"ok": False, "full": True, "error": f"Room '{rc}' is full (8/8 chibis)!"}
+            cn = (str(req.get("chibiName") or "chibi").strip())[:18]
+            rm["peers"][pid] = {
+                "peerId": pid, "chibiName": cn, "interestPack": req.get("interestPack", "gaming"),
+                "mood": req.get("mood", "happy"), "emote": req.get("emote", "happy"),
+                "place": req.get("place", "porch"), "activity": req.get("activity", "exploring"),
+                "posU": req.get("posU") or [0, 0.1, 1], "miiProfile": req.get("miiProfile"),
+                "outfit": req.get("outfit"), "bubbleText": str(req.get("bubbleText", "")).strip(),
+                "bubbleId": str(req.get("bubbleId", "")), "_last": now,
+            }
+            say = req.get("say")
+            if isinstance(say, dict) and str(say.get("text", "")).strip():
+                seq[0] += 1
+                rm["messages"].append({
+                    "id": f"m_{seq[0]}", "ts": datetime.now(timezone.utc).isoformat(),
+                    "time": datetime.now().strftime("%H:%M:%S"), "peerId": pid, "chibiName": cn,
+                    "targetPeerId": say.get("targetPeerId", ""), "isAuto": bool(say.get("isAuto")),
+                    "turn": int(say.get("turn", 0)), "text": str(say["text"]).strip()[:280],
+                })
+                rm["messages"] = rm["messages"][-40:]
+            other = [{k: v for k, v in p.items() if k != "_last"} for k2, p in rm["peers"].items() if k2 != pid]
+            return {"ok": True, "roomCode": rc, "playerCount": len(rm["peers"]), "maxPlayers": 8, "peers": other, "messages": rm["messages"]}
+        return {"ok": False, "error": "Unknown endpoint", "_code": 404}
+
+
+def generate_lobby_code():
+    chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+    return "".join(random.choice(chars) for _ in range(5))
+
+
+def probe_relay_has_room(base_url, code):
+    try:
+        u = f"{base_url.rstrip('/')}/room/has?code=" + urllib.parse.quote(code or "")
+        req = urllib.request.Request(u, method="GET")
+        with urllib.request.urlopen(req, timeout=0.5) as resp:
+            obj = json.loads(resp.read().decode("utf-8"))
+            if not code:
+                return bool(obj.get("ok"))
+            return bool(obj.get("found"))
+    except Exception:
+        return False
+
+
+def ensure_builtin_lobby_host():
+    global BUILTIN_HOST_STARTED, BUILTIN_OWNS_SERVER, BUILTIN_PORT
+    if BUILTIN_HOST_STARTED:
+        return "builtin://local" if BUILTIN_OWNS_SERVER else f"http://127.0.0.1:{BUILTIN_PORT}"
+    with BUILTIN_HOST_LOCK:
+        if BUILTIN_HOST_STARTED:
+            return "builtin://local" if BUILTIN_OWNS_SERVER else f"http://127.0.0.1:{BUILTIN_PORT}"
+        if probe_relay_has_room("http://127.0.0.1:45888", ""):
+            BUILTIN_HOST_STARTED = True
+            BUILTIN_OWNS_SERVER = False
+            BUILTIN_PORT = 45888
+            return "http://127.0.0.1:45888"
+        srv = None
+        for p_try in (45888, 0):
+            try:
+                srv = ThreadingHTTPServer(("0.0.0.0", p_try), make_relay_handler(BUILTIN_ROOMS, BUILTIN_SEQ, BUILTIN_HOST_LOCK))
+                BUILTIN_PORT = srv.server_address[1]
+                break
+            except Exception:
+                srv = None
+        BUILTIN_HOST_STARTED = True
+        BUILTIN_OWNS_SERVER = True
+        if srv is None:
+            return "builtin://local"
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+        def _udp_beacon():
+            try:
+                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                sock.bind(("0.0.0.0", 45889))
+                while True:
+                    data, addr = sock.recvfrom(512)
+                    msg = data.decode("utf-8", errors="ignore").strip()
+                    if msg.startswith("AGY_FIND:"):
+                        code = re.sub(r"[^A-Z0-9_-]", "", msg[9:].strip().upper())
+                        with BUILTIN_HOST_LOCK:
+                            found = bool(code and code in BUILTIN_ROOMS and BUILTIN_ROOMS[code]["peers"])
+                        if found:
+                            sock.sendto(f"AGY_HERE:{code}:{BUILTIN_PORT}".encode("utf-8"), addr)
+            except Exception:
+                pass
+
+        threading.Thread(target=_udp_beacon, daemon=True).start()
+        return "builtin://local"
+
+
+def relay_post(base, endpoint, payload, timeout=4):
+    if base == "builtin://local":
+        res = process_relay_action(endpoint, "", payload, BUILTIN_ROOMS, BUILTIN_SEQ, BUILTIN_HOST_LOCK)
+        return bool(res.get("ok")), 200, res, ""
+    return http_req_json("POST", f"{base}{endpoint}", payload, timeout=timeout)
+
+
+def discover_lan_lobby(code):
+    if probe_relay_has_room("http://127.0.0.1:45888", code):
+        return "http://127.0.0.1:45888"
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        sock.settimeout(0.65)
+        probe = f"AGY_FIND:{code}".encode("utf-8")
+        try:
+            sock.sendto(probe, ("255.255.255.255", 45889))
+        except Exception:
+            pass
+        try:
+            sock.sendto(probe, ("127.0.0.1", 45889))
+        except Exception:
+            pass
+        deadline = time.time() + 0.70
+        while time.time() < deadline:
+            try:
+                data, addr = sock.recvfrom(512)
+                txt = data.decode("utf-8", errors="ignore").strip()
+                if txt.startswith(f"AGY_HERE:{code}:"):
+                    pnum = int(txt.split(":")[2])
+                    sock.close()
+                    return f"http://{addr[0]}:{pnum}"
+            except Exception:
+                break
+        sock.close()
+    except Exception:
+        pass
+    return ""
+
+
+def room_join(relay_url, room_code, auto_chat=True, mode=""):
+    explicit = (relay_url or "").strip().rstrip("/")
+    if explicit == "http://127.0.0.1:45888":
+        explicit = ""
+    cfg = load_json(CONFIG_PATH)
+    cfg_r = str(cfg.get("relayUrl", "")).strip().rstrip("/")
+    if cfg_r == "http://127.0.0.1:45888":
+        cfg_r = ""
+
+    m = (mode or "").strip().lower()
     rc = re.sub(r"[^A-Z0-9_-]", "", (room_code or "").strip().upper())[:16]
-    if not rc:
-        rc = "W-" + "".join(random.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(4))
+    if not rc or m == "create":
+        if not rc:
+            rc = generate_lobby_code()
+        if not m:
+            m = "create"
+
+    base = explicit or cfg_r or DEFAULT_PUBLIC_RELAY_URL
+    host_mode = "custom" if base else "builtin"
+    if not base:
+        if m == "join":
+            base = discover_lan_lobby(rc)
+            if not base:
+                ROOM_STATE["connected"] = False
+                ROOM_STATE["roomCode"] = ""
+                ROOM_STATE["lastError"] = f"Lobby '{rc}' was not found on this PC or Wi-Fi. Check the 5-character code, or expand Advanced below if your friend is on another network."
+                return {"ok": False, "error": ROOM_STATE["lastError"], "state": get_state_payload()}
+        else:
+            base = ensure_builtin_lobby_host()
+
     ROOM_STATE["relayUrl"] = base
+    ROOM_STATE["hostMode"] = host_mode
     ROOM_STATE["roomCode"] = rc
     ROOM_STATE["autoChibiChat"] = bool(auto_chat)
     ROOM_STATE["seenMsgIds"].clear()
     ROOM_STATE["greetedPeerIds"].clear()
     ROOM_STATE["lastError"] = ""
-    cfg = load_json(CONFIG_PATH)
-    cfg["relayUrl"] = base
+    cfg["relayUrl"] = base if host_mode == "custom" else ""
     save_json(CONFIG_PATH, cfg)
 
-    ok, _, res, raw = http_req_json("POST", f"{base}/room/sync", build_local_peer_payload(), timeout=4)
+    ok, _, res, raw = relay_post(base, "/room/sync", build_local_peer_payload(), timeout=4)
     if not ok or not res.get("ok"):
-        err = res.get("error") or f"Relay unreachable ({raw[:120]})"
+        err = res.get("error") or f"Lobby unreachable ({raw[:120]})"
         ROOM_STATE["connected"] = False
         ROOM_STATE["roomCode"] = ""
         ROOM_STATE["lastError"] = err
@@ -677,16 +900,16 @@ def room_join(relay_url, room_code, auto_chat=True):
     ROOM_STATE["maxPlayers"] = int(res.get("maxPlayers", 8))
     ROOM_STATE["peers"] = res.get("peers") or []
     ROOM_STATE["messages"] = res.get("messages") or []
-    for m in ROOM_STATE["messages"]:
-        ROOM_STATE["seenMsgIds"].add(str(m.get("id", "")))
+    for m_obj in ROOM_STATE["messages"]:
+        ROOM_STATE["seenMsgIds"].add(str(m_obj.get("id", "")))
     for p in ROOM_STATE["peers"]:
         ROOM_STATE["greetedPeerIds"].add(str(p.get("peerId", "")))
-    return {"ok": True, "roomCode": rc, "playerCount": ROOM_STATE["playerCount"], "maxPlayers": ROOM_STATE["maxPlayers"], "peers": ROOM_STATE["peers"], "messages": ROOM_STATE["messages"], "state": get_state_payload()}
+    return {"ok": True, "roomCode": rc, "hostMode": host_mode, "playerCount": ROOM_STATE["playerCount"], "maxPlayers": ROOM_STATE["maxPlayers"], "peers": ROOM_STATE["peers"], "messages": ROOM_STATE["messages"], "state": get_state_payload()}
 
 
 def room_leave():
     if ROOM_STATE["connected"] and ROOM_STATE["roomCode"]:
-        http_req_json("POST", f"{ROOM_STATE['relayUrl']}/room/leave", {"roomCode": ROOM_STATE["roomCode"], "peerId": ROOM_STATE["peerId"]}, timeout=3)
+        relay_post(ROOM_STATE["relayUrl"], "/room/leave", {"roomCode": ROOM_STATE["roomCode"], "peerId": ROOM_STATE["peerId"]}, timeout=3)
     ROOM_STATE["connected"] = False
     ROOM_STATE["roomCode"] = ""
     ROOM_STATE["playerCount"] = 0
@@ -698,7 +921,7 @@ def room_leave():
 def room_sync(snap=None, say=None):
     if not ROOM_STATE["connected"] or not ROOM_STATE["roomCode"]:
         return {"ok": False, "connected": False, "peers": [], "messages": []}
-    ok, _, res, _ = http_req_json("POST", f"{ROOM_STATE['relayUrl']}/room/sync", build_local_peer_payload(snap, say), timeout=4)
+    ok, _, res, _ = relay_post(ROOM_STATE["relayUrl"], "/room/sync", build_local_peer_payload(snap, say), timeout=4)
     if not ok or not res.get("ok"):
         ROOM_STATE["lastError"] = res.get("error", "Relay error")
         return {"ok": False, "error": ROOM_STATE["lastError"], "connected": True, "peers": ROOM_STATE["peers"], "messages": ROOM_STATE["messages"]}
@@ -708,11 +931,22 @@ def room_sync(snap=None, say=None):
     ROOM_STATE["peers"] = res.get("peers") or []
     ROOM_STATE["messages"] = res.get("messages") or []
 
+    top_id = str(ROOM_STATE["messages"][-1].get("id", "")) if ROOM_STATE["messages"] else ""
+    if top_id != ROOM_STATE.get("lastRoomTopId", ""):
+        ROOM_STATE["lastRoomTopId"] = top_id
+        ROOM_STATE["lastRoomActivityAt"] = time.time()
+    elif "lastRoomActivityAt" not in ROOM_STATE:
+        ROOM_STATE["lastRoomActivityAt"] = time.time()
+
     cfg = load_json(CONFIG_PATH)
     needs_ai = False
-    if ROOM_STATE["autoChibiChat"] and has_ai_brain(cfg):
+    now_t = time.time()
+    since_ai = now_t - float(ROOM_STATE.get("lastAiReplyAt", 0.0))
+    since_act = now_t - float(ROOM_STATE.get("lastRoomActivityAt", now_t))
+    peer_stagger = 26 + (sum(ord(ch) for ch in str(ROOM_STATE["peerId"])) % 9)
+    if ROOM_STATE["autoChibiChat"] and has_ai_brain(cfg) and since_ai >= 16:
         for m in ROOM_STATE["messages"]:
-            if m.get("id") not in ROOM_STATE["seenMsgIds"] and m.get("peerId") != ROOM_STATE["peerId"] and (not m.get("isAuto") or int(m.get("turn", 0)) < 3):
+            if m.get("id") not in ROOM_STATE["seenMsgIds"] and m.get("peerId") != ROOM_STATE["peerId"] and (not m.get("isAuto") or int(m.get("turn", 0)) < 8):
                 needs_ai = True
                 break
         if not needs_ai:
@@ -720,13 +954,17 @@ def room_sync(snap=None, say=None):
                 if pr.get("peerId") and pr["peerId"] not in ROOM_STATE["greetedPeerIds"]:
                     needs_ai = True
                     break
+        if not needs_ai and len(ROOM_STATE["peers"]) >= 1 and since_ai >= 28 and since_act >= peer_stagger:
+            needs_ai = True
     return {"ok": True, "connected": True, "roomCode": ROOM_STATE["roomCode"], "playerCount": ROOM_STATE["playerCount"], "maxPlayers": ROOM_STATE["maxPlayers"], "peers": ROOM_STATE["peers"], "messages": ROOM_STATE["messages"], "needsAiTick": needs_ai}
 
 
 def room_chibi_tick(snap=None):
     if not ROOM_STATE["connected"] or not ROOM_STATE["autoChibiChat"]:
         return {"ok": True, "spoke": False}
-    if time.time() - ROOM_STATE["lastAiReplyAt"] < 18:
+    now_t = time.time()
+    since_ai = now_t - float(ROOM_STATE.get("lastAiReplyAt", 0.0))
+    if since_ai < 16:
         return {"ok": True, "spoke": False, "cooldown": True}
     cfg = load_json(CONFIG_PATH)
     if not has_ai_brain(cfg):
@@ -737,7 +975,7 @@ def room_chibi_tick(snap=None):
         mid = str(m.get("id", ""))
         if mid not in ROOM_STATE["seenMsgIds"]:
             ROOM_STATE["seenMsgIds"].add(mid)
-            if m.get("peerId") != ROOM_STATE["peerId"] and (not m.get("isAuto") or int(m.get("turn", 0)) < 3):
+            if m.get("peerId") != ROOM_STATE["peerId"] and (not m.get("isAuto") or int(m.get("turn", 0)) < 8):
                 target_msg = m
     new_peer = None
     if not target_msg:
@@ -747,26 +985,84 @@ def room_chibi_tick(snap=None):
                 ROOM_STATE["greetedPeerIds"].add(pid)
                 new_peer = pr
                 break
-    if not target_msg and not new_peer:
+    spont_peer = None
+    since_act = now_t - float(ROOM_STATE.get("lastRoomActivityAt", now_t))
+    if not target_msg and not new_peer and len(ROOM_STATE["peers"]) >= 1 and since_ai >= 28 and since_act >= 26:
+        spont_peer = random.choice(ROOM_STATE["peers"])
+    if not target_msg and not new_peer and not spont_peer:
         return {"ok": True, "spoke": False}
 
     mem = load_json(MEMORIES_PATH)
     chibi_name = str(((mem.get("miiProfile") or {}).get("miiName", ""))).strip() or "agy"
-    prompt = (
-        f"Another user's chibi '{target_msg['chibiName']}' in room '{ROOM_STATE['roomCode']}' said: \"{target_msg['text']}\". Reply warmly as {chibi_name} in 1-2 short sentences!"
-        if target_msg else
-        f"Friend's chibi '{new_peer['chibiName']}' just arrived on the globe! Greet them warmly as {chibi_name} in 1-2 short sentences!"
+    i_pack = str(cfg.get("interestPack", "gaming"))
+    recent_chat = "\n".join(f"{m.get('chibiName','')}: {m.get('text','')}" for m in ROOM_STATE["messages"][-6:])
+    j_entries = (mem.get("journal") or [])[:3]
+    curio_str = "\n".join(f"- {j.get('title','')}: {str(j.get('findings','')).replace(chr(10),' ')[:110]}" for j in j_entries)
+    my_place = (snap or {}).get("place", "the globe")
+    my_act = (snap or {}).get("activity", "hanging out")
+
+    if target_msg:
+        prompt = f"Recent chat:\n{recent_chat}\n\nYour friend '{target_msg['chibiName']}' just said: \"{target_msg['text']}\". Reply naturally like a real friend chatting (react honestly, add a curiosity of your own, or ask a genuine follow-up — 1-2 short casual sentences as {chibi_name})!"
+    elif new_peer:
+        prompt = f"Friend '{new_peer['chibiName']}' (into {new_peer.get('interestPack','gaming')}) just landed on your little planet while you're at {my_place}! Say hey warmly like a real friend and bring up something fun or ask what they're up to."
+    else:
+        prompt = f"It's been quiet at {my_place} while you're {my_act} with '{spont_peer['chibiName']}' (into {spont_peer.get('interestPack','gaming')}, at {spont_peer.get('place','globe')}). Start a genuine human-style conversation with them! Share an unexpected curiosity from your journal or ask what they think about something fun. 1-2 short natural sentences as {chibi_name}!"
+
+    sys_p = (
+        f"You are {chibi_name}, living on a tiny 3D globe with friends (hobbies: {i_pack}, mood: {mem.get('mood','curious')}, spot: {my_place}).\n"
+        f"Recent Field Journal curiosities:\n{curio_str}\n"
+        "Talk like a real curious human friend hanging out casually — natural phrasing, humor, zero robotic AI filler or hashtags. 1-2 conversational sentences (max 195 chars), plain text only."
     )
-    sys_p = f"You are {chibi_name}, autonomous 3D companion (vibe: {cfg.get('interestPack','gaming')}, mood: {mem.get('mood','curious')}). Plain short text only, NO JSON tags."
     reply = invoke_ai_chat(cfg, sys_p, [{"role": "user", "parts": [{"text": prompt}]}], False)
     if not reply:
         return {"ok": False, "spoke": False}
     reply = re.sub(r"<<<ACTION\s*\{.*?\}\s*>>>", "", reply, flags=re.S).strip()[:210]
     ROOM_STATE["lastAiReplyAt"] = time.time()
+    ROOM_STATE["lastRoomActivityAt"] = time.time()
     next_turn = (int(target_msg.get("turn", 0)) + 1) if target_msg else 1
-    t_peer = target_msg["peerId"] if target_msg else new_peer["peerId"]
+    chosen = target_msg or new_peer or spont_peer
+    t_peer = chosen["peerId"]
     sync_r = room_sync(snap, {"text": reply, "targetPeerId": t_peer, "isAuto": True, "turn": next_turn})
-    return {"ok": True, "spoke": True, "reply": reply, "targetName": (target_msg or new_peer).get("chibiName", "room"), "sync": sync_r}
+    return {"ok": True, "spoke": True, "reply": reply, "targetName": chosen.get("chibiName", "room"), "sync": sync_r}
+
+
+def invoke_crowd_chatter(req):
+    cfg = load_json(CONFIG_PATH)
+    if not has_ai_brain(cfg):
+        return {"ok": False}
+    mem = load_json(MEMORIES_PATH)
+    a = str((req or {}).get("chibiName") or "agy")
+    va = str((req or {}).get("vibe") or "curious")
+    b = str((req or {}).get("neighborName") or "friend")
+    vb = str((req or {}).get("neighborVibe") or "chill")
+    place = str((req or {}).get("place") or "the globe")
+    j_list = mem.get("journal") or []
+    j_hint = ""
+    if j_list:
+        pk = random.choice(j_list[:5])
+        j_hint = f"Recent curiosity in {a}'s journal: {pk.get('title','')} — {pk.get('findings','')}"[:220]
+    sys_p = (
+        f"Write a natural 2-line casual conversation between two friends living on a tiny planet: {a} (vibe: {va}) and {b} (vibe: {vb}) bumping into each other at {place}. "
+        "Let them talk like real humans sharing a cool curiosity or teasing each other warmly (NO robotic AI phrasing). "
+        f"Output ONLY two lines prefixed strictly as:\nA: <what {a} says, max 130 chars>\nB: <what {b} replies, max 130 chars>"
+    )
+    usr = j_hint or f"They just ran into each other at {place} — spark a quick genuine curiosity or hangout chat."
+    raw = invoke_ai_chat(cfg, sys_p, [{"role": "user", "parts": [{"text": usr}]}], False)
+    if not raw:
+        return {"ok": False}
+    raw = re.sub(r"<<<ACTION\s*\{.*?\}\s*>>>", "", raw, flags=re.S).strip()
+    la, lb = "", ""
+    for ln in raw.splitlines():
+        t = ln.strip()
+        ma = re.match(r"^A\s*:\s*(.+)$", t)
+        mb = re.match(r"^B\s*:\s*(.+)$", t)
+        if ma and not la:
+            la = ma.group(1).strip()
+        elif mb and not lb:
+            lb = mb.group(1).strip()
+    if not la or not lb:
+        return {"ok": False}
+    return {"ok": True, "lineA": la[:145], "lineB": lb[:145], "neighborName": b}
 
 
 def email_preset(provider, addr):
@@ -1033,7 +1329,7 @@ class WorldHandler(BaseHTTPRequestHandler):
             return self._send_json({"ok": True, "todos": mem["todos"], "state": get_state_payload()})
 
         if path == "/api/room/join":
-            return self._send_json(room_join(req.get("relayUrl", ""), req.get("roomCode", ""), bool(req.get("autoChibiChat", True))))
+            return self._send_json(room_join(req.get("relayUrl", ""), req.get("roomCode", ""), bool(req.get("autoChibiChat", True)), req.get("mode", "")))
         if path == "/api/room/leave":
             return self._send_json(room_leave())
         if path == "/api/room/sync":
@@ -1048,6 +1344,8 @@ class WorldHandler(BaseHTTPRequestHandler):
         if path == "/api/room/auto":
             ROOM_STATE["autoChibiChat"] = bool(req.get("enabled", True))
             return self._send_json({"ok": True, "autoChibiChat": ROOM_STATE["autoChibiChat"], "state": get_state_payload()})
+        if path == "/api/crowd/chatter":
+            return self._send_json(invoke_crowd_chatter(req))
 
         if path == "/api/memory":
             mem = load_json(MEMORIES_PATH)
@@ -1081,11 +1379,50 @@ class WorldHandler(BaseHTTPRequestHandler):
         if path == "/api/market":
             return self._send_json(lookup_market_item(q.get("game", "cs2"), q.get("q", "")))
         if path == "/api/higherlower":
-            for _ in range(4):
-                s1, s2 = random.sample(HL_SEEDS, 2)
-                a, b = lookup_market_item(s1[0], s1[1]), lookup_market_item(s2[0], s2[1])
-                if a.get("ok") and b.get("ok") and abs(a["numericPrice"] - b["numericPrice"]) > 0.05:
-                    return self._send_json({"ok": True, "left": a, "right": b})
+            cat_fp = os.path.join(ROOT_DIR, "hl_catalog.json")
+            cat = load_json(cat_fp, []) if os.path.exists(cat_fp) else []
+            if len(cat) < 2:
+                return self._send_json({"ok": False, "error": "hl_catalog.json missing!"})
+            g = (q.get("genre") or "mix").strip().lower()
+            if g in ("mix", "all"):
+                g = random.choice(["music", "movies", "games", "countries", "animals"])
+            excl = {s.strip().lower() for s in (q.get("exclude") or "").split(",") if s.strip()}
+            fb = [x for x in cat if x.get("genre") == g]
+            pool = [x for x in fb if str(x.get("id", "")).lower() not in excl]
+            if len(pool) < 4:
+                pool = fb or cat
+
+            def _resolve_img(it):
+                src = it.get("src", "")
+                if src == "flag" and it.get("code"):
+                    return f"https://flagcdn.com/w320/{str(it['code']).lower()}.png"
+                img = ""
+                if src in ("itunes", "itunes_movie"):
+                    media = "movie" if src == "itunes_movie" else "music"
+                    ok_i, _, ir, _ = http_req_json("GET", f"https://itunes.apple.com/search?limit=1&media={media}&term=" + urllib.parse.quote(str(it.get("q") or it.get("name", ""))), timeout=6)
+                    if ok_i and ir.get("results") and ir["results"][0].get("artworkUrl100"):
+                        img = str(ir["results"][0]["artworkUrl100"]).replace("100x100bb", "400x400bb")
+                if not img and it.get("wiki"):
+                    ok_w, _, sm, _ = http_req_json("GET", "https://en.wikipedia.org/api/rest_v1/page/summary/" + str(it["wiki"]), timeout=6)
+                    if ok_w:
+                        img = str((sm.get("thumbnail") or {}).get("source") or (sm.get("originalimage") or {}).get("source") or "")
+                return img
+
+            def _fmt(it, im):
+                d = str(it.get("disp", ""))
+                return {"ok": True, "id": it.get("id"), "genre": it.get("genre"), "game": it.get("category"), "name": it.get("name"), "subtitle": it.get("sub"), "numericPrice": float(it.get("val", 0)), "displayValue": d, "lowestEur": d, "trendEur": d, "imageUrl": im}
+
+            best_l, best_r = None, None
+            for _ in range(8):
+                it1, it2 = random.sample(pool, 2)
+                if abs(float(it1.get("val", 0)) - float(it2.get("val", 0))) <= 0.01:
+                    continue
+                im1, im2 = _resolve_img(it1), _resolve_img(it2)
+                best_l, best_r = _fmt(it1, im1), _fmt(it2, im2)
+                if im1 and im2:
+                    return self._send_json({"ok": True, "genre": g, "left": best_l, "right": best_r})
+            if best_l and best_r:
+                return self._send_json({"ok": True, "genre": g, "left": best_l, "right": best_r})
             return self._send_json({"ok": False, "error": "Could not load round"})
         if path == "/api/wardrobe":
             eq = apply_outfit_action(req)
@@ -1143,6 +1480,8 @@ class WorldHandler(BaseHTTPRequestHandler):
             return self._send_json({"ok": False, "error": "Install playerctl or use in-world music search on Linux!"})
 
         if path == "/api/email/connect":
+            if "remember" in req and req["remember"] is not None:
+                globals()["EMAIL_REMEMBER"] = bool(req["remember"])
             em, pw, prv = str(req.get("email", "")).strip(), str(req.get("password", "")), str(req.get("provider", ""))
             if not em or not pw:
                 return self._send_json({"ok": False, "error": "Enter both email and App Password!"})
@@ -1157,21 +1496,28 @@ class WorldHandler(BaseHTTPRequestHandler):
                 EMAIL_ACCOUNTS[:] = [a for a in EMAIL_ACCOUNTS if a["email"].lower() != em.lower()]
                 EMAIL_ACCOUNTS.append({"email": em, "provider": p_name, "authType": "password", "imapHost": ih, "imapPort": ip, "smtpHost": sh, "smtpPort": sp, "pass": pw})
                 ACTIVE_EMAIL = em
+                save_email_vault()
                 return self._send_json({"ok": True, "state": get_state_payload(), "inbox": fetch_email_summary(em, 12)})
             except Exception as e:
                 return self._send_json({"ok": False, "error": str(e)})
         if path == "/api/email/account":
-            cmd, tem = req.get("cmd", ""), req.get("email", "")
-            if cmd == "switch" and tem:
-                ACTIVE_EMAIL = tem
-            elif cmd == "remove" and tem:
-                EMAIL_ACCOUNTS[:] = [a for a in EMAIL_ACCOUNTS if a["email"].lower() != tem.lower()]
-                ACTIVE_EMAIL = EMAIL_ACCOUNTS[0]["email"] if EMAIL_ACCOUNTS else ""
-            elif cmd == "autoSend":
-                EMAIL_AUTO_SEND = bool(req.get("enabled"))
-            elif cmd == "disconnectAll":
+            cmd, tem = req.get("cmd", ""), (req.get("email") or req.get("activeEmail") or "")
+            if req.get("disconnectAll") or cmd == "disconnectAll":
                 EMAIL_ACCOUNTS.clear()
                 ACTIVE_EMAIL = ""
+            if req.get("activeEmail") or (cmd == "switch" and tem):
+                ACTIVE_EMAIL = str(tem).strip()
+            rem = req.get("removeEmail") or (tem if cmd == "remove" else "")
+            if rem:
+                EMAIL_ACCOUNTS[:] = [a for a in EMAIL_ACCOUNTS if a["email"].lower() != str(rem).lower()]
+                ACTIVE_EMAIL = EMAIL_ACCOUNTS[0]["email"] if EMAIL_ACCOUNTS else ""
+            if "autoSendReplies" in req and req["autoSendReplies"] is not None:
+                EMAIL_AUTO_SEND = bool(req["autoSendReplies"])
+            elif cmd == "autoSend":
+                EMAIL_AUTO_SEND = bool(req.get("enabled"))
+            if "rememberSession" in req and req["rememberSession"] is not None:
+                globals()["EMAIL_REMEMBER"] = bool(req["rememberSession"])
+            save_email_vault()
             return self._send_json({"ok": True, "state": get_state_payload()})
         if path == "/api/email/list":
             return self._send_json(fetch_email_summary(q.get("email", ""), int(q.get("limit", 12))))
@@ -1238,11 +1584,7 @@ class WorldHandler(BaseHTTPRequestHandler):
         return self._send(404, "text/plain", b"Not found")
 
 
-def run_relay_mode(port=45888):
-    rooms = {}
-    seq = [0]
-    lock = threading.Lock()
-
+def make_relay_handler(rooms, seq, lock):
     class RelayH(BaseHTTPRequestHandler):
         def log_message(self, fmt, *a):
             return
@@ -1262,53 +1604,27 @@ def run_relay_mode(port=45888):
             self._json({}, 204)
 
         def do_GET(self):
-            if self.path.split("?")[0] == "/health":
-                self._json({"ok": True, "rooms": len(rooms), "maxPlayers": 8})
+            parts = self.path.split("?", 1)
+            res = process_relay_action(parts[0], parts[1] if len(parts) > 1 else "", {}, rooms, seq, lock)
+            code = int(res.pop("_code", 200)) if isinstance(res, dict) else 200
+            self._json(res, code)
 
         def do_POST(self):
             ln = int(self.headers.get("Content-Length", "0") or 0)
             req = json.loads(self.rfile.read(ln).decode("utf-8")) if ln > 0 else {}
-            rc = re.sub(r"[^A-Z0-9_-]", "", str(req.get("roomCode", "")).strip().upper())[:16]
-            pid = str(req.get("peerId", "")).strip()
-            path = self.path.split("?")[0]
-            with lock:
-                now = time.time()
-                for rm in rooms.values():
-                    for k in [k for k, v in rm["peers"].items() if now - v["_last"] > 22]:
-                        del rm["peers"][k]
-                if path == "/room/leave":
-                    if rc in rooms:
-                        rooms[rc]["peers"].pop(pid, None)
-                    return self._json({"ok": True})
-                if path == "/room/sync":
-                    if not rc or not pid:
-                        return self._json({"ok": False, "error": "Missing roomCode or peerId"}, 400)
-                    rm = rooms.setdefault(rc, {"peers": {}, "messages": []})
-                    if pid not in rm["peers"] and len(rm["peers"]) >= 8:
-                        return self._json({"ok": False, "full": True, "error": f"Room '{rc}' is full (8/8 chibis)!"})
-                    cn = (str(req.get("chibiName") or "chibi").strip())[:18]
-                    rm["peers"][pid] = {
-                        "peerId": pid, "chibiName": cn, "interestPack": req.get("interestPack", "gaming"),
-                        "mood": req.get("mood", "happy"), "emote": req.get("emote", "happy"),
-                        "place": req.get("place", "porch"), "activity": req.get("activity", "exploring"),
-                        "posU": req.get("posU") or [0, 0.1, 1], "miiProfile": req.get("miiProfile"),
-                        "outfit": req.get("outfit"), "bubbleText": str(req.get("bubbleText", "")).strip(),
-                        "bubbleId": str(req.get("bubbleId", "")), "_last": now,
-                    }
-                    say = req.get("say")
-                    if isinstance(say, dict) and str(say.get("text", "")).strip():
-                        seq[0] += 1
-                        rm["messages"].append({
-                            "id": f"m_{seq[0]}", "ts": datetime.now(timezone.utc).isoformat(),
-                            "time": datetime.now().strftime("%H:%M:%S"), "peerId": pid, "chibiName": cn,
-                            "targetPeerId": say.get("targetPeerId", ""), "isAuto": bool(say.get("isAuto")),
-                            "turn": int(say.get("turn", 0)), "text": str(say["text"]).strip()[:280],
-                        })
-                        rm["messages"] = rm["messages"][-40:]
-                    other = [{k: v for k, v in p.items() if k != "_last"} for k2, p in rm["peers"].items() if k2 != pid]
-                    return self._json({"ok": True, "roomCode": rc, "playerCount": len(rm["peers"]), "maxPlayers": 8, "peers": other, "messages": rm["messages"]})
+            parts = self.path.split("?", 1)
+            res = process_relay_action(parts[0], parts[1] if len(parts) > 1 else "", req, rooms, seq, lock)
+            code = int(res.pop("_code", 200)) if isinstance(res, dict) else 200
+            self._json(res, code)
 
-    srv = ThreadingHTTPServer(("0.0.0.0", port), RelayH)
+    return RelayH
+
+
+def run_relay_mode(port=45888):
+    rooms = {}
+    seq = [0]
+    lock = threading.Lock()
+    srv = ThreadingHTTPServer(("0.0.0.0", port), make_relay_handler(rooms, seq, lock))
     print(f"Antigravity World Linux Relay listening on 0.0.0.0:{port} (max 8 chibis/room)")
     srv.serve_forever()
 

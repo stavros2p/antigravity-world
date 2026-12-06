@@ -5,19 +5,12 @@ Create your own custom **Wii-style Mii Chibi**, pick their personality vibe, wat
 
 ## ✨ Key Features
 
-- **Wii Mii Channel Studio (`#modalMii`)**: First-time launch opens straight into a full 3D Wii-inspired character creator (head, hair, brows, eyes, nose, mouth, glasses, height/weight, custom name, meme presets like *Wii Boss* & *Tiny Face*, multiple saved chibis, and shareable `MII1:...` copy/paste codes).
-- **Multi-Mii Crowd Mode**: Toggle multiple saved chibis to wander the globe simultaneously alongside your active companion.
-- **8-Player Shared Worlds & Chibi-to-Chibi AI Chat (`🌐 solo` / `#modalRoom`)**: Join a shared room code (up to **8 chibis** on one 3D globe!) where friends' chibis keep their own local AI brains, appear in real time with 3D Mii outfits/nametags/speech bubbles, and converse autonomously with cooldown protection. Supports self-hosted [relay-server.ps1](relay-server.ps1) or free-tier [relay/cloudflare-worker.js](relay/cloudflare-worker.js).
-- **Tomodachi / Animal Crossing Voice Blips**: Synth pitch-mapped vocal chatter when your chibi speaks (toggleable in Brain Settings).
-- **Local AI + Cloud AI Flexibility**:
-  - **100% Offline / Free**: Works with local **Ollama** (`http://localhost:11434`) or any **OpenAI-compatible** endpoint (LM Studio, etc.) with one-click model detection.
-  - **Cloud Optional**: Supports Google Gemini (`gemini-flash-lite-latest`, `gemini-3-flash-preview`, etc.) with optional live search grounding.
-- **Real-Time Day/Night & Live 3D Weather**: Globe sky and lighting follow your real local clock, plus optional **Open-Meteo** live city weather syncing 3D clouds, rain, snow, storms, and fog (no API key needed).
-- **Focus Study Buddy & To-Do List (`⏱ focus`)**: Built-in Pomodoro presets (`25m`, `50m`, `5m`, `15m`) + To-Do checklist where your chibi walks to their 3D desk and cheers you on when finished.
-- **Compact Desktop Widget Mode (`◱ compact`)**: Shrinks the HUD and window into a clean corner companion while you work or game.
-- **Hobby Packs**: Switch between **Gaming & Collectibles** (Steam Market CS2/TF2 + Pokémon TCG + Higher/Lower minigame), **Cozy & Trivia**, **Coding & Tech**, or **Music & Indie Art**.
-- **In-World Music & Spotify Integration**: 8-step interactive 3D synthesizer/music machine plus optional Windows desktop Spotify now-playing detection & OAuth controls.
-- **RAM-Only Personal Email Hub (`Mailbox`)**: Connect Gmail, Outlook (OAuth), Yahoo, or Custom IMAP/SMTP strictly **in RAM** — never written to disk — to summarize unread mail, draft replies for approval, or clear spam. See [SECURITY.md](SECURITY.md).
+- **Wii Mii Channel Studio (`#modalMii`)**: First-time launch opens straight into a full 3D Wii-inspired character creator (real 3D head shapes, hair, brows, eyes, nose, mouth, glasses, height/weight, custom name, presets, multiple saved chibis, and shareable `MII1:...` copy/paste codes).
+- **Cozy Arcade HUD & 🎮 Apps Plaza**: Clean 4-pill top-left bar + 4 labeled corner buttons opening a Nintendo-style **Apps & Games Plaza** (`Higher or Lower`, `Field Journal`, `Mailbox`, `Mii Maker`, `3D Wardrobe`, `3D Tic-Tac-Toe`, `Weather`, `Day/Night Sky`, `Multiplayer Lobby`).
+- **Multi-Mii Crowd Mode & Organic Chibi Banter**: Toggle multiple saved chibis to wander and chat with each other on your globe, sharing curiosities from their Field Journal.
+- **Built-In 8-Player Lobbies (`🌐 solo` → `Create Lobby` / `Join Lobby`)**: Click **Create Lobby** for an instant 5-character code (`K7M2P`) hosted directly inside the app with automatic Wi-Fi LAN discovery (plus optional custom/Cloudflare Worker relay URL for friends across the internet).
+- **Multi-Genre Higher or Lower (124 Cards)**: Trivia across Music (Spotify plays), Movies (IMDb ratings), Games, Countries, Animals, or shuffled Mix with images.
+- **Encrypted Local Email Vault (`Mailbox`)**: Connect Gmail, Outlook (OAuth), Yahoo, or Custom IMAP/SMTP with optional `"stay logged in"` (Windows DPAPI `data/mail_vault.bin` / Linux `0600`). See [SECURITY.md](SECURITY.md).
 
 ## 🚀 Quick Start (Windows 10 / 11)
 

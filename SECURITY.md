@@ -2,13 +2,13 @@
 
 Antigravity World is designed as a **100% local-first, transparent desktop application** with zero third-party telemetry.
 
-## Personal Email Credentials (Strictly RAM-Only)
+## Personal Email Credentials (Local Encrypted Vault + Optional RAM-Only Mode)
 
 When you sign into **Gmail**, **Outlook / Microsoft Graph**, **Yahoo**, or **Custom IMAP/SMTP** inside the **Mailbox** modal:
-- Credentials, OAuth access tokens, and App Passwords are kept **strictly in process RAM** for the duration of the running session only.
-- Secret strings are additionally wrapped in memory using Windows **DPAPI (`ProtectedData` / `CurrentUser`)** so plaintext secrets do not linger on managed heap snapshots.
-- **No email password, OAuth token, or email address is ever written to `data/config.json`, `data/memories.json`, or any log file.** Startup also proactively scrubs any legacy email keys if found.
-- Closing the app or clicking **Wipe All Mail Sessions** clears every active session from memory immediately.
+- Connects directly from your PC to your email provider with zero middleman servers.
+- When **"stay logged in on this PC"** is enabled (default), Windows wraps the vault using **Windows DPAPI (`ProtectedData` / `CurrentUser`)** into `data/mail_vault.bin` (which only your Windows account on that PC can decrypt), and Linux saves to `data/mail_session.json` with `chmod 0600` (owner-only).
+- You can uncheck **"stay logged in on this PC"** anytime for strict **RAM-only mode** (automatically deletes any saved vault on disk), or click **wipe & disconnect** to purge saved logins immediately.
+- **No email password or OAuth token is ever written to `data/config.json`, `data/memories.json`, or tracked in Git (`data/` is excluded via `.gitignore`).**
 
 ## Local Data Directory (`data/`)
 

@@ -6,29 +6,34 @@
 <title>Antigravity's Little Globe</title>
 <style>
   :root {
-    --paper: #ebe9e4;
-    --paper-card: rgba(252, 251, 248, 0.97);
-    --ink: #0f0e13;
-    --ink-soft: #43404c;
-    --accent: #2d264c;
-    --accent-warm: #7a2e40;
-    --green: #1e6240;
+    --paper: #eef6f0;
+    --paper-card: rgba(255, 253, 248, 0.94);
+    --ink: #2b2d42;
+    --ink-soft: #636985;
+    --ui-border: rgba(43, 45, 66, 0.24);
+    --ui-shadow: rgba(43, 45, 66, 0.14);
+    --accent: #4c6ef5;
+    --accent-warm: #e06c85;
+    --green: #2fa86e;
   }
   body.night {
-    --paper: #17161e;
-    --paper-card: rgba(24, 22, 33, 0.97);
-    --ink: #f6f5f0;
-    --ink-soft: #c5c1d0;
-    --accent: #9586db;
-    --accent-warm: #e6788c;
+    --paper: #161b2e;
+    --paper-card: rgba(27, 34, 54, 0.94);
+    --ink: #edf2ff;
+    --ink-soft: #9aa7d1;
+    --ui-border: rgba(154, 174, 245, 0.28);
+    --ui-shadow: rgba(6, 9, 22, 0.50);
+    --accent: #7aa2ff;
+    --accent-warm: #ff8fa3;
+    --green: #5ce09e;
   }
   * { box-sizing: border-box; user-select: none; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     background: var(--paper);
     color: var(--ink);
-    font-family: "Consolas", "Cascadia Mono", "Courier New", monospace;
-    font-weight: 700;
+    font-family: "Segoe UI Variable", "Segoe UI", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+    font-weight: 600;
   }
   #worldCanvas {
     position: fixed; inset: 0; width: 100%; height: 100%; display: block;
@@ -40,132 +45,179 @@
     pointer-events: none; z-index: 10;
   }
 
-  /* Gamer-Comic HUD Frame */
+  /* Cozy Arcade HUD Frame */
   .top-left-hud {
-    position: fixed; top: 12px; left: 14px;
-    display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    position: fixed; top: 14px; left: 14px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     pointer-events: auto; z-index: 30;
   }
-  body.compact .top-left-hud .pill:not(#btnCompact):not(#btnFocus):not(#btnMood) { display: none !important; }
+  body.compact .top-left-hud .pill:not(#btnCompact):not(#btnFocus):not(#btnCustomizeMii) { display: none !important; }
   body.compact .top-left-hud { top: 8px; left: 8px; gap: 5px; }
-  body.compact .pill { padding: 4px 8px; font-size: 11px; }
-  body.compact .right-dock { right: 6px; gap: 5px; transform: translateY(-50%) scale(0.84); transform-origin: right center; }
+  body.compact .pill { padding: 5px 10px; font-size: 11.5px; }
+  body.compact .right-dock { top: auto; bottom: 10px; right: 8px; gap: 5px; transform: scale(0.86); transform-origin: right bottom; max-height: calc(100vh - 20px); }
   body.compact .cam-hint { display: none !important; }
-  body.compact .chat-dock { bottom: 8px; width: min(360px, calc(100vw - 20px)); }
-  body.compact .agy-speech-card { top: 44px; left: 8px; right: auto; width: min(300px, calc(100vw - 64px)); font-size: 12.8px; padding: 9px 11px; }
+  body.compact .chat-dock { top: auto; bottom: 8px; left: 8px; transform: none; width: calc(100vw - 138px); }
+  body.compact .agy-speech-card { top: 44px; left: 8px; right: 128px; width: auto; max-height: calc(100vh - 108px); font-size: 13px; padding: 10px 12px; }
   .pill {
     background: var(--paper-card);
     color: var(--ink);
-    border: 2px solid var(--ink);
-    border-radius: 6px;
-    box-shadow: 2.5px 2.5px 0 var(--ink);
-    padding: 5px 10px;
-    font-size: 11.8px;
-    font-weight: 800;
-    letter-spacing: 0.3px;
+    border: 1.8px solid var(--ui-border);
+    border-radius: 999px;
+    box-shadow: 0 3px 0 var(--ui-shadow), 0 8px 18px rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(8px);
+    padding: 6px 13px;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.1px;
     cursor: pointer;
-    transition: background 0.1s ease, color 0.1s ease, transform 0.08s ease, box-shadow 0.08s ease;
-    display: inline-flex; align-items: center; gap: 5px;
+    transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease, box-shadow 0.12s ease, border-color 0.14s ease;
+    display: inline-flex; align-items: center; gap: 6px;
     font-family: inherit;
-    text-transform: uppercase;
   }
-  .pill:hover { background: var(--ink); color: var(--paper); }
-  .pill:active { transform: translate(1.5px, 1.5px); box-shadow: 1px 1px 0 var(--ink); }
+  .pill:hover { transform: translateY(-1.5px); border-color: var(--accent); box-shadow: 0 4.5px 0 var(--ui-shadow), 0 10px 22px rgba(76, 110, 245, 0.16); }
+  .pill:active { transform: translateY(1.5px); box-shadow: 0 1px 0 var(--ui-shadow); }
 
-  /* Right-Side Literal Logo Dock */
+  /* Lower-Right Clear Arcade Dock (labeled buttons, never clips into speech card!) */
   .right-dock {
-    position: fixed; top: 50%; right: 14px; transform: translateY(-50%); z-index: 30;
-    display: flex; flex-direction: column; flex-wrap: wrap-reverse; gap: 7px;
-    max-height: calc(100vh - 28px);
+    position: fixed; bottom: 16px; right: 16px; top: auto; transform: none; z-index: 30;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+    max-height: calc(100vh - 36px);
     pointer-events: auto;
   }
+  .dock-pill {
+    position: relative;
+    min-width: 124px;
+    padding: 8px 14px;
+    background: var(--paper-card);
+    color: var(--ink);
+    border: 1.8px solid var(--ui-border);
+    border-radius: 14px;
+    box-shadow: 0 3.5px 0 var(--ui-shadow), 0 10px 22px rgba(15, 23, 42, 0.10);
+    backdrop-filter: blur(8px);
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px;
+    font-family: inherit; font-size: 13px; font-weight: 700;
+    transition: transform 0.1s ease, box-shadow 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+  }
+  .dock-pill:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 5px 0 var(--ui-shadow), 0 12px 24px rgba(76, 110, 245, 0.18); }
+  .dock-pill:active { transform: translateY(1.5px); box-shadow: 0 1px 0 var(--ui-shadow); }
+  .dock-pill.dock-primary {
+    background: linear-gradient(135deg, #4c6ef5 0%, #5c7cfa 100%);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.28);
+    box-shadow: 0 3.5px 0 rgba(43, 66, 168, 0.55), 0 10px 22px rgba(76, 110, 245, 0.28);
+  }
+  .dock-pill.dock-primary:hover { filter: brightness(1.07); border-color: rgba(255, 255, 255, 0.5); }
+
   .agy-speech-card {
-    position: fixed; top: 14px; right: 14px; z-index: 28;
-    width: min(430px, calc(100vw - 80px));
-    max-height: max(120px, calc(50vh - 185px));
+    position: fixed; top: 14px; right: 158px; z-index: 28;
+    width: min(440px, calc(100vw - 178px));
+    max-height: calc(100vh - 54px);
     overflow-y: auto;
     background: var(--paper-card); color: var(--ink);
-    border: 2.4px solid var(--ink); border-radius: 9px;
-    box-shadow: 5px 5px 0 var(--ink);
-    padding: 12px 15px;
-    font-size: 14.8px; font-weight: 800; line-height: 1.5;
+    border: 1.8px solid var(--ui-border); border-radius: 16px;
+    box-shadow: 0 4px 0 var(--ui-shadow), 0 14px 32px rgba(15, 23, 42, 0.14);
+    backdrop-filter: blur(10px);
+    padding: 14px 17px;
+    font-size: 14.5px; font-weight: 600; line-height: 1.55;
     display: none; pointer-events: auto; user-select: text;
   }
   .agy-speech-card .sp-head {
     display: flex; justify-content: space-between; align-items: center;
-    font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.4px;
-    color: var(--accent-warm); margin-bottom: 4px;
+    font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--accent-warm); margin-bottom: 5px;
   }
   .agy-speech-card .sp-x {
-    background: transparent; border: none; color: var(--ink-soft); font-weight: 900;
-    cursor: pointer; font-size: 13px; padding: 0 3px; font-family: inherit;
+    background: transparent; border: none; color: var(--ink-soft); font-weight: 800;
+    cursor: pointer; font-size: 14px; padding: 0 4px; font-family: inherit;
   }
   .icon-btn {
     position: relative;
-    width: 41px; height: 41px;
+    width: 40px; height: 40px;
     padding: 0;
     background: var(--paper-card);
     color: var(--ink);
-    border: 2px solid var(--ink);
-    border-radius: 8px;
-    box-shadow: 3px 3px 0 var(--ink);
+    border: 1.8px solid var(--ui-border);
+    border-radius: 12px;
+    box-shadow: 0 3px 0 var(--ui-shadow);
     cursor: pointer;
     display: flex; align-items: center; justify-content: center;
-    transition: transform 0.09s ease, box-shadow 0.09s ease, background 0.12s ease;
+    transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.12s ease;
     font-family: inherit;
   }
-  .icon-btn svg { width: 23px; height: 23px; display: block; }
-  .icon-btn:hover { transform: translate(-1.5px, -1.5px); box-shadow: 4.5px 4.5px 0 var(--ink); background: #ffffff; }
-  body.night .icon-btn:hover { background: #262434; }
-  .icon-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-  .icon-btn::after {
-    content: attr(data-tip);
-    position: absolute; right: 54px; top: 50%; transform: translateY(-50%);
-    background: var(--ink); color: var(--paper);
-    border-radius: 5px; padding: 4px 9px;
-    font-size: 11px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase;
-    white-space: nowrap; pointer-events: none; opacity: 0;
-    transition: opacity 0.12s ease, transform 0.12s ease;
-  }
-  .icon-btn:hover::after { opacity: 1; transform: translateY(-50%) translateX(-2px); }
+  .icon-btn svg { width: 22px; height: 22px; display: block; }
+  .icon-btn:hover { transform: translateY(-1.5px); border-color: var(--accent); }
+  .icon-btn:active { transform: translateY(1.5px); box-shadow: 0 1px 0 var(--ui-shadow); }
 
   .dot {
-    position: absolute; top: 4px; right: 4px;
+    display: inline-block;
     width: 9px; height: 9px; border-radius: 50%;
-    background: #d97724; border: 1.5px solid var(--ink);
+    background: #f59f00; border: 1.5px solid var(--paper-card);
   }
-  .dot.ok { background: #2fb364; box-shadow: 0 0 6px #2fb364; }
-  .icon-btn .ico-moon { display: none; }
-  body.night .icon-btn .ico-sun { display: none; }
-  body.night .icon-btn .ico-moon { display: block; }
+  .dot.ok { background: #40c057; box-shadow: 0 0 8px #40c057; }
+  .ico-moon { display: none; }
+  body.night .ico-sun { display: none; }
+  body.night .ico-moon { display: inline-block; }
+
+  /* Nintendo Wii / Switch Channel Grid Modal */
+  .channel-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; margin-top: 10px;
+  }
+  @media (max-width: 680px) { .channel-grid { grid-template-columns: repeat(2, 1fr); } }
+  .channel-tile {
+    display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 5px;
+    padding: 13px 14px;
+    border-radius: 16px;
+    border: 1.8px solid var(--ui-border);
+    background: var(--paper-card);
+    color: var(--ink);
+    box-shadow: 0 3.5px 0 var(--ui-shadow);
+    cursor: pointer; font-family: inherit;
+    transition: transform 0.11s ease, border-color 0.14s ease, box-shadow 0.12s ease;
+  }
+  .channel-tile:hover { transform: translateY(-2.5px); border-color: var(--accent); box-shadow: 0 6px 0 var(--ui-shadow), 0 10px 22px rgba(76, 110, 245, 0.14); }
+  .channel-tile:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--ui-shadow); }
+  .channel-ico {
+    width: 38px; height: 38px; border-radius: 11px;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 20px;
+    background: rgba(76, 110, 245, 0.12);
+    margin-bottom: 2px;
+  }
+  .channel-title { font-size: 14px; font-weight: 800; line-height: 1.2; display: flex; align-items: center; gap: 6px; width: 100%; justify-content: space-between; }
+  .channel-sub { font-size: 11.8px; font-weight: 500; color: var(--ink-soft); line-height: 1.35; }
+  .channel-badge {
+    font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+    background: rgba(76, 110, 245, 0.14); color: var(--accent); white-space: nowrap;
+  }
 
   .cam-hint {
-    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 15;
-    font-size: 11px; font-weight: 700; color: var(--ink-soft); pointer-events: none;
-    background: var(--paper-card); border: 1.4px solid var(--ink); border-radius: 4px;
-    padding: 3px 10px; white-space: nowrap; opacity: 0.88;
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 15;
+    font-size: 11.5px; font-weight: 600; color: var(--ink-soft); pointer-events: none;
+    background: var(--paper-card); border: 1.5px solid var(--ui-border); border-radius: 999px;
+    padding: 4px 13px; white-space: nowrap; opacity: 0.9; backdrop-filter: blur(6px);
   }
 
   /* Upper-Center Minimal Chat Box */
   .chat-dock {
-    position: fixed; top: 120px; left: 50%; transform: translateX(-50%);
-    width: min(440px, calc(100% - 160px)); z-index: 25;
+    position: fixed; top: 108px; left: 50%; transform: translateX(-50%);
+    width: min(440px, calc(100% - 220px)); z-index: 25;
     pointer-events: auto; display: flex; flex-direction: column;
   }
   .chat-log {
     background: var(--paper-card);
-    border: 2px solid var(--ink);
-    border-radius: 6px;
-    box-shadow: 3px 3px 0 var(--ink);
+    border: 1.8px solid var(--ui-border);
+    border-radius: 14px;
+    box-shadow: 0 3px 0 var(--ui-shadow);
+    backdrop-filter: blur(8px);
     max-height: 155px;
     overflow-y: auto;
     padding: 8px 12px;
-    font-size: 12.8px;
+    font-size: 13px;
     display: flex; flex-direction: column; gap: 4px;
     user-select: text;
   }
   .chat-log.collapsed { display: none; }
-  .msg { line-height: 1.38; word-break: break-word; }
+  .msg { line-height: 1.4; word-break: break-word; }
   .msg .who { font-weight: 800; margin-right: 5px; }
   .msg.user .who { color: var(--accent-warm); }
   .msg.ai .who { color: var(--accent); }
@@ -173,88 +225,101 @@
 
   .chip {
     background: var(--paper-card); color: var(--ink);
-    border: 1.5px solid var(--ink); border-radius: 4px;
-    box-shadow: 1.5px 1.5px 0 var(--ink);
-    padding: 3px 9px; font-size: 11.5px; cursor: pointer; white-space: nowrap;
-    font-family: inherit; font-weight: 800;
+    border: 1.6px solid var(--ui-border); border-radius: 999px;
+    box-shadow: 0 2px 0 var(--ui-shadow);
+    padding: 4px 11px; font-size: 12px; cursor: pointer; white-space: nowrap;
+    font-family: inherit; font-weight: 700;
+    transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
   }
-  .chip:hover { background: var(--ink); color: var(--paper); }
+  .chip:hover { background: var(--accent); color: #ffffff; border-color: var(--accent); transform: translateY(-1px); }
 
   .chat-bar {
-    display: flex; gap: 6px; align-items: center;
+    display: flex; gap: 7px; align-items: center;
     background: var(--paper-card);
-    border: 2px solid var(--ink);
-    border-radius: 6px;
-    box-shadow: 3px 3px 0 var(--ink);
-    padding: 5px 6px 5px 10px;
+    border: 1.8px solid var(--ui-border);
+    border-radius: 16px;
+    box-shadow: 0 3.5px 0 var(--ui-shadow), 0 8px 20px rgba(15, 23, 42, 0.10);
+    backdrop-filter: blur(8px);
+    padding: 6px 7px 6px 13px;
   }
-  .chat-prompt { font-weight: 900; font-size: 14px; color: var(--accent-warm); }
+  .chat-prompt { font-weight: 900; font-size: 15px; color: var(--accent); }
   .chat-bar input {
     flex: 1; min-width: 0; border: none; outline: none; background: transparent;
-    color: var(--ink); font-size: 14.5px; font-weight: 800; font-family: inherit; user-select: text;
+    color: var(--ink); font-size: 14px; font-weight: 600; font-family: inherit; user-select: text;
   }
   .btn-hist {
-    background: transparent; color: var(--ink); border: 1.6px solid var(--ink);
-    border-radius: 4px; padding: 4px 8px; font-size: 11px; font-weight: 800; cursor: pointer;
-    font-family: inherit; text-transform: uppercase;
+    background: transparent; color: var(--ink-soft); border: 1.5px solid var(--ui-border);
+    border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+    font-family: inherit;
   }
-  .btn-hist:hover { background: var(--ink); color: var(--paper); }
+  .btn-hist:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
   .btn-send {
-    background: var(--ink); color: var(--paper); border: 1.6px solid var(--ink);
-    border-radius: 4px; padding: 5px 12px; font-size: 11.8px; font-weight: 800; cursor: pointer;
-    font-family: inherit; text-transform: uppercase; letter-spacing: 0.4px;
+    background: linear-gradient(135deg, #4c6ef5 0%, #5c7cfa 100%); color: #fff; border: none;
+    border-radius: 11px; padding: 6px 14px; font-size: 12px; font-weight: 800; cursor: pointer;
+    font-family: inherit; letter-spacing: 0.3px; box-shadow: 0 2px 0 rgba(43, 66, 168, 0.5);
   }
   .btn-send:disabled { opacity: 0.5; cursor: wait; }
   @media (max-width: 780px) {
-    .chat-dock { top: 96px; width: calc(100% - 88px); left: 12px; transform: none; }
+    .chat-dock { top: 96px; width: calc(100% - 160px); left: 12px; transform: none; }
   }
 
   .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(15, 14, 20, 0.35);
+    position: fixed; inset: 0; background: rgba(15, 20, 38, 0.44);
+    backdrop-filter: blur(4px);
     display: none; align-items: center; justify-content: center; z-index: 50;
   }
   .modal-backdrop.open { display: flex; }
   .modal {
     background: var(--paper-card); color: var(--ink);
-    border: 2px solid var(--ink); border-radius: 10px;
-    box-shadow: 7px 7px 0 rgba(25,24,29,0.16);
-    width: min(780px, calc(100% - 36px));
+    border: 2px solid var(--ui-border); border-radius: 20px;
+    box-shadow: 0 8px 0 var(--ui-shadow), 0 24px 50px rgba(10, 15, 32, 0.35);
+    width: min(800px, calc(100% - 32px));
     max-height: 88vh; overflow-y: auto;
-    padding: 24px 28px;
-    font-size: 14.5px; line-height: 1.5;
+    padding: 22px 26px;
+    font-size: 14px; line-height: 1.5;
     user-select: text;
   }
-  .modal h3 { margin: 0 0 14px 0; display: flex; justify-content: space-between; align-items: center; font-size: 20px; }
+  .modal h3 { margin: 0 0 12px 0; display: flex; justify-content: space-between; align-items: center; font-size: 19px; font-weight: 800; }
   .close-btn {
-    background: transparent; border: 1.8px solid var(--ink); border-radius: 5px;
-    color: var(--ink); font-weight: 800; cursor: pointer; padding: 3px 10px; font-size: 14px; font-family: inherit;
+    background: rgba(128, 138, 175, 0.12); border: 1.6px solid var(--ui-border); border-radius: 10px;
+    color: var(--ink); font-weight: 800; cursor: pointer; padding: 4px 11px; font-size: 14px; font-family: inherit;
   }
+  .close-btn:hover { background: var(--accent-warm); color: #fff; border-color: var(--accent-warm); }
   .field-row { display: flex; gap: 10px; margin: 12px 0; align-items: center; }
   .field-row input, .field-row select {
-    flex: 1; padding: 9px 12px; border: 1.8px solid var(--ink); border-radius: 6px;
-    background: rgba(255,255,255,0.88); color: #19181d; font-family: inherit; font-size: 14.5px;
+    flex: 1; padding: 9px 12px; border: 1.8px solid var(--ui-border); border-radius: 11px;
+    background: rgba(255,255,255,0.92); color: #1f2438; font-family: inherit; font-size: 14px;
     user-select: text;
   }
   .action-btn {
-    background: var(--ink); color: var(--paper); border: 1.8px solid var(--ink);
-    border-radius: 6px; padding: 8px 15px; font-weight: 800; font-size: 13.8px; cursor: pointer; font-family: inherit;
+    background: linear-gradient(135deg, #4c6ef5 0%, #5c7cfa 100%); color: #ffffff;
+    border: none;
+    border-radius: 11px; padding: 9px 16px; font-weight: 800; font-size: 13.5px; cursor: pointer; font-family: inherit;
+    box-shadow: 0 3px 0 rgba(43, 66, 168, 0.45);
+    transition: transform 0.08s ease, filter 0.12s ease;
   }
-  .action-btn.secondary { background: var(--paper); color: var(--ink); }
+  .action-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+  .action-btn:active { transform: translateY(1px); }
+  .action-btn.secondary {
+    background: var(--paper-card); color: var(--ink);
+    border: 1.8px solid var(--ui-border);
+    box-shadow: 0 2.5px 0 var(--ui-shadow);
+  }
 
   .market-card {
     display: flex; gap: 16px; align-items: center; margin-top: 14px;
-    padding: 14px; border: 1.8px solid var(--ink); border-radius: 7px;
+    padding: 14px; border: 1.8px solid var(--ui-border); border-radius: 14px;
   }
   .market-card img {
     width: 130px; height: 182px; object-fit: contain;
-    border-radius: 6px; border: 1.6px solid var(--ink); background: #fff;
+    border-radius: 10px; border: 1.6px solid var(--ui-border); background: #fff;
   }
   .card-placeholder {
-    width: 130px; height: 182px; border: 1.6px dashed var(--ink); border-radius: 6px;
+    width: 130px; height: 182px; border: 1.6px dashed var(--ui-border); border-radius: 10px;
     display: flex; align-items: center; justify-content: center; text-align: center;
     font-size: 12px; color: var(--ink-soft); padding: 8px;
   }
-  .price-big { font-size: 21px; font-weight: 900; color: var(--green); }
+  .price-big { font-size: 21px; font-weight: 900; color: var(--green); font-variant-numeric: tabular-nums; }
 
   /* Music / Spotify Green Theme */
   .modal.music-modal {
@@ -375,20 +440,22 @@
 
   .hl-arena { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
   .hl-box {
-    border: 1.8px solid var(--ink); border-radius: 7px; padding: 14px; text-align: center;
+    border: 1.8px solid var(--ui-border); border-radius: 14px; padding: 14px; text-align: center;
+    background: rgba(128, 138, 175, 0.05);
+    box-shadow: 0 3px 0 var(--ui-shadow);
     display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 14px;
   }
   .hl-box img { width: 112px; height: 112px; object-fit: contain; }
   .room-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
   .room-card {
-    border: 1.5px solid var(--ink); border-radius: 6px; padding: 10px 12px;
-    background: rgba(0,0,0,0.025); font-size: 12.4px; line-height: 1.4;
+    border: 1.6px solid var(--ui-border); border-radius: 13px; padding: 11px 13px;
+    background: rgba(128, 138, 175, 0.06); font-size: 12.6px; line-height: 1.45;
   }
   .toast {
-    position: fixed; bottom: 44px; right: 16px; z-index: 80;
-    background: var(--ink); color: var(--paper); padding: 8px 14px;
-    border: 2px solid var(--ink); box-shadow: 2.5px 2.5px 0 rgba(25,24,29,0.25);
-    border-radius: 5px; font-size: 12.2px; font-weight: 800; display: none;
+    position: fixed; bottom: 52px; right: 18px; z-index: 80;
+    background: var(--ink); color: var(--paper); padding: 9px 15px;
+    border: 1.5px solid var(--ui-border); box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+    border-radius: 12px; font-size: 12.5px; font-weight: 700; display: none;
   }
 
   /* Wii Mii Channel Studio Modal */
@@ -493,34 +560,34 @@
   .mii-save-btn:hover { filter: brightness(1.06); }
 
   /* Personal Email Hub inside Mailbox */
-  .mail-tabs { display:flex; gap:6px; margin-bottom:10px; border-bottom:1.6px solid rgba(15,14,19,0.2); padding-bottom:8px; flex-wrap:wrap; }
+  .mail-tabs { display:flex; gap:6px; margin-bottom:10px; border-bottom:1.6px solid var(--ui-border); padding-bottom:8px; flex-wrap:wrap; }
   .mail-tab {
-    border:1.6px solid var(--ink); border-radius:6px; background:var(--paper); color:var(--ink);
-    padding:5px 11px; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;
+    border:1.6px solid var(--ui-border); border-radius:999px; background:var(--paper-card); color:var(--ink);
+    padding:5px 12px; font-family:inherit; font-size:12px; font-weight:700; cursor:pointer;
   }
-  .mail-tab.active { background:var(--ink); color:var(--paper); }
+  .mail-tab.active { background:var(--accent); color:#ffffff; border-color:var(--accent); }
   .mail-provider-pills { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
-  .mail-list { display:flex; flex-direction:column; gap:7px; max-height:285px; overflow-y:auto; margin-top:8px; }
+  .mail-list { display:flex; flex-direction:column; gap:8px; max-height:285px; overflow-y:auto; margin-top:8px; }
   .mail-item {
-    border:1.6px solid var(--ink); border-radius:7px; padding:9px 11px;
+    border:1.6px solid var(--ui-border); border-radius:12px; padding:10px 12px;
     background:rgba(255,255,255,0.58); display:flex; flex-direction:column; gap:4px;
   }
   body.night .mail-item { background:rgba(255,255,255,0.05); }
-  .mail-item.unread { border-width:2.2px; box-shadow:2.5px 2.5px 0 var(--ink); }
+  .mail-item.unread { border-color:var(--accent); box-shadow:0 3px 0 var(--ui-shadow); }
   .mail-item-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; font-size:12.5px; }
   .mail-badge {
-    display:inline-block; font-size:10px; font-weight:900; padding:1px 6px; border-radius:4px;
-    text-transform:uppercase; border:1px solid var(--ink); margin-right:5px;
+    display:inline-block; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;
+    text-transform:uppercase; border:1px solid var(--ui-border); margin-right:5px;
   }
   .mail-badge.unread { background:#4cd983; color:#0d2115; }
   .mail-badge.spam { background:#f27a86; color:#2b0b10; }
   .mail-draft-box {
-    border:2px solid var(--ink); border-radius:8px; padding:11px; margin-top:10px;
-    background:rgba(76, 217, 131, 0.12); display:flex; flex-direction:column; gap:7px;
+    border:1.8px solid var(--ui-border); border-radius:14px; padding:12px; margin-top:10px;
+    background:rgba(76, 217, 131, 0.10); display:flex; flex-direction:column; gap:7px;
   }
   .mail-draft-box textarea {
-    width:100%; min-height:82px; padding:8px 10px; border:1.6px solid var(--ink); border-radius:6px;
-    background:rgba(255,255,255,0.92); color:#19181d; font-family:inherit; font-size:13px; user-select:text; resize:vertical;
+    width:100%; min-height:82px; padding:8px 10px; border:1.6px solid var(--ui-border); border-radius:10px;
+    background:rgba(255,255,255,0.92); color:#1f2438; font-family:inherit; font-size:13px; user-select:text; resize:vertical;
   }
 </style>
 <script src="/three.min.js"></script>
@@ -540,28 +607,20 @@
 <canvas id="worldCanvas"></canvas>
 <canvas id="overlayCanvas"></canvas>
 
-<!-- Top-Left Status Pills -->
+<!-- Top-Left Status Pills (Clean & Clear) -->
 <div class="top-left-hud">
-  <button class="pill" id="btnMood" title="Click to open Curiosity Journal">
-    <span id="moodIcon">·</span> <span id="moodLabel">curious</span>
+  <button class="pill" id="btnCustomizeMii" title="Open Chibi Mii Studio & View Current Mood">
+    <span>☺</span>
+    <span id="hudChibiName">agy</span>
+    <span style="opacity:0.4;">•</span>
+    <span id="moodIcon">·</span>
+    <span id="moodLabel">curious</span>
   </button>
-  <button class="pill" id="btnScore" title="Jump to 3D tic-tac-toe grid & reset">
-    x/o: <span id="scoreText">0 - 0</span>
-  </button>
-  <button class="pill" id="btnCustomizeMii" title="Customize your active chibi (Wii Mii Maker)">
-    ✎ customize <span id="hudChibiName">agy</span>
-  </button>
-  <button class="pill" id="btnNewChibi" title="Create another chibi & replace the one on your globe">
-    + new chibi
+  <button class="pill" id="btnRoom" onclick="openRoomModal()" title="8-Player Shared Worlds">
+    🌐 <span id="roomHudText">solo</span>
   </button>
   <button class="pill" id="btnFocus" title="Pomodoro Focus Timer & To-Do Checklist">
     ⏱ <span id="focusHudText">focus</span>
-  </button>
-  <button class="pill" id="btnWeather" title="Cycle 3D Weather Preview / Sync Local City Weather">
-    ☀ <span id="weatherHudText">clear</span>
-  </button>
-  <button class="pill" id="btnRoom" onclick="openRoomModal()" title="Multiplayer Room (up to 8 Chibis)">
-    🌐 <span id="roomHudText">solo</span>
   </button>
   <button class="pill" id="btnCompact" onclick="toggleCompactMode()" title="Toggle Compact Desktop Widget Mode">
     ◱ compact
@@ -571,105 +630,20 @@
   </button>
 </div>
 
-<!-- Right-Side Literal Logo Dock -->
+<!-- Lower-Right Clear Arcade Dock -->
 <div class="right-dock">
-  <!-- AI Brain (Literal Pink Brain Logo + Status LED) -->
-  <button class="icon-btn" id="btnBrain" data-tip="ai brain & key" title="AI Brain, API Key & Settings">
-    <svg viewBox="0 0 24 24" stroke="#19181d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 5.2c-.8-1.4-2.4-2-4-1.4-1.3.5-2.1 1.6-2.2 2.9-1.5.5-2.4 2-2.2 3.6.1 1 .7 1.9 1.5 2.4-.5 1.3-.3 2.9.6 4 .9 1.1 2.4 1.6 3.8 1.2.6.8 1.6 1.1 2.5.9V5.2z" fill="#f39ab2"/>
-      <path d="M12 5.2c.8-1.4 2.4-2 4-1.4 1.3.5 2.1 1.6 2.2 2.9 1.5.5 2.4 2 2.2 3.6-.1 1-.7 1.9-1.5 2.4.5 1.3.3 2.9-.6 4-.9 1.1-2.4 1.6-3.8 1.2-.6.8-1.6 1.1-2.5.9V5.2z" fill="#e87a98"/>
-      <path d="M9.6 8.3c-1.2.6-2.1.2-2.5-.6M9.5 12.2c-1.4-.3-2.4.3-2.9 1.3M9.8 15.8c-.9.3-1.8.1-2.3-.5" fill="none"/>
-      <path d="M14.4 8.3c1.2.6 2.1.2 2.5-.6M14.5 12.2c1.4-.3 2.4.3 2.9 1.3M14.2 15.8c.9.3 1.8.1 2.3-.5" fill="none"/>
-    </svg>
+  <button class="dock-pill dock-primary" id="btnChannels" onclick="openChannelsModal()" title="Open All Mini-Games, Tools & World Settings">
+    <span>🎮</span><span>apps &amp; games</span>
+  </button>
+  <button class="dock-pill" id="btnFindAgy" title="Spin the camera straight to your chibi">
+    <span>📍</span><span>find chibi</span>
+  </button>
+  <button class="dock-pill" id="btnBrain" title="AI Brain, Ollama / Gemini API Key & Settings">
+    <span>🧠</span><span>ai brain</span>
     <span class="dot" id="brainDot"></span>
   </button>
-
-  <!-- Mii Channel Maker Studio -->
-  <button class="icon-btn" id="btnMiiMaker" data-tip="mii maker" title="Customize your Wii Mii Chibi">
-    <svg viewBox="0 0 24 24" stroke="#19181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="9.5" r="5.5" fill="#fbe0c4"/>
-      <path d="M7.2 7.5c1.5-2.6 8-2.6 9.6 0" fill="#1f1a2c" stroke="none"/>
-      <circle cx="10" cy="9.8" r="0.9" fill="#19181d" stroke="none"/>
-      <circle cx="14" cy="9.8" r="0.9" fill="#19181d" stroke="none"/>
-      <path d="M10.4 12.2c.9.7 2.3.7 3.2 0" fill="none"/>
-      <path d="M6.5 21c0-3.2 2.4-5.2 5.5-5.2s5.5 2 5.5 5.2" fill="#3a8ee6"/>
-    </svg>
-  </button>
-
-  <!-- Find AGY -->
-  <button class="icon-btn" id="btnFindAgy" data-tip="find agy" title="Spin the globe camera to wherever AGY is!">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="7" fill="#5cc8ff" fill-opacity="0.22"/>
-      <line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/>
-      <line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>
-      <circle cx="12" cy="12" r="2.6" fill="#d95d7a" stroke="currentColor"/>
-    </svg>
-  </button>
-
-  <!-- Higher / Lower Game -->
-  <button class="icon-btn" id="btnHL" data-tip="higher / lower" title="Play Higher or Lower">
-    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <polygon points="8,4 13,10.5 10.2,10.5 10.2,15 5.8,15 5.8,10.5 3,10.5" fill="#32b86d"/>
-      <polygon points="16,20 21,13.5 18.2,13.5 18.2,9 13.8,9 13.8,13.5 11,13.5" fill="#d94e67"/>
-    </svg>
-  </button>
-
-  <!-- Music Machine & Spotify -->
-  <button class="icon-btn" id="btnMusic" data-tip="music & spotify" title="Spotify & 3D Music Machine">
-    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M9 17V5.5l10-2V15" fill="none"/>
-      <circle cx="6.5" cy="17.5" r="2.8" fill="#52d681"/>
-      <circle cx="16.5" cy="15.5" r="2.8" fill="#52d681"/>
-    </svg>
-  </button>
-
-  <!-- Field Journal Book (Chapters + Research Chat) -->
-  <button class="icon-btn" id="btnJournal" data-tip="field journal" title="Field Journal Book (Chapters & Research Chat)">
-    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M2.8 6.2c2.8-1.4 6.2-1.4 9.2 0v13.2c-3-1.4-6.4-1.4-9.2 0z" fill="#f7f4ec"/>
-      <path d="M21.2 6.2c-2.8-1.4-6.2-1.4-9.2 0v13.2c3-1.4 6.4-1.4 9.2 0z" fill="#ece7db"/>
-      <path d="M2.8 18.6v1.6c2.8-1.2 6.2-1.2 9.2 0 3-1.2 6.4-1.2 9.2 0v-1.6" fill="none" stroke="#b96d3b" stroke-width="2"/>
-      <line x1="5.2" y1="9.2" x2="9.6" y2="9.2"/><line x1="5.2" y1="12.2" x2="9.6" y2="12.2"/><line x1="5.2" y1="15.2" x2="8.8" y2="15.2"/>
-      <line x1="14.4" y1="9.2" x2="18.8" y2="9.2"/><line x1="14.4" y1="12.2" x2="18.8" y2="12.2"/>
-      <polygon points="15.5,5.4 18,5.4 18,10.5 16.75,9.3 15.5,10.5" fill="#d94e67"/>
-    </svg>
-  </button>
-
-  <!-- Mailbox & Portfolio Notes -->
-  <button class="icon-btn" id="btnMailbox" data-tip="mailbox & notes" title="Personal Email, Mailbox Notes & Portfolio">
-    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <line x1="12" y1="16" x2="12" y2="21" stroke-width="2.4"/>
-      <path d="M5 10a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v6H5z" fill="#e9e6df"/>
-      <path d="M5 10a4 4 0 0 1 4-4v10H5z" fill="#cfc9be" stroke="none"/>
-      <path d="M5 10a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v6H5z" fill="none"/>
-      <line x1="15.5" y1="10" x2="15.5" y2="4.5"/>
-      <rect x="15.5" y="4.5" width="4" height="2.6" fill="#d94e67"/>
-    </svg>
-  </button>
-
-  <!-- Multiplayer 8-Player Worlds -->
-  <button class="icon-btn" id="btnMultiplayer" onclick="openRoomModal()" data-tip="shared worlds (8p)" title="Visit Friends' Globes (Up to 8 Chibis)">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="9" fill="#5cc8ff" fill-opacity="0.24"/>
-      <ellipse cx="12" cy="12" rx="4.2" ry="9"/>
-      <line x1="3.4" y1="9" x2="20.6" y2="9"/>
-      <line x1="3.4" y1="15" x2="20.6" y2="15"/>
-    </svg>
-    <span class="dot" id="roomDot" style="display:none;"></span>
-  </button>
-
-  <!-- Paper / Ink Night Theme -->
-  <button class="icon-btn" id="btnTheme" data-tip="paper / night" title="Toggle Paper Day / Ink Night">
-    <svg class="ico-sun" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="4.5" fill="#f7cb4d"/>
-      <line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/>
-      <line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/>
-      <line x1="5.2" y1="5.2" x2="7" y2="7"/><line x1="17" y1="17" x2="18.8" y2="18.8"/>
-      <line x1="18.8" y1="5.2" x2="17" y2="7"/><line x1="7" y1="17" x2="5.2" y2="18.8"/>
-    </svg>
-    <svg class="ico-moon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="#b4a7f5"/>
-    </svg>
+  <button class="dock-pill" id="btnMusic" title="Spotify & 3D Music Machine">
+    <span>🎶</span><span>music</span>
   </button>
 </div>
 
@@ -748,14 +722,22 @@
 
 <!-- Higher or Lower Modal -->
 <div class="modal-backdrop" id="modalHL">
-  <div class="modal">
-    <h3><span>higher or lower (tf2 / cs2 / pkmn)</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+  <div class="modal" style="width:min(660px, calc(100% - 28px));">
+    <h3><span>higher or lower • pick your genre</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <div id="hlGenreBar" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+      <button class="chip" data-genre="mix" onclick="setHLGenre('mix', this)" style="background:var(--ink);color:var(--paper);">🎲 all mix</button>
+      <button class="chip" data-genre="music" onclick="setHLGenre('music', this)">🎵 spotify plays</button>
+      <button class="chip" data-genre="movies" onclick="setHLGenre('movies', this)">🎬 imdb ratings</button>
+      <button class="chip" data-genre="games" onclick="setHLGenre('games', this)">🎮 game sales</button>
+      <button class="chip" data-genre="countries" onclick="setHLGenre('countries', this)">🌍 country pop</button>
+      <button class="chip" data-genre="animals" onclick="setHLGenre('animals', this)">🐆 animal speed</button>
+    </div>
     <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:700;">
-      <span>live steam & cardmarket eur prices</span>
+      <span id="hlGenreSubtitle">spotify streams, imdb ratings, games, countries &amp; animals</span>
       <span>streak: <span id="hlStreak">0</span> (best: <span id="hlBest">0</span>)</span>
     </div>
-    <div id="hlContent" style="margin-top:10px; text-align:center;">click deal round to pull two live items.</div>
-    <div style="margin-top:12px; text-align:center;">
+    <div id="hlContent" style="margin-top:10px; text-align:center;">pick a genre above and click deal live round!</div>
+    <div id="hlFooter" style="margin-top:12px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px;">
       <button class="action-btn" onclick="loadHLRound()">deal live round</button>
     </div>
   </div>
@@ -897,17 +879,17 @@
     <div id="mailboxEmailPane">
       <!-- Open-Source Privacy Banner -->
       <div style="border:1.6px solid #1e6240; border-radius:7px; padding:7px 10px; margin-bottom:9px; background:rgba(30,98,64,0.10); font-size:11.6px; line-height:1.4;">
-        <b style="color:var(--green);">🔒 RAM-ONLY SESSION (NEVER SAVED TO DISK)</b> — Your email, app password, and OAuth tokens live strictly in memory while this window is open and wipe automatically when you close it. Connects straight from your PC to Gmail/Outlook/Yahoo.
+        <b style="color:var(--green);">🔒 LOCAL ENCRYPTED VAULT (NEVER UPLOADED)</b> — Your email &amp; app password connect directly from your PC to Gmail/Outlook/Yahoo. When "stay logged in" is checked, credentials stay encrypted locally via Windows DPAPI (`data/mail_vault.bin`, excluded by `.gitignore`). Uncheck for RAM-only, or wipe anytime.
       </div>
       <!-- Connected Accounts Bar -->
       <div id="emailAccountBar" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border:1.6px solid var(--ink); border-radius:7px; padding:8px 10px; margin-bottom:10px; background:rgba(0,0,0,0.03);">
-        <div id="emailAccountSummary" style="font-size:12.4px;">no email linked in this session — connect gmail, outlook, or yahoo below!</div>
+        <div id="emailAccountSummary" style="font-size:12.4px;">no email linked yet — connect gmail, outlook, or yahoo below!</div>
         <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
           <select id="emailActiveSelect" onchange="switchActiveEmailAccount(this.value)" style="display:none; padding:4px 7px; border:1.5px solid var(--ink); border-radius:5px; font-family:inherit; font-size:11.8px; font-weight:800;"></select>
           <button class="chip" onclick="toggleEmailSetupPanel()">+ connect / edit</button>
           <button class="chip" id="btnEmailRefresh" onclick="refreshEmailInbox()" style="display:none;">↻ refresh</button>
           <button class="chip" id="btnEmailClearSpam" onclick="clearSpamNow()" style="display:none; background:#ffd6dc; color:#2b0b10;">🧹 clear spam</button>
-          <button class="chip" id="btnEmailWipe" onclick="wipeAllEmailSessions()" style="display:none; background:#e8e5dc; color:#19181d;" title="Wipe credentials from RAM immediately">🔒 wipe &amp; disconnect</button>
+          <button class="chip" id="btnEmailWipe" onclick="wipeAllEmailSessions()" style="display:none; background:#e8e5dc; color:#19181d;" title="Delete saved login & wipe RAM immediately">🔒 wipe &amp; disconnect</button>
         </div>
       </div>
 
@@ -925,8 +907,12 @@
         <div id="emailPassForm">
           <div class="field-row" style="margin:6px 0;">
             <input id="emAddrInput" type="email" autocomplete="off" placeholder="your email (e.g. you@gmail.com)" />
-            <input id="emPassInput" type="password" autocomplete="new-password" placeholder="16-char app password (RAM-only — never saved)" />
+            <input id="emPassInput" type="password" autocomplete="new-password" placeholder="16-char app password" />
           </div>
+          <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:11.8px; font-weight:800; margin:2px 0 4px 0;">
+            <input type="checkbox" id="chkEmailRemember" checked onchange="toggleRememberEmail(this.checked)" style="width:14px; height:14px;" />
+            stay logged in on this PC (encrypted locally — don't ask again every restart)
+          </label>
           <div id="emCustomHosts" class="field-row" style="display:none; margin:6px 0;">
             <input id="emImapHost" type="text" placeholder="IMAP host (imap.example.com)" />
             <input id="emImapPort" type="number" value="993" style="max-width:90px;" />
@@ -1135,48 +1121,60 @@
   </div>
 </div>
 
-<!-- Shared Multi-World Room Modal (Up to 8 Chibis) -->
+<!-- Shared Multi-World Room Modal (Literally Built-In Create / Join Lobby) -->
 <div class="modal-backdrop" id="modalRoom">
   <div class="modal" style="width:min(620px, calc(100% - 28px));">
-    <h3><span>🌐 shared worlds &amp; chibi hangouts (up to 8 players)</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
-    <div id="roomStatusBanner" style="border:1.8px solid var(--ink); border-radius:6px; padding:8px 11px; margin-bottom:10px; font-size:12.4px; font-weight:800; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(47,179,100,0.08);">
-      <span id="roomStatusText">solo mode — join or create a room to see friends' chibis on your globe!</span>
-      <div style="display:flex; gap:6px;">
-        <button class="chip" id="btnCopyRoomCode" style="display:none;" onclick="copyActiveRoomCode()">copy code</button>
+    <h3><span>🌐 multiplayer lobby (up to 8 chibis)</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <div id="roomStatusBanner" style="border:1.8px solid var(--ui-border); border-radius:14px; padding:10px 14px; margin-bottom:12px; font-size:13px; font-weight:700; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(47,168,110,0.09);">
+      <span id="roomStatusText">solo mode — create a lobby or enter a friend's 5-character code!</span>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button class="chip" id="btnCopyRoomCode" style="display:none; font-size:13px; padding:5px 12px;" onclick="copyActiveRoomCode()">📋 copy code</button>
         <button class="chip" id="btnLeaveRoom" style="display:none;" onclick="leaveMultiRoom()">leave</button>
       </div>
     </div>
 
-    <div class="field-row">
-      <span style="font-size:12px; font-weight:800; min-width:92px;">relay url:</span>
-      <input id="roomRelayInput" type="text" value="http://127.0.0.1:45888" placeholder="http://127.0.0.1:45888 or https://your-worker.workers.dev" />
-    </div>
-    <div style="font-size:11px; color:var(--ink-soft); margin:-2px 0 8px 0;">
-      run <code>relay-server.ps1</code> on one PC/LAN/tunnel OR deploy free <code>relay/cloudflare-worker.js</code> — your API keys stay 100% private on your own PC!
+    <div id="roomLobbyActions" style="display:grid; grid-template-columns:1fr 1.35fr; gap:10px; margin-bottom:10px; align-items:stretch;">
+      <button class="action-btn" onclick="createLobby()" style="padding:12px 14px; font-size:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;">
+        <span>＋ create lobby</span>
+        <span style="font-size:11px; font-weight:600; opacity:0.86;">get a 5-char code</span>
+      </button>
+      <div style="border:1.8px solid var(--ui-border); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; justify-content:center; gap:6px; background:rgba(128,138,175,0.05);">
+        <div style="font-size:11.5px; font-weight:800; color:var(--ink-soft);">have a friend's lobby code?</div>
+        <div style="display:flex; gap:7px; align-items:center;">
+          <input id="roomCodeInput" type="text" maxlength="16" placeholder="e.g. K7M2P"
+            style="flex:1; min-width:0; padding:8px 10px; border:1.8px solid var(--ui-border); border-radius:10px; font-family:inherit; font-size:15px; font-weight:900; letter-spacing:2px; text-transform:uppercase; text-align:center; background:rgba(255,255,255,0.92); color:#1f2438; user-select:text;"
+            onkeydown="if(event.key==='Enter')joinLobbyByCode()" />
+          <button class="action-btn secondary" onclick="joinLobbyByCode()">join lobby</button>
+        </div>
+      </div>
     </div>
 
-    <div class="field-row">
-      <span style="font-size:12px; font-weight:800; min-width:92px;">room code:</span>
-      <input id="roomCodeInput" type="text" maxlength="16" placeholder="leave blank to generate (e.g. W-4F9A)" style="text-transform:uppercase;" />
-      <button class="action-btn" onclick="joinMultiRoom(false)">join / host</button>
-      <button class="action-btn secondary" onclick="joinMultiRoom(true)">random code</button>
+    <div style="font-size:11.8px; color:var(--ink-soft); margin-bottom:8px;">
+      built-in lobby hosting &amp; Wi-Fi auto-discovery run right inside the app — zero extra downloads or terminals!
     </div>
+
+    <details style="margin-bottom:8px;">
+      <summary style="font-size:11.5px; font-weight:700; color:var(--ink-soft); cursor:pointer;">⚙ playing across different houses? (optional custom/internet relay url)</summary>
+      <div class="field-row" style="margin:6px 0 2px 0;">
+        <input id="roomRelayInput" type="text" value="" placeholder="leave blank for built-in hosting, or paste https://your-worker.workers.dev" />
+      </div>
+    </details>
 
     <div class="field-row" style="margin-top:6px;">
       <label style="display:flex; align-items:center; gap:7px; font-size:12.2px; cursor:pointer;">
         <input type="checkbox" id="chkAutoChibiChat" checked onchange="toggleRoomAutoChat(this.checked)" />
-        <span>let my chibi automatically chat with visiting chibis using its own AI brain</span>
+        <span>let my chibi naturally chat &amp; share curiosities with visiting chibis</span>
       </label>
     </div>
 
     <hr style="border:none; border-top:1px dashed var(--ink-soft); margin:10px 0;" />
-    <div style="font-size:12.2px; font-weight:900; margin-bottom:5px;">chibis in room (<span id="roomCountLabel">0/8</span>):</div>
+    <div style="font-size:12.2px; font-weight:900; margin-bottom:5px;">chibis in lobby (<span id="roomCountLabel">0/8</span>):</div>
     <div id="roomPeerRoster" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
 
     <div style="font-size:12.2px; font-weight:900; margin-bottom:4px;">shared world conversation:</div>
-    <div id="roomChatFeed" style="border:1.5px solid var(--ink); border-radius:6px; padding:8px; height:138px; overflow-y:auto; font-size:12px; line-height:1.45; background:rgba(0,0,0,0.03); margin-bottom:7px;"></div>
+    <div id="roomChatFeed" style="border:1.5px solid var(--ui-border); border-radius:10px; padding:8px; height:138px; overflow-y:auto; font-size:12px; line-height:1.45; background:rgba(0,0,0,0.03); margin-bottom:7px;"></div>
     <div class="field-row" style="margin:0;">
-      <input id="roomSayInput" type="text" placeholder="say something to everyone's chibis in this room..." onkeydown="if(event.key==='Enter')sendRoomMessage()" />
+      <input id="roomSayInput" type="text" placeholder="say something to everyone's chibis in this lobby..." onkeydown="if(event.key==='Enter')sendRoomMessage()" />
       <button class="action-btn" onclick="sendRoomMessage()">send</button>
     </div>
   </div>
@@ -1222,12 +1220,13 @@
             <option value="music">music &amp; art</option>
           </select>
         </div>
-        <canvas id="miiPreviewCanvas" width="280" height="270" title="Drag to spin your Mii 360°"></canvas>
+        <canvas id="miiPreviewCanvas" width="280" height="270" title="Drag left/right to rotate manually (double-click to face front)"></canvas>
         <div class="mii-pose-row">
           <button class="mii-mini-btn active" onclick="setMiiPreviewEmote('curious', this)">custom</button>
           <button class="mii-mini-btn" onclick="setMiiPreviewEmote('smug', this)">smug</button>
           <button class="mii-mini-btn" onclick="setMiiPreviewEmote('happy', this)">happy</button>
           <button class="mii-mini-btn" onclick="setMiiPreviewEmote('shocked', this)">shock</button>
+          <button class="mii-mini-btn" onclick="if(miiStudio && miiStudio.resetYaw)miiStudio.resetYaw()" title="Snap camera back to front face">↺ front</button>
         </div>
         <div class="mii-sec-label" style="margin:2px 0 0 0;">quick presets &amp; memes</div>
         <div class="mii-preset-row">
@@ -1256,7 +1255,6 @@
         <div class="mii-footer">
           <div style="display:flex; gap:7px; flex-wrap:wrap;">
             <button class="action-btn secondary" onclick="resetMiiDraft()">reset</button>
-            <button class="action-btn secondary" onclick="randomizeMiiDraft()">meme shuffle 🎲</button>
           </div>
           <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center;">
             <button class="action-btn secondary" id="btnSaveNewMii" onclick="saveMiiProfile(true)" title="Save as a separate chibi and replace the current one">+ create new &amp; replace</button>
@@ -1264,6 +1262,77 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Nintendo-Style Games & Apps Channel Plaza -->
+<div class="modal-backdrop" id="modalChannels">
+  <div class="modal" style="width:min(820px, calc(100% - 28px));">
+    <h3><span>🎮 apps &amp; mini-games plaza</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <div style="font-size:13px; color:var(--ink-soft); margin-bottom:10px;">
+      everything on your planet in one clean place — tap any channel card to jump right in!
+    </div>
+    <div class="channel-grid">
+      <button class="channel-tile" id="btnHL">
+        <div class="channel-ico" style="background:rgba(50,184,109,0.16);">🎲</div>
+        <div class="channel-title"><span>Higher or Lower</span><span class="channel-badge" id="chBestStreak">best 0</span></div>
+        <div class="channel-sub">124 cards: Spotify plays, IMDb ratings, Games, Countries &amp; Animals!</div>
+      </button>
+
+      <button class="channel-tile" id="btnJournal">
+        <div class="channel-ico" style="background:rgba(217,119,36,0.16);">📔</div>
+        <div class="channel-title"><span>Field Journal</span></div>
+        <div class="channel-sub">Read chapters, explore curiosity notes &amp; chat with your chibi.</div>
+      </button>
+
+      <button class="channel-tile" id="btnMailbox">
+        <div class="channel-ico" style="background:rgba(224,108,133,0.16);">📬</div>
+        <div class="channel-title"><span>Mailbox &amp; Notes</span></div>
+        <div class="channel-sub">Check saved Gmail/Outlook inbox, draft replies &amp; sticky notes.</div>
+      </button>
+
+      <button class="channel-tile" id="btnMiiMaker">
+        <div class="channel-ico" style="background:rgba(76,110,245,0.16);">👤</div>
+        <div class="channel-title"><span>Mii Maker Studio</span></div>
+        <div class="channel-sub">Customize face, hair, vibe or switch between saved chibis.</div>
+      </button>
+
+      <button class="channel-tile" id="btnChannelsWardrobe" onclick="closeModals(); renderWardrobeModal(); openModal('modalWardrobe');">
+        <div class="channel-ico" style="background:rgba(168,85,247,0.16);">👕</div>
+        <div class="channel-title"><span>3D Wardrobe</span></div>
+        <div class="channel-sub">Equip unlockable cloaks, hats, glasses &amp; particle auras.</div>
+      </button>
+
+      <button class="channel-tile" id="btnScore">
+        <div class="channel-ico" style="background:rgba(245,159,0,0.18);">⭕</div>
+        <div class="channel-title"><span>3D Tic-Tac-Toe</span><span class="channel-badge" id="scoreText">0 - 0</span></div>
+        <div class="channel-sub">Fly to the wooden globe board and challenge your chibi!</div>
+      </button>
+
+      <button class="channel-tile" id="btnWeather">
+        <div class="channel-ico" style="background:rgba(56,189,248,0.18);"><span id="weatherIconSpan">☀</span></div>
+        <div class="channel-title"><span>Weather Control</span><span class="channel-badge" id="weatherHudText">clear</span></div>
+        <div class="channel-sub">Cycle 3D sunshine, clouds, rain, snow &amp; storms.</div>
+      </button>
+
+      <button class="channel-tile" id="btnTheme">
+        <div class="channel-ico" style="background:rgba(149,134,219,0.20);">
+          <span class="ico-sun">☀️</span><span class="ico-moon">🌙</span>
+        </div>
+        <div class="channel-title"><span>Day / Night Sky</span></div>
+        <div class="channel-sub">Toggle cozy pastel sunshine or twilight starlight sky.</div>
+      </button>
+
+      <button class="channel-tile" id="btnMultiplayer" onclick="closeModals(); openRoomModal();">
+        <div class="channel-ico" style="background:rgba(47,168,110,0.16);">🌐</div>
+        <div class="channel-title"><span>8P Shared Worlds</span><span class="dot" id="roomDot" style="display:none;"></span></div>
+        <div class="channel-sub">Host a room or visit friends so up to 8 chibis hang out.</div>
+      </button>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:14px; padding-top:10px; border-top:1.5px solid var(--ui-border);">
+      <button class="action-btn secondary" id="btnNewChibi">+ create new chibi</button>
+      <button class="action-btn secondary" onclick="closeModals(); resetTicTacToe(false); openModal('modalHouse');">⌂ peek inside cottage</button>
     </div>
   </div>
 </div>
@@ -1701,17 +1770,17 @@ const waterMat = new THREE.MeshToonMaterial({
   color: 0x6ec3e8, gradientMap: toonGrad,
   polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
 });
-const inkSolidMat = new THREE.MeshBasicMaterial({ color: 0x19181d });
-const inkEdgeMat = new THREE.LineBasicMaterial({ color: 0x19181d, transparent: true, opacity: 0.92 });
-const shadowDiscMat = new THREE.MeshBasicMaterial({ color: 0x19181d, transparent: true, opacity: 0.14, depthWrite: false });
+const inkSolidMat = new THREE.MeshBasicMaterial({ color: 0x343a54 });
+const inkEdgeMat = new THREE.LineBasicMaterial({ color: 0x343a54, transparent: true, opacity: 0.42 });
+const shadowDiscMat = new THREE.MeshBasicMaterial({ color: 0x1b2038, transparent: true, opacity: 0.13, depthWrite: false });
 
-// Screen-Space Constant-Pixel Ink Outline Shader (crisp ~1.8px Godot comic line at any zoom!)
+// Screen-Space Constant-Pixel Ink Outline Shader (gentle, cozy Animal-Crossing contour!)
 const outlineUniforms = {
-  uColor: { value: new THREE.Color(0x19181d) },
+  uColor: { value: new THREE.Color(0x343a54) },
   uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
 };
 function makeSilhouetteOutline(mesh, worldScaleHint = 0.020) {
-  const pxWidth = worldScaleHint >= 0.045 ? 1.85 : (worldScaleHint >= 0.019 ? 1.75 : 1.35);
+  const pxWidth = worldScaleHint >= 0.045 ? 1.35 : (worldScaleHint >= 0.019 ? 1.25 : 0.95);
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       uColor: outlineUniforms.uColor,
@@ -2476,13 +2545,66 @@ const MII_EYE_COLORS  = ['#141319', '#2b59c3', '#2d7a47', '#6f4518', '#7b2cbf', 
 const MII_PANTS_COLORS = ['#242838', '#19191f', '#3d4f6b', '#524234', '#2e4736', '#c8c3b8'];
 
 const MII_HEAD_SCALES = {
-  round:  [1.10, 0.98, 0.96],
-  oval:   [0.95, 1.09, 0.95],
-  square: [1.14, 0.96, 0.98],
-  chubby: [1.24, 0.94, 1.03],
-  pointy: [1.01, 1.06, 0.94],
-  peanut: [1.19, 0.86, 0.98]
+  round:  [1.08, 0.98, 0.96],
+  oval:   [1.00, 1.05, 0.95],
+  square: [1.08, 1.00, 0.98],
+  chubby: [1.08, 0.97, 0.99],
+  pointy: [1.04, 1.04, 0.95],
+  peanut: [1.14, 0.90, 0.98]
 };
+
+function applyMiiHeadShapeGeometry(geo, baseXYZ, shape, extraOut = 0) {
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x0 = baseXYZ[i * 3], y0 = baseXYZ[i * 3 + 1], z0 = baseXYZ[i * 3 + 2];
+    const r0 = Math.sqrt(x0 * x0 + y0 * y0 + z0 * z0) || 0.30;
+    const nx = x0 / r0, ny = y0 / r0, nz = z0 / r0;
+    let x = x0, y = y0, z = z0;
+
+    if (shape === 'square') {
+      const lp = Math.pow(
+        Math.pow(Math.abs(nx), 4.2) + Math.pow(Math.abs(ny), 4.2) + Math.pow(Math.abs(nz), 3.2),
+        1 / 4.2
+      );
+      const k = 0.85 / Math.max(0.58, lp);
+      const jaw = ny < 0 ? (1 + 0.08 * Math.min(1, -ny * 1.4)) : 1.0;
+      x = x0 * k * jaw;
+      y = y0 * k;
+      z = z0 * k;
+    } else if (shape === 'oval') {
+      const taper = ny < 0 ? (1 + 0.14 * ny) : (1 - 0.04 * ny);
+      x = x0 * 0.88 * taper;
+      y = y0 * 1.12;
+      z = z0 * 0.94 * (ny < 0 ? (1 + 0.08 * ny) : 1);
+    } else if (shape === 'chubby') {
+      const jowl = Math.exp(-Math.pow((ny + 0.36) / 0.44, 2));
+      const topNarrow = ny > 0.15 ? (1 - 0.15 * ny) : 1.0;
+      const wMul = (1 + 0.25 * jowl) * topNarrow;
+      x = x0 * wMul;
+      y = y0 * (ny < 0 ? 0.94 : 0.98);
+      z = z0 * (1 + 0.12 * jowl);
+    } else if (shape === 'pointy') {
+      const chinTaper = ny < 0 ? Math.max(0.30, 1 + 0.68 * ny) : (1 + 0.07 * ny);
+      x = x0 * chinTaper;
+      y = y0 * (ny < 0 ? 1.10 : 0.96);
+      z = z0 * (ny < 0 ? Math.max(0.45, 1 + 0.48 * ny) : 1.0);
+    } else if (shape === 'peanut') {
+      const pinch = 1 + 0.14 * Math.cos(ny * 4.2);
+      x = x0 * pinch;
+      y = y0 * 0.92;
+      z = z0 * (0.94 + 0.08 * pinch);
+    }
+
+    if (extraOut > 0) {
+      x += nx * extraOut;
+      y += ny * extraOut;
+      z += nz * extraOut;
+    }
+    pos.setXYZ(i, x, y, z);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+}
 
 const DEFAULT_MII_PROFILE = {
   customized: false,
@@ -2955,11 +3077,14 @@ function createMiiRig(opts = {}) {
   headGroup.add(headCore);
 
   const headGeo = new THREE.SphereGeometry(0.30, 34, 28);
+  const baseHeadXYZ = new Float32Array(headGeo.attributes.position.array);
   const headMesh = new THREE.Mesh(headGeo, mats.skinMat);
   makeSilhouetteOutline(headMesh, 0.022);
   headCore.add(headMesh);
 
-  const facePatchGeo = new THREE.SphereGeometry(0.305, 32, 24, Math.PI * 0.12, Math.PI * 0.76, Math.PI * 0.18, Math.PI * 0.64);
+  const facePatchGeo = new THREE.SphereGeometry(0.30, 32, 24, Math.PI * 0.12, Math.PI * 0.76, Math.PI * 0.18, Math.PI * 0.64);
+  const baseFaceXYZ = new Float32Array(facePatchGeo.attributes.position.array);
+  applyMiiHeadShapeGeometry(facePatchGeo, baseFaceXYZ, 'round', 0.005);
   const facePatch = new THREE.Mesh(facePatchGeo, new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false }));
   headCore.add(facePatch);
 
@@ -3202,10 +3327,11 @@ function createMiiRig(opts = {}) {
   }
 
   return {
-    root, bodyRig, torsoInner, headGroup, headCore, earGroup, hairWrap, glassesWrap, hatMount,
+    root, bodyRig, torsoInner, headGroup, headCore, headGeo, baseHeadXYZ, facePatchGeo, baseFaceXYZ,
+    earGroup, hairWrap, glassesWrap, hatMount,
     footL, footR, legL, legR, handL, handR, hairs, glassesSet, hats, accs,
     scarfTail, grudgeCloud, unusualGroup, unusualOrbs, mats, faceCanvas, fctx, faceTex,
-    lastFaceKey: '', headBaseY: 0.935, hipY: 0.24, legScale: 1.0, weight: 1.0
+    lastFaceKey: '', lastHeadShape: '', headBaseY: 0.935, hipY: 0.24, legScale: 1.0, weight: 1.0
   };
 }
 
@@ -3241,10 +3367,16 @@ function syncMiiRig(rig, rawProf, outfitOverride, anim) {
     rig.legR.position.set(0.095, 0.05 + 0.115 * rig.legScale, 0);
   }
 
-  const [hsx, hsy, hsz] = MII_HEAD_SCALES[prof.headShape] || MII_HEAD_SCALES.round;
+  const shapeKey = prof.headShape || 'round';
+  if (rig.lastHeadShape !== shapeKey && rig.headGeo && rig.baseHeadXYZ) {
+    rig.lastHeadShape = shapeKey;
+    applyMiiHeadShapeGeometry(rig.headGeo, rig.baseHeadXYZ, shapeKey, 0);
+    applyMiiHeadShapeGeometry(rig.facePatchGeo, rig.baseFaceXYZ, shapeKey, 0.006);
+  }
+  const [hsx, hsy, hsz] = MII_HEAD_SCALES[shapeKey] || MII_HEAD_SCALES.round;
   rig.headCore.scale.set(hsx, hsy, hsz);
-  rig.earGroup.scale.set(hsx / 1.10, hsy / 0.98, 1);
-  rig.hairWrap.scale.set(hsx / 1.10, hsy / 0.99, hsz / 0.99);
+  rig.earGroup.scale.set(hsx / 1.08, hsy / 0.98, 1);
+  rig.hairWrap.scale.set(hsx / 1.06, hsy / 0.99, hsz / 0.98);
   rig.hatMount.position.y = 0.29 * (hsy - 0.98);
 
   const curHair = prof.hairStyle || 'swoop';
@@ -3330,30 +3462,30 @@ function computeRealTimeAtmosphere() {
   const now = new Date();
   const h = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
   if (state.themeOverride === 'night') {
-    return { night: true, dusk: true, phase: 'night', skyHex: 0x121526, dayLightScale: 0.72, sunFrac: 0.5, moonFrac: 0.5, hourFloat: h };
+    return { night: true, dusk: true, phase: 'night', skyHex: 0x161b2e, dayLightScale: 0.78, sunFrac: 0.5, moonFrac: 0.5, hourFloat: h };
   }
   if (state.themeOverride === 'day') {
-    return { night: false, dusk: false, phase: 'day', skyHex: 0xdbeeff, dayLightScale: 1.0, sunFrac: 0.5, moonFrac: 0.5, hourFloat: h };
+    return { night: false, dusk: false, phase: 'day', skyHex: 0xd6eeff, dayLightScale: 1.0, sunFrac: 0.5, moonFrac: 0.5, hourFloat: h };
   }
   const sunFrac = Math.max(0, Math.min(1, (h - 6.0) / 12.0));
   const moonFrac = h >= 18.0 ? Math.min(1, (h - 18.0) / 12.0) : Math.max(0, Math.min(1, (h + 6.0) / 12.0));
 
   if (h >= 6.0 && h < 7.5) {
     const t = (h - 6.0) / 1.5;
-    _skyC1.setHex(0x282647); _skyC2.setHex(0xf9cca8); _skyC3.setHex(0xdbeeff);
+    _skyC1.setHex(0x2d3252); _skyC2.setHex(0xfad3b4); _skyC3.setHex(0xd6eeff);
     const col = t < 0.45 ? _skyC1.lerp(_skyC2, t / 0.45) : _skyC2.lerp(_skyC3, (t - 0.45) / 0.55);
-    return { night: h < 6.45, dusk: h < 7.1, phase: 'dawn', skyHex: col.getHex(), dayLightScale: 0.76 + 0.24 * t, sunFrac, moonFrac, hourFloat: h };
+    return { night: h < 6.45, dusk: h < 7.1, phase: 'dawn', skyHex: col.getHex(), dayLightScale: 0.80 + 0.20 * t, sunFrac, moonFrac, hourFloat: h };
   }
   if (h >= 7.5 && h < 16.75) {
-    return { night: false, dusk: false, phase: 'day', skyHex: 0xdbeeff, dayLightScale: 1.0, sunFrac, moonFrac, hourFloat: h };
+    return { night: false, dusk: false, phase: 'day', skyHex: 0xd6eeff, dayLightScale: 1.0, sunFrac, moonFrac, hourFloat: h };
   }
   if (h >= 16.75 && h < 18.25) {
     const t = (h - 16.75) / 1.5;
-    _skyC1.setHex(0xdbeeff); _skyC2.setHex(0xf4b98c); _skyC3.setHex(0x121526);
+    _skyC1.setHex(0xd6eeff); _skyC2.setHex(0xf4c095); _skyC3.setHex(0x161b2e);
     const col = t < 0.48 ? _skyC1.lerp(_skyC2, t / 0.48) : _skyC2.lerp(_skyC3, (t - 0.48) / 0.52);
-    return { night: h >= 17.65, dusk: true, phase: 'sunset', skyHex: col.getHex(), dayLightScale: 1.0 - 0.28 * t, sunFrac, moonFrac, hourFloat: h };
+    return { night: h >= 17.65, dusk: true, phase: 'sunset', skyHex: col.getHex(), dayLightScale: 1.0 - 0.22 * t, sunFrac, moonFrac, hourFloat: h };
   }
-  return { night: true, dusk: true, phase: 'night', skyHex: 0x121526, dayLightScale: 0.72, sunFrac, moonFrac, hourFloat: h };
+  return { night: true, dusk: true, phase: 'night', skyHex: 0x161b2e, dayLightScale: 0.78, sunFrac, moonFrac, hourFloat: h };
 }
 
 function syncRealTimeTheme() {
@@ -3380,48 +3512,50 @@ function syncRealTimeTheme() {
 }
 
 function syncThemeTo3D() {
-  const skyHex = typeof state.rtSkyHex === 'number' ? state.rtSkyHex : (state.night ? 0x121526 : 0xdbeeff);
-  const lScale = typeof state.dayLightScale === 'number' ? state.dayLightScale : (state.night ? 0.72 : 1.0);
+  const skyHex = typeof state.rtSkyHex === 'number' ? state.rtSkyHex : (state.night ? 0x161b2e : 0xd6eeff);
+  const lScale = typeof state.dayLightScale === 'number' ? state.dayLightScale : (state.night ? 0.78 : 1.0);
   scene.background.setHex(skyHex);
-  hemiLight.intensity = 2.70 * lScale;
-  dirLight.intensity = 0.95 * lScale;
+  hemiLight.intensity = 2.72 * lScale;
+  dirLight.intensity = 0.92 * lScale;
   if (state.dayPhase === 'sunset' || state.dayPhase === 'dawn') dirLight.color.setHex(0xffdfc4);
-  else if (state.night) dirLight.color.setHex(0xcddaff);
+  else if (state.night) dirLight.color.setHex(0xd4e2ff);
   else dirLight.color.setHex(0xffffff);
 
   if (state.night) {
-    globeMat.color.setHex(0x223b2c);
-    grassMat.color.setHex(0x1c4a32);
-    pineMat.color.setHex(0x163a28);
-    tuftMat.color.setHex(0x29593b);
-    woodMat.color.setHex(0x4f3522);
-    woodDarkMat.color.setHex(0x3b2617);
-    roofMat.color.setHex(0x632f28);
-    paperPropMat.color.setHex(0x32303e);
-    paperShadeMat.color.setHex(0x42404a);
-    waterMat.color.setHex(0x204d66);
-    inkSolidMat.color.setHex(0xeeede8);
-    inkEdgeMat.color.setHex(0xeeede8);
-    pondRippleMat.color.setHex(0x93d4f0);
-    outlineUniforms.uColor.value.setHex(0xeeede8);
-    shadowDiscMat.opacity = 0.28;
+    globeMat.color.setHex(0x285247);
+    grassMat.color.setHex(0x22634c);
+    pineMat.color.setHex(0x1b4d3d);
+    tuftMat.color.setHex(0x327557);
+    woodMat.color.setHex(0x63452d);
+    woodDarkMat.color.setHex(0x47311e);
+    roofMat.color.setHex(0x7c464a);
+    paperPropMat.color.setHex(0x4a506e);
+    paperShadeMat.color.setHex(0x565d7c);
+    waterMat.color.setHex(0x2d698c);
+    inkSolidMat.color.setHex(0x1f253d);
+    inkEdgeMat.color.setHex(0x262e4d);
+    inkEdgeMat.opacity = 0.45;
+    pondRippleMat.color.setHex(0x9be0fa);
+    outlineUniforms.uColor.value.setHex(0x191f36);
+    shadowDiscMat.opacity = 0.24;
   } else {
-    scene.background.setHex(0xdbeeff);
-    globeMat.color.setHex(0x8fd175);
-    grassMat.color.setHex(0x4ca65b);
-    pineMat.color.setHex(0x3b8c4e);
-    tuftMat.color.setHex(0x67b85d);
-    woodMat.color.setHex(0x9c663b);
-    woodDarkMat.color.setHex(0x6e472b);
-    roofMat.color.setHex(0xc95f49);
-    paperPropMat.color.setHex(0xf7f1e3);
-    paperShadeMat.color.setHex(0xb8b2a6);
-    waterMat.color.setHex(0x6ec3e8);
-    inkSolidMat.color.setHex(0x19181d);
-    inkEdgeMat.color.setHex(0x19181d);
-    pondRippleMat.color.setHex(0xeaf8ff);
-    outlineUniforms.uColor.value.setHex(0x19181d);
-    shadowDiscMat.opacity = 0.14;
+    scene.background.setHex(0xd6eeff);
+    globeMat.color.setHex(0x93d97e);
+    grassMat.color.setHex(0x5ab86b);
+    pineMat.color.setHex(0x45995a);
+    tuftMat.color.setHex(0x74c76a);
+    woodMat.color.setHex(0xa67044);
+    woodDarkMat.color.setHex(0x754e32);
+    roofMat.color.setHex(0xd66d56);
+    paperPropMat.color.setHex(0xfef9ef);
+    paperShadeMat.color.setHex(0xc8c3b8);
+    waterMat.color.setHex(0x72cff0);
+    inkSolidMat.color.setHex(0x343a54);
+    inkEdgeMat.color.setHex(0x343a54);
+    inkEdgeMat.opacity = 0.36;
+    pondRippleMat.color.setHex(0xf0fbff);
+    outlineUniforms.uColor.value.setHex(0x343a54);
+    shadowDiscMat.opacity = 0.12;
   }
   syncOutfitTo3D();
   updateEaselTexture();
@@ -3610,7 +3744,7 @@ function spinGlobeCamera(dLon, dLat) {
 // Walk the camera across the globe relative to where it's facing (forward = into the screen)
 function travelCamera(forward, strafe) {
   camFollow = false;
-  spinGlobeCamera(-strafe, -forward);
+  spinGlobeCamera(strafe, -forward);
 }
 
 // Pivot / turn the camera left-right around the spot you're looking at (like turning your head)
@@ -3680,8 +3814,8 @@ window.addEventListener('mousemove', e => {
     const dx = e.clientX - dragLastX;
     const dy = e.clientY - dragLastY;
     dragDist += Math.hypot(dx, dy);
-    const spd = 0.0046 * Math.max(0.85, camZoom.dist / 5.5);
-    travelCamera(dy * spd, -dx * spd);
+    const spd = 0.0022 * Math.max(0.65, Math.min(1.55, camZoom.dist / 6.0));
+    travelCamera(-dy * spd, -dx * spd);
     dragLastX = e.clientX; dragLastY = e.clientY;
     return;
   }
@@ -3941,10 +4075,11 @@ function update(dt, nowMs) {
   // 0. Keyboard: WASD / arrows = move, Q/E = pivot left/right, R/F = tilt
   const kF = (keysHeld['w'] || keysHeld['arrowup'] ? 1 : 0) - (keysHeld['s'] || keysHeld['arrowdown'] ? 1 : 0);
   const kS = (keysHeld['d'] || keysHeld['arrowright'] ? 1 : 0) - (keysHeld['a'] || keysHeld['arrowleft'] ? 1 : 0);
-  const kYaw = (keysHeld['q'] ? 1 : 0) - (keysHeld['e'] ? 1 : 0);
+  const kYaw = (keysHeld['e'] ? 1 : 0) - (keysHeld['q'] ? 1 : 0);
   const kTilt = (keysHeld['r'] ? 1 : 0) - (keysHeld['f'] ? 1 : 0);
   const kZoom = (keysHeld['-'] || keysHeld['_'] ? 1 : 0) - (keysHeld['='] || keysHeld['+'] ? 1 : 0);
-  if (kF || kS) travelCamera(kF * dt * 0.42, kS * dt * 0.42);
+  const keyMoveSpd = 1.25 * Math.max(0.75, Math.min(1.5, camZoom.dist / 5.2));
+  if (kF || kS) travelCamera(kF * dt * keyMoveSpd, kS * dt * keyMoveSpd);
   if (kYaw || kTilt) pivotCamera(kYaw * dt * 1.6, kTilt * dt * 0.8);
   if (kZoom) camZoom.targetDist = Math.min(16.0, Math.max(3.4, camZoom.targetDist + kZoom * dt * 6.5));
 
@@ -4211,40 +4346,43 @@ function update(dt, nowMs) {
 function drawOverlay() {
   const W = window.innerWidth, H = window.innerHeight;
   octx.clearRect(0, 0, W, H);
-  const ink = state.night ? '#eeede8' : '#19181d';
-  const paper = state.night ? 'rgba(26, 24, 35, 0.95)' : 'rgba(248, 247, 243, 0.95)';
+  const ink = state.night ? '#e6ecff' : '#2b2d42';
+  const paper = state.night ? 'rgba(27, 34, 54, 0.94)' : 'rgba(255, 253, 248, 0.94)';
 
-  // 1. Real-Time Arcing Sun or Crescent Moon + Twinkling Stars
-  octx.strokeStyle = ink; octx.lineWidth = 1.6;
+  // 1. Real-Time Arcing Sun or Crescent Moon + Twinkling Pastel Stars
+  octx.strokeStyle = state.night ? '#ffe9a8' : '#e6a82e'; octx.lineWidth = 1.6;
   if (!state.night) {
     const sf = typeof state.sunFrac === 'number' ? state.sunFrac : 0.35;
     const sunX = W * (0.16 + 0.68 * sf);
     const sunY = H * (0.21 - Math.sin(sf * Math.PI) * 0.11);
+    octx.fillStyle = '#ffe58f';
     octx.beginPath();
-    octx.arc(sunX + jitter(1)*0.4, sunY + jitter(2)*0.4, 15, 0, Math.PI * 2);
+    octx.arc(sunX, sunY, 15, 0, Math.PI * 2);
+    octx.fill();
     octx.stroke();
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2 + boilSeed * 0.015;
       octx.beginPath();
       octx.moveTo(sunX + Math.cos(a) * 20, sunY + Math.sin(a) * 20);
-      octx.lineTo(sunX + Math.cos(a) * 27 + jitter(i)*0.5, sunY + Math.sin(a) * 27 + jitter(i+5)*0.5);
+      octx.lineTo(sunX + Math.cos(a) * 26, sunY + Math.sin(a) * 26);
       octx.stroke();
     }
   } else {
     const mf = typeof state.moonFrac === 'number' ? state.moonFrac : 0.45;
     const moonX = W * (0.18 + 0.64 * mf);
     const moonY = H * (0.19 - Math.sin(mf * Math.PI) * 0.09);
-    octx.fillStyle = '#f7e5a8';
+    octx.fillStyle = '#ffeaa8';
     octx.beginPath();
     octx.arc(moonX, moonY, 15, 0.35 * Math.PI, 1.65 * Math.PI);
     octx.arc(moonX + 6, moonY - 3, 12, 1.55 * Math.PI, 0.45 * Math.PI, true);
     octx.closePath();
     octx.fill();
     octx.stroke();
-    for (let s = 0; s < 14; s++) {
+    for (let s = 0; s < 16; s++) {
       const sx = ((s * 173 + 47) % 100) / 100 * W;
       const sy = (0.04 + ((s * 97 + 19) % 24) / 100) * H;
-      const tw = (boilSeed + s * 3) % 12 < 6 ? 2.5 : 4.2;
+      const tw = (boilSeed + s * 3) % 12 < 6 ? 2.2 : 3.8;
+      octx.strokeStyle = s % 3 === 0 ? '#a8d8ff' : '#ffeaa8';
       octx.beginPath();
       octx.moveTo(sx - tw, sy); octx.lineTo(sx + tw, sy);
       octx.moveTo(sx, sy - tw); octx.lineTo(sx, sy + tw);
@@ -4291,6 +4429,7 @@ function drawOverlay() {
   }
 
   if (typeof drawRemotePeersOverlay === 'function') drawRemotePeersOverlay(ink, paper);
+  if (typeof drawCrowdChibisOverlay === 'function') drawCrowdChibisOverlay(ink, paper);
 
   // 5. Tiny Thinking Dots over AGY only when waiting, OR Off-Horizon Compass Hint
   if (showingTinyThinking) {
@@ -4393,6 +4532,14 @@ function toast(msg) {
 function openModal(id) { document.getElementById(id).classList.add('open'); }
 function closeModals() { document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open')); }
 
+function openChannelsModal() {
+  const sc = (state.memories && state.memories.score) || {};
+  const bs = document.getElementById('chBestStreak');
+  if (bs) bs.textContent = `best ${sc.hlBest || 0}`;
+  if (typeof playMelodyArray === 'function') playMelodyArray([72, 76]);
+  openModal('modalChannels');
+}
+
 document.getElementById('btnTheme').onclick = () => {
   if (!state.themeOverride) {
     state.themeOverride = state.night ? 'day' : 'night';
@@ -4403,13 +4550,14 @@ document.getElementById('btnTheme').onclick = () => {
   }
   syncRealTimeTheme();
 };
-document.getElementById('btnMood').onclick = () => { renderJournalModal(); openModal('modalJournal'); };
+const _btnMoodEl = document.getElementById('btnMood');
+if (_btnMoodEl) _btnMoodEl.onclick = () => { renderJournalModal(); openModal('modalJournal'); };
 document.getElementById('btnNowPlaying').onclick = () => openModal('modalMusic');
-document.getElementById('btnScore').onclick = () => resetTicTacToe(true);
-document.getElementById('btnHL').onclick = () => openModal('modalHL');
+document.getElementById('btnScore').onclick = () => { closeModals(); resetTicTacToe(true); };
+document.getElementById('btnHL').onclick = () => { closeModals(); openModal('modalHL'); };
 document.getElementById('btnMusic').onclick = () => openModal('modalMusic');
-document.getElementById('btnJournal').onclick = () => { renderJournalModal(); openModal('modalJournal'); };
-document.getElementById('btnMailbox').onclick = () => openMailboxModal('email');
+document.getElementById('btnJournal').onclick = () => { closeModals(); renderJournalModal(); openModal('modalJournal'); };
+document.getElementById('btnMailbox').onclick = () => { closeModals(); openMailboxModal('email'); };
 document.getElementById('btnBrain').onclick = () => openModal('modalBrain');
 
 document.getElementById('btnPinDesktop').onclick = async () => {
@@ -4447,9 +4595,12 @@ function updateMoodUI(mood, reason) {
   const m = (mood || 'curious').toLowerCase();
   state.memories.mood = m;
   if (reason) state.memories.moodReason = reason;
-  document.getElementById('moodIcon').textContent = MOOD_ICONS[m] || '·';
-  document.getElementById('moodLabel').textContent = m;
-  document.getElementById('btnMood').title = reason ? `${m}: ${reason}` : 'curiosity journal';
+  const mi = document.getElementById('moodIcon');
+  const ml = document.getElementById('moodLabel');
+  if (mi) mi.textContent = MOOD_ICONS[m] || '·';
+  if (ml) ml.textContent = m;
+  const mb = document.getElementById('btnMood');
+  if (mb) mb.title = reason ? `${m}: ${reason}` : 'curiosity journal';
   syncOutfitTo3D();
 }
 
@@ -4511,26 +4662,90 @@ async function doMarketSearch() {
 function quickMkt(game, q) { document.getElementById('mktGame').value = game; document.getElementById('mktQuery').value = q; doMarketSearch(); }
 
 let currentHLPair = null;
+let currentHLGenre = 'mix';
+let hlRecentIds = [];
+const HL_GENRE_LABELS = {
+  mix: 'shuffling across music, movies, games, countries & animals',
+  music: 'total spotify plays (billions of streams)',
+  movies: 'official IMDb movie ratings (out of 10)',
+  games: 'all-time video game sales (millions of copies)',
+  countries: 'country population (millions of people)',
+  animals: 'wildlife top sprint / dive speed (km/h)'
+};
+function makeHlFallbackPng(title, cat) {
+  const cv = document.createElement('canvas');
+  cv.width = 160; cv.height = 160;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#262436'; x.fillRect(0, 0, 160, 160);
+  x.strokeStyle = '#f4f3ef'; x.lineWidth = 6; x.strokeRect(8, 8, 144, 144);
+  x.fillStyle = '#f7cb4d'; x.font = 'bold 16px Consolas, monospace'; x.textAlign = 'center';
+  x.fillText(String(cat || 'TRIVIA').slice(0, 14).toUpperCase(), 80, 42);
+  x.fillStyle = '#ffffff'; x.font = 'bold 15px Consolas, monospace';
+  const words = String(title || 'Item').split(' ').slice(0, 3);
+  words.forEach((w, i) => x.fillText(w.slice(0, 14), 80, 80 + i * 22));
+  return cv.toDataURL('image/png');
+}
+function hlCardImgTag(item) {
+  const fb = makeHlFallbackPng(item.name, item.game);
+  const src = item.imageUrl ? proxImg(item.imageUrl) : fb;
+  const orig = escapeHtml(item.imageUrl || '');
+  return `<img src="${src}" data-orig="${orig}" data-fb="${fb}" style="width:128px;height:128px;object-fit:cover;border-radius:8px;border:2px solid var(--ink);margin:6px auto;" onerror="if(!this.dataset.raw&&this.dataset.orig){this.dataset.raw='1';this.src=this.dataset.orig;}else{this.onerror=null;this.src=this.dataset.fb;}" />`;
+}
+function setHLGenre(g, btn) {
+  currentHLGenre = g || 'mix';
+  document.querySelectorAll('#hlGenreBar .chip').forEach(b => {
+    const active = b.getAttribute('data-genre') === currentHLGenre;
+    b.style.background = active ? 'var(--ink)' : 'var(--paper-card)';
+    b.style.color = active ? 'var(--paper)' : 'var(--ink)';
+  });
+  const sub = document.getElementById('hlGenreSubtitle');
+  if (sub) sub.textContent = HL_GENRE_LABELS[currentHLGenre] || HL_GENRE_LABELS.mix;
+  if (currentHLPair) loadHLRound();
+}
+function resetHLStartScreen() {
+  currentHLPair = null;
+  const c = document.getElementById('hlContent');
+  const f = document.getElementById('hlFooter');
+  if (c) c.innerHTML = 'pick a genre above and click deal live round!';
+  if (f) f.innerHTML = '<button class="action-btn" onclick="loadHLRound()">deal live round</button>';
+}
+function exitHLModal() {
+  resetHLStartScreen();
+  closeModals();
+}
 async function loadHLRound() {
   const c = document.getElementById('hlContent');
+  const f = document.getElementById('hlFooter');
   c.innerHTML = '<div style="padding:16px;">pulling 2 live items...</div>';
-  const res = await fetch('/api/higherlower').then(r => r.json());
-  if (!res.ok) { c.innerHTML = `<div style="padding:14px;">${escapeHtml(res.error || 'try again')}</div>`; return; }
+  if (f) f.innerHTML = '';
+  const excl = hlRecentIds.slice(-36).join(',');
+  const res = await fetch(`/api/higherlower?genre=${encodeURIComponent(currentHLGenre)}&exclude=${encodeURIComponent(excl)}`).then(r => r.json());
+  if (!res.ok) {
+    c.innerHTML = `<div style="padding:14px;">${escapeHtml(res.error || 'try again')}</div>`;
+    if (f) f.innerHTML = '<button class="action-btn" onclick="loadHLRound()">try again</button>';
+    return;
+  }
   currentHLPair = res;
   const a = res.left, b = res.right;
+  if (a.id) hlRecentIds.push(a.id);
+  if (b.id) hlRecentIds.push(b.id);
+  if (hlRecentIds.length > 48) hlRecentIds = hlRecentIds.slice(-48);
+  const dispA = a.displayValue || a.lowestEur || String(a.numericPrice);
   c.innerHTML = `
     <div class="hl-arena">
       <div class="hl-box">
-        <div style="font-size:11px; font-weight:800;">${escapeHtml(a.game)}</div>
-        ${a.imageUrl ? `<img src="${proxImg(a.imageUrl)}" data-orig="${escapeHtml(a.imageUrl)}" onerror="if(!this.dataset.raw&&this.dataset.orig){this.dataset.raw='1';this.src=this.dataset.orig;}" />` : `<div style="font-size:32px;">[item]</div>`}
-        <div style="font-weight:800; font-size:13px;">${escapeHtml(a.name)}</div>
-        <div class="price-big">€${Number(a.numericPrice).toFixed(2)}</div>
+        <div style="font-size:11px; font-weight:800; color:var(--accent-warm);">${escapeHtml(a.game || '')}</div>
+        ${hlCardImgTag(a)}
+        <div style="font-weight:800; font-size:13.2px;">${escapeHtml(a.name)}</div>
+        <div style="font-size:11px; color:var(--ink-soft); margin-bottom:4px;">${escapeHtml(a.subtitle || '')}</div>
+        <div class="price-big">${escapeHtml(dispA)}</div>
       </div>
       <div class="hl-box">
-        <div style="font-size:11px; font-weight:800;">${escapeHtml(b.game)}</div>
-        ${b.imageUrl ? `<img src="${proxImg(b.imageUrl)}" data-orig="${escapeHtml(b.imageUrl)}" onerror="if(!this.dataset.raw&&this.dataset.orig){this.dataset.raw='1';this.src=this.dataset.orig;}" />` : `<div style="font-size:32px;">[item]</div>`}
-        <div style="font-weight:800; font-size:13px;">${escapeHtml(b.name)}</div>
-        <div id="hlRightAction" style="display:flex; gap:6px; margin-top:4px;">
+        <div style="font-size:11px; font-weight:800; color:var(--accent-warm);">${escapeHtml(b.game || '')}</div>
+        ${hlCardImgTag(b)}
+        <div style="font-weight:800; font-size:13.2px;">${escapeHtml(b.name)}</div>
+        <div style="font-size:11px; color:var(--ink-soft); margin-bottom:4px;">${escapeHtml(b.subtitle || '')}</div>
+        <div id="hlRightAction" style="display:flex; gap:6px; justify-content:center; margin-top:4px;">
           <button class="action-btn" onclick="guessHL('higher')">higher</button>
           <button class="action-btn secondary" onclick="guessHL('lower')">lower</button>
         </div>
@@ -4540,21 +4755,35 @@ async function loadHLRound() {
 
 function guessHL(choice) {
   if (!currentHLPair) return;
-  const pa = Number(currentHLPair.left.numericPrice), pb = Number(currentHLPair.right.numericPrice);
+  const a = currentHLPair.left, b = currentHLPair.right;
+  const pa = Number(a.numericPrice), pb = Number(b.numericPrice);
+  const dispA = a.displayValue || a.lowestEur || String(pa);
+  const dispB = b.displayValue || b.lowestEur || String(pb);
   const correct = (choice === 'higher' && pb >= pa) || (choice === 'lower' && pb <= pa);
   const sc = state.memories.score;
+  const f = document.getElementById('hlFooter');
   if (correct) {
     sc.hlStreak = (sc.hlStreak || 0) + 1;
     sc.hlBest = Math.max(sc.hlBest || 0, sc.hlStreak);
     playMelodyArray([64, 67, 72]);
-    setBubble(`nice! ${currentHLPair.right.name} is €${pb.toFixed(2)}. streak: ${sc.hlStreak}.`, 'love', 6);
+    setBubble(`nice! ${b.name} is ${dispB}. streak: ${sc.hlStreak}!`, 'love', 6);
+    if (f) f.innerHTML = `<button class="action-btn" onclick="loadHLRound()">next →</button>`;
   } else {
+    const prevStreak = sc.hlStreak || 0;
     sc.hlStreak = 0;
     playMelodyArray([62, 58]);
-    setBubble(`oof, ${currentHLPair.right.name} is €${pb.toFixed(2)} vs €${pa.toFixed(2)}.`, 'shocked', 6);
+    setBubble(`oof, ${b.name} is ${dispB} vs ${dispA}.`, 'shocked', 6);
+    if (f) f.innerHTML = `
+      <div style="font-size:12.5px; font-weight:800; color:#d95d7a;">
+        unfortunately, you missed that one${prevStreak > 0 ? ` (streak of ${prevStreak} ended)` : ''} — try again!
+      </div>
+      <div style="display:flex; gap:8px; justify-content:center;">
+        <button class="action-btn" onclick="loadHLRound()">restart</button>
+        <button class="action-btn secondary" onclick="exitHLModal()">exit</button>
+      </div>`;
   }
-  document.getElementById('hlRightAction').innerHTML = `<div class="price-big" style="color:${correct ? '#256d49' : '#7a2e40'};">${correct ? 'correct:' : 'nope:'} €${pb.toFixed(2)}</div>`;
-  updateScoreUI(); persistMemories(); setEaselItem(currentHLPair.right);
+  document.getElementById('hlRightAction').innerHTML = `<div class="price-big" style="color:${correct ? '#256d49' : '#d95d7a'};">${correct ? 'correct:' : 'wrong:'} ${escapeHtml(dispB)}</div>`;
+  updateScoreUI(); persistMemories(); setEaselItem(b);
 }
 
 document.getElementById('chatForm').onsubmit = async (e) => {
@@ -4745,9 +4974,14 @@ async function persistMemories() {
 
 function updateScoreUI() {
   const sc = state.memories.score || {};
-  document.getElementById('scoreText').textContent = `${sc.player||0} - ${sc.ai||0}`;
-  document.getElementById('hlStreak').textContent = sc.hlStreak || 0;
-  document.getElementById('hlBest').textContent = sc.hlBest || 0;
+  const st = document.getElementById('scoreText');
+  if (st) st.textContent = `${sc.player||0} - ${sc.ai||0}`;
+  const hs = document.getElementById('hlStreak');
+  const hb = document.getElementById('hlBest');
+  const cb = document.getElementById('chBestStreak');
+  if (hs) hs.textContent = sc.hlStreak || 0;
+  if (hb) hb.textContent = sc.hlBest || 0;
+  if (cb) cb.textContent = `best ${sc.hlBest || 0}`;
 }
 
 let activeJournalChapter = 'all';
@@ -5027,6 +5261,7 @@ function applyState(st) {
     activeEmail: st.activeEmail || '',
     accounts: Array.isArray(st.emailAccounts) ? st.emailAccounts : [],
     autoSendReplies: !!st.emailAutoSendReplies,
+    rememberSession: st.emailRememberSession !== false,
     outlookRedirectUri: st.outlookRedirectUri || ''
   };
   if (typeof syncEmailAccountUI === 'function') syncEmailAccountUI();
@@ -5460,9 +5695,10 @@ function ensureMiiPreviewStudio() {
   const rig = createMiiRig({ withShadow: true, includeHats: false });
   pScene.add(rig.root);
 
-  let yaw = 0.22;
+  let yaw = 0;
   let dragging = false, lastX = 0;
   cvs.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; });
+  cvs.addEventListener('dblclick', () => { yaw = 0; });
   window.addEventListener('pointermove', (e) => {
     if (!dragging) return;
     yaw += (e.clientX - lastX) * 0.015;
@@ -5470,7 +5706,7 @@ function ensureMiiPreviewStudio() {
   });
   window.addEventListener('pointerup', () => { dragging = false; });
 
-  miiStudio = { renderer, scene: pScene, camera: pCam, rig, getYaw: () => yaw, addYaw: (d) => { yaw += d; }, isDragging: () => dragging };
+  miiStudio = { renderer, scene: pScene, camera: pCam, rig, getYaw: () => yaw, addYaw: (d) => { yaw += d; }, resetYaw: () => { yaw = 0; }, isDragging: () => dragging };
   return miiStudio;
 }
 
@@ -5479,7 +5715,6 @@ function renderMiiPreviewFrame(dt) {
   if (!modal || !modal.classList.contains('open')) return;
   const st = ensureMiiPreviewStudio();
   if (!st) return;
-  if (!st.isDragging()) st.addYaw(dt * 0.45);
   st.rig.root.rotation.y = st.getYaw();
   const hOffset = ((miiDraft.height || 1) - 1) * 0.22;
   st.camera.position.y = 0.90 + hOffset * 0.55;
@@ -5673,7 +5908,7 @@ function renderMiiPanel() {
       </div>
       <label style="display:inline-flex; align-items:center; gap:7px; font-size:11.8px; font-weight:800; cursor:pointer;">
         <input type="checkbox" ${state.crowdRoam ? 'checked' : ''} onchange="toggleCrowdRoam(this.checked)" style="width:15px;height:15px;" />
-        let saved chibis roam the planet together (crowd mode!)
+        let saved chibis roam &amp; chat with each other (crowd mode!)
       </label>
       <div style="display:flex; flex-direction:column; gap:7px;">${cardsHtml}</div>
       <div style="border-top:1.5px dashed rgba(22,48,75,0.28); padding-top:8px; margin-top:4px; display:flex; flex-direction:column; gap:6px;">
@@ -5965,6 +6200,7 @@ function openMiiMaker(isFirstTime = false, createNew = false) {
   if (sInp) sInp.value = miiDraft.miiName || (miiCreateNewMode ? '' : 'agy');
   openModal('modalMii');
   ensureMiiPreviewStudio();
+  if (miiStudio && miiStudio.resetYaw) miiStudio.resetYaw();
   selectMiiTab('body');
   syncMiiPreviewAndWorld();
   if ((miiIsFirstLaunch || miiCreateNewMode) && sInp) {
@@ -6100,9 +6336,9 @@ async function saveMiiProfile(forceNew = false) {
   }
 }
 
-document.getElementById('btnMiiMaker').onclick = () => openMiiMaker(false, false);
+document.getElementById('btnMiiMaker').onclick = () => { closeModals(); openMiiMaker(false, false); };
 document.getElementById('btnCustomizeMii').onclick = () => openMiiMaker(false, false);
-document.getElementById('btnNewChibi').onclick = () => startCreateNewChibi();
+document.getElementById('btnNewChibi').onclick = () => { closeModals(); startCreateNewChibi(); };
 
 // ==================== PERSONAL EMAIL HUB CONTROLLER ====================
 let emailProviderSel = 'gmail';
@@ -6197,14 +6433,16 @@ function syncEmailAccountUI() {
   const inboxSec = document.getElementById('emailInboxSection');
   const prefsRow = document.getElementById('emailPrefsRow');
   const chkAuto = document.getElementById('chkEmailAutoSend');
+  const chkRem = document.getElementById('chkEmailRemember');
   const redCode = document.getElementById('outlookRedirectCode');
 
   if (redCode && em.outlookRedirectUri) redCode.textContent = em.outlookRedirectUri;
   if (chkAuto) chkAuto.checked = !!em.autoSendReplies;
+  if (chkRem && typeof em.rememberSession === 'boolean') chkRem.checked = em.rememberSession;
 
   if (em.connected && em.accounts.length > 0) {
     const activeObj = em.accounts.find(a => a.email === em.activeEmail) || em.accounts[0];
-    if (sum) sum.innerHTML = `session active: <b>${escapeHtml(activeObj.email)}</b> <span style="opacity:0.75;">(${escapeHtml(activeObj.provider)} • RAM-only)</span>`;
+    if (sum) sum.innerHTML = `connected: <b>${escapeHtml(activeObj.email)}</b> <span style="opacity:0.75;">(${escapeHtml(activeObj.provider)} • ${em.rememberSession ? 'saved locally' : 'RAM-only'})</span>`;
     if (sel) {
       sel.style.display = em.accounts.length > 1 ? 'inline-block' : 'none';
       sel.innerHTML = em.accounts.map(a => `<option value="${escapeHtml(a.email)}" ${a.email === activeObj.email ? 'selected' : ''}>${escapeHtml(a.email)} (${escapeHtml(a.provider)})</option>`).join('');
@@ -6216,7 +6454,7 @@ function syncEmailAccountUI() {
     if (prefsRow) prefsRow.style.display = 'flex';
     if (setup && !setup.dataset.toggledManually) setup.style.display = 'none';
   } else {
-    if (sum) sum.textContent = 'no email linked in this session — add gmail, outlook, or yahoo below (RAM-only)!';
+    if (sum) sum.textContent = 'no email linked yet — add gmail, outlook, or yahoo below!';
     if (sel) sel.style.display = 'none';
     if (refB) refB.style.display = 'none';
     if (spB) spB.style.display = 'none';
@@ -6234,10 +6472,12 @@ async function connectEmailAccount() {
   if (!addr || !pass) { toast('enter both email and app password!'); return; }
   if (btn) { btn.disabled = true; btn.textContent = 'testing imap...'; }
   try {
+    const remChk = document.getElementById('chkEmailRemember');
     const body = {
       provider: emailProviderSel,
       email: addr,
       password: pass,
+      remember: remChk ? !!remChk.checked : true,
       imapHost: document.getElementById('emImapHost').value.trim(),
       imapPort: parseInt(document.getElementById('emImapPort').value, 10) || 993,
       smtpHost: document.getElementById('emSmtpHost').value.trim(),
@@ -6307,7 +6547,16 @@ async function wipeAllEmailSessions() {
   emailCachedMsgs = [];
   discardEmailDraft();
   if (r && r.state) applyState(r.state);
-  toast('all email sessions wiped from RAM!');
+  toast('all saved email logins wiped!');
+}
+
+async function toggleRememberEmail(checked) {
+  const r = await fetch('/api/email/account', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rememberSession: !!checked })
+  }).then(x => x.json()).catch(() => null);
+  if (r && r.state) applyState(r.state);
+  toast(checked ? 'email login encrypted & remembered on this PC!' : 'switched to RAM-only session (saved vault deleted)');
 }
 
 async function toggleAutoSendEmail(checked) {
@@ -6506,10 +6755,10 @@ function applyWeatherVisuals(cond, labelTxt = '') {
     : weatherState.condition);
   const wBtn = document.getElementById('btnWeather');
   const wTxt = document.getElementById('weatherHudText');
-  if (wBtn && wTxt) {
-    wBtn.firstChild.textContent = (icons[weatherState.condition] || '☀') + ' ';
-    wTxt.textContent = pillTxt;
-  }
+  const wIco = document.getElementById('weatherIconSpan');
+  if (wIco) wIco.textContent = icons[weatherState.condition] || '☀';
+  else if (wBtn && wBtn.firstChild && wBtn.firstChild.nodeType === 3) wBtn.firstChild.textContent = (icons[weatherState.condition] || '☀') + ' ';
+  if (wTxt) wTxt.textContent = pillTxt;
   const showClouds = ['cloudy', 'rain', 'storm', 'snow'].includes(weatherState.condition);
   cloudMat3D.color.setHex(weatherState.condition === 'storm' ? 0x6f7588 : (weatherState.condition === 'rain' ? 0xbfc7d6 : 0xf7f8fc));
   weatherClouds.forEach(c => { c.mesh.visible = showClouds; });
@@ -6792,8 +7041,83 @@ function syncCrowdChibis() {
   });
 }
 
+let crowdChatCooldown = 14;
+let crowdChatBusy = false;
+
+function drawCrowdChibisOverlay(ink, paper) {
+  if (!state.crowdRoam || crowdAgents.length === 0) return;
+  const now = performance.now();
+  crowdAgents.forEach(ca => {
+    const p = projectWorldToOverlay(ca.posU.clone().multiplyScalar(R_GLOBE + 1.48));
+    if (!p) continue;
+    octx.font = 'bold 11.5px "Segoe UI", "Trebuchet MS", sans-serif';
+    const label = (ca.prof && ca.prof.miiName) ? ca.prof.miiName : 'visitor';
+    const lw = octx.measureText(label).width + 14;
+    octx.fillStyle = paper; octx.strokeStyle = ink; octx.lineWidth = 1.4;
+    octx.beginPath(); octx.roundRect(p.x - lw/2, p.y - 18, lw, 20, 8);
+    octx.fill(); octx.stroke();
+    octx.fillStyle = ink; octx.textAlign = 'center';
+    octx.fillText(label, p.x, p.y - 4);
+
+    if (ca.liveBubble && now < (ca.liveBubbleUntil || 0)) {
+      const txt = String(ca.liveBubble).slice(0, 140);
+      octx.font = 'bold 11.5px "Segoe UI", "Trebuchet MS", sans-serif';
+      const words = txt.split(/\s+/);
+      const lines = [];
+      let cur = '';
+      for (const w of words) {
+        const t = cur ? cur + ' ' + w : w;
+        if (octx.measureText(t).width > 205 && cur) { lines.push(cur); cur = w; }
+        else cur = t;
+      }
+      if (cur) lines.push(cur);
+      const bw = Math.min(225, Math.max(...lines.map(l => octx.measureText(l).width)) + 16);
+      const bh = lines.length * 15 + 10;
+      const bx = p.x - bw/2, by = p.y - 24 - bh;
+      octx.fillStyle = paper; octx.strokeStyle = ink; octx.lineWidth = 1.5;
+      octx.beginPath(); octx.roundRect(bx, by, bw, bh, 10);
+      octx.fill(); octx.stroke();
+      octx.fillStyle = ink; octx.textAlign = 'center';
+      lines.forEach((ln, idx) => octx.fillText(ln, p.x, by + 15 + idx * 15));
+    }
+  });
+}
+
+async function triggerCrowdChatter(partner) {
+  if (crowdChatBusy || !partner || !state.hasApiKey) return;
+  crowdChatBusy = true;
+  try {
+    const res = await fetch('/api/crowd/chatter', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chibiName: getChibiName(),
+        vibe: state.interestPack || 'curious',
+        mood: (state.memories && state.memories.mood) || 'curious',
+        neighborName: (partner.prof && partner.prof.miiName) || 'friend',
+        neighborVibe: (partner.prof && partner.prof.vibe) || 'chill',
+        place: agy.currentPlace || 'the globe'
+      })
+    }).then(r => r.json());
+    if (res && res.ok && res.lineA && res.lineB) {
+      partner.waitTimer = Math.max(partner.waitTimer || 0, 8);
+      setBubble(res.lineA, 'happy', 6);
+      appendLog('ai', `[to ${res.neighborName}] ${res.lineA}`);
+      setTimeout(() => {
+        if (partner) {
+          partner.liveBubble = res.lineB;
+          partner.liveBubbleUntil = performance.now() + 7500;
+          if (state.voiceBlips && typeof speakMiiBlips === 'function') speakMiiBlips(res.lineB, res.neighborName || 'friend');
+          appendLog('ai', res.lineB, `${res.neighborName || 'friend'}:`);
+        }
+      }, 2400);
+    }
+  } catch (e) {}
+  finally { crowdChatBusy = false; }
+}
+
 function updateCrowdChibis(dt, nowMs) {
   if (!state.crowdRoam || crowdAgents.length === 0) return;
+  if (crowdChatCooldown > 0) crowdChatCooldown -= dt;
   const spots = ['pond', 'campfire', 'bench', 'observatory', 'picnic', 'garden', 'porch'];
   crowdAgents.forEach((ca, idx) => {
     const dot = Math.max(-1, Math.min(1, ca.posU.dot(ca.targetU)));
@@ -6833,20 +7157,30 @@ function updateCrowdChibis(dt, nowMs) {
     ca.rig.handL.position.set(-hx, hy, 0.05 - stride * 0.07);
     ca.rig.handR.position.set(hx, hy, 0.05 + stride * 0.07);
 
+    const talking = nowMs < (ca.liveBubbleUntil || 0);
     ca.blinkTimer -= dt;
-    if (ca.blinkTimer <= 0) {
-      ca.isBlinking = !ca.isBlinking;
-      ca.blinkTimer = ca.isBlinking ? 0.12 : (2.6 + Math.random() * 3.0);
-      syncMiiRig(ca.rig, ca.prof, {}, { emote: 'happy', isBlinking: ca.isBlinking, talking: false, mood: 'happy' });
+    if (ca.blinkTimer <= 0 || talking) {
+      if (ca.blinkTimer <= 0) {
+        ca.isBlinking = !ca.isBlinking;
+        ca.blinkTimer = ca.isBlinking ? 0.12 : (2.6 + Math.random() * 3.0);
+      }
+      syncMiiRig(ca.rig, ca.prof, {}, { emote: 'happy', isBlinking: ca.isBlinking, talking: talking && ((Math.floor(nowMs / 150) % 2) === 0), mood: 'happy' });
     }
   });
+
+  if (crowdChatCooldown <= 0 && !crowdChatBusy && !state.isChatting && !agy.isInsideHome && (agy.bubbleTimer || 0) <= 0 && !roomState.connected) {
+    crowdChatCooldown = 32 + Math.random() * 14;
+    const partner = crowdAgents[Math.floor(Math.random() * crowdAgents.length)];
+    if (partner) triggerCrowdChatter(partner);
+  }
 }
 
 // ==================== 8-PLAYER MULTIPLAYER GLOBES & CHIBI-TO-CHIBI AI CHAT ====================
 const remotePeersMap = new Map();
 let roomState = {
   connected: false,
-  relayUrl: 'http://127.0.0.1:45888',
+  relayUrl: '',
+  hostMode: 'builtin',
   roomCode: '',
   peerId: '',
   autoChibiChat: true,
@@ -6874,7 +7208,9 @@ function syncRoomHud(rm) {
   const cInp = document.getElementById('roomCodeInput');
   const chk = document.getElementById('chkAutoChibiChat');
 
-  if (rInp && roomState.relayUrl && document.activeElement !== rInp && !roomState.connected) rInp.value = roomState.relayUrl;
+  if (rInp && document.activeElement !== rInp && !roomState.connected) {
+    rInp.value = (roomState.hostMode === 'custom' && roomState.relayUrl && !roomState.relayUrl.startsWith('http://127.0.0.1:')) ? roomState.relayUrl : '';
+  }
   if (cInp && roomState.roomCode && document.activeElement !== cInp) cInp.value = roomState.roomCode;
   if (chk && typeof roomState.autoChibiChat === 'boolean') chk.checked = roomState.autoChibiChat;
 
@@ -6882,8 +7218,8 @@ function syncRoomHud(rm) {
     const cnt = `${roomState.playerCount || 1}/${roomState.maxPlayers || 8}`;
     if (txtEl) txtEl.textContent = `${roomState.roomCode} (${cnt})`;
     if (dot) { dot.style.display = 'block'; dot.classList.add('ok'); }
-    if (stEl) stEl.textContent = `✓ connected to room ${roomState.roomCode} • ${cnt} chibis live!`;
-    if (bCopy) bCopy.style.display = '';
+    if (stEl) stEl.innerHTML = `✓ lobby live • code: <span style="font-size:17px;letter-spacing:2px;font-weight:900;background:rgba(76,110,245,0.16);padding:2px 9px;border-radius:8px;">${escapeHtml(roomState.roomCode)}</span> • ${cnt} chibis`;
+    if (bCopy) { bCopy.style.display = ''; bCopy.textContent = `📋 copy ${roomState.roomCode}`; }
     if (bLeave) bLeave.style.display = '';
     if (!wasConn && !roomSyncTimer) startRoomSyncLoop();
   } else {
@@ -6891,7 +7227,7 @@ function syncRoomHud(rm) {
     if (dot) dot.style.display = 'none';
     if (stEl) stEl.textContent = roomState.lastError
       ? `⚠ ${roomState.lastError}`
-      : 'solo mode — join or create a room to see up to 8 chibis on your globe!';
+      : 'solo mode — click Create Lobby or enter a 5-character code!';
     if (bCopy) bCopy.style.display = 'none';
     if (bLeave) bLeave.style.display = 'none';
     clearRemotePeerMeshes();
@@ -6908,29 +7244,44 @@ function openRoomModal() {
 function copyActiveRoomCode() {
   if (!roomState.roomCode) return;
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(roomState.roomCode).then(() => toast(`copied room code: ${roomState.roomCode}`));
+    navigator.clipboard.writeText(roomState.roomCode).then(() => toast(`copied lobby code: ${roomState.roomCode}`));
   } else {
-    toast(`room code: ${roomState.roomCode}`);
+    toast(`lobby code: ${roomState.roomCode}`);
   }
 }
 
-async function joinMultiRoom(randomFlag = false) {
+async function createLobby() {
+  return joinMultiRoom(true, 'create');
+}
+
+async function joinLobbyByCode() {
+  const cInp = document.getElementById('roomCodeInput');
+  const code = (cInp && cInp.value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  if (!code) {
+    toast('enter the 5-character lobby code from your friend!');
+    if (cInp) cInp.focus();
+    return;
+  }
+  return joinMultiRoom(false, 'join');
+}
+
+async function joinMultiRoom(randomFlag = false, mode = '') {
   const rInp = document.getElementById('roomRelayInput');
   const cInp = document.getElementById('roomCodeInput');
   const chk = document.getElementById('chkAutoChibiChat');
-  const relayUrl = (rInp && rInp.value || 'http://127.0.0.1:45888').trim();
-  const roomCode = randomFlag ? '' : (cInp && cInp.value || '').trim().toUpperCase();
+  const relayUrl = (rInp && rInp.value || '').trim();
+  const roomCode = (randomFlag || mode === 'create') ? '' : (cInp && cInp.value || '').trim().toUpperCase();
   const autoChibiChat = chk ? !!chk.checked : true;
   try {
-    toast('connecting to shared room...');
+    toast(mode === 'create' ? 'creating built-in lobby...' : 'finding lobby...');
     const res = await fetch('/api/room/join', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ relayUrl, roomCode, autoChibiChat })
+      body: JSON.stringify({ relayUrl, roomCode, autoChibiChat, mode })
     }).then(r => r.json());
     if (res.state) applyState(res.state);
     if (!res.ok) {
-      toast(res.error || 'could not join room');
-      syncRoomHud({ connected: false, lastError: res.error || 'relay unreachable' });
+      toast(res.error || 'could not join lobby');
+      syncRoomHud({ connected: false, lastError: res.error || 'lobby not found' });
       return;
     }
     roomSeenClientMsgIds = new Set((res.messages || []).map(m => m.id));
@@ -7037,7 +7388,7 @@ function handleRoomSyncResult(res) {
   const txtEl = document.getElementById('roomHudText');
   if (txtEl && roomState.connected) txtEl.textContent = `${roomState.roomCode} (${roomState.playerCount}/${roomState.maxPlayers})`;
   const stEl = document.getElementById('roomStatusText');
-  if (stEl && roomState.connected) stEl.textContent = `✓ connected to room ${roomState.roomCode} • ${roomState.playerCount}/${roomState.maxPlayers} chibis live!`;
+  if (stEl && roomState.connected) stEl.innerHTML = `✓ lobby live • code: <span style="font-size:17px;letter-spacing:2px;font-weight:900;background:rgba(76,110,245,0.16);padding:2px 9px;border-radius:8px;">${escapeHtml(roomState.roomCode)}</span> • ${roomState.playerCount}/${roomState.maxPlayers} chibis`;
 
   for (const m of roomState.messages) {
     if (!roomSeenClientMsgIds.has(m.id)) {

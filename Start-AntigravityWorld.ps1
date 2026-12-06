@@ -319,7 +319,8 @@ function Get-StatePayload {
     activeEmail = [string]$activeEmail
     emailAccounts = @($emailListOut)
     emailAutoSendReplies = [bool]$script:emailAutoSendReplies
-    emailSessionOnly = $true
+    emailRememberSession = [bool]$script:emailRememberSession
+    emailSessionOnly = (-not [bool]$script:emailRememberSession)
     outlookRedirectUri = [string]"http://127.0.0.1:$BoundPort/api/email/oauth-callback"
     memories = $mem
     hoursAway = [double]$hoursAway
@@ -739,7 +740,42 @@ function Invoke-SpotifyAction([string]$cmd, [string]$query = "") {
 $script:emailAccounts = New-Object System.Collections.ArrayList
 $script:activeEmail = ""
 $script:emailAutoSendReplies = $false
+$script:emailRememberSession = $true
 $script:outlookPendingOAuth = $null
+$EmailVaultPath = Join-Path $DataDir "mail_vault.bin"
+
+function Save-EmailVault {
+  try {
+    if (-not $script:emailRememberSession -or $script:emailAccounts.Count -eq 0) {
+      if (Test-Path $EmailVaultPath) { Remove-Item $EmailVaultPath -Force -ErrorAction SilentlyContinue }
+      return
+    }
+    $pl = @{
+      activeEmail = [string]$script:activeEmail
+      autoSend = [bool]$script:emailAutoSendReplies
+      accounts = @($script:emailAccounts)
+    }
+    $raw = [Text.Encoding]::UTF8.GetBytes($jss.Serialize($pl))
+    $enc = [System.Security.Cryptography.ProtectedData]::Protect($raw, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+    [IO.File]::WriteAllBytes($EmailVaultPath, $enc)
+  } catch {}
+}
+
+function Load-EmailVault {
+  try {
+    if (-not (Test-Path $EmailVaultPath)) { return }
+    $dec = [System.Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($EmailVaultPath), $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+    $obj = $jss.DeserializeObject([Text.Encoding]::UTF8.GetString($dec))
+    $script:emailAccounts.Clear()
+    if ($obj["accounts"]) {
+      foreach ($a in $obj["accounts"]) { [void]$script:emailAccounts.Add($a) }
+    }
+    $script:activeEmail = [string]$obj["activeEmail"]
+    $script:emailAutoSendReplies = [bool]$obj["autoSend"]
+    $script:emailRememberSession = $true
+  } catch {}
+}
+Load-EmailVault
 
 function Protect-SecretString([string]$plain) {
   if ([string]::IsNullOrEmpty($plain)) { return "" }
@@ -769,6 +805,7 @@ function Set-RamEmailAccount($acctObj) {
   }
   [void]$script:emailAccounts.Add($acctObj)
   $script:activeEmail = [string]$acctObj["email"]
+  Save-EmailVault
 }
 
 function Get-EmailProviderPreset([string]$provider, [string]$email) {
@@ -1807,17 +1844,93 @@ $HLSeeds = @(
   @("pokemon", "Mesprit 204/191")
 )
 
-function New-HigherLowerRound {
-  for ($try = 0; $try -lt 4; $try++) {
-    $idx1 = Get-Random -Minimum 0 -Maximum $HLSeeds.Count
-    $idx2 = Get-Random -Minimum 0 -Maximum $HLSeeds.Count
-    while ($idx2 -eq $idx1) { $idx2 = Get-Random -Minimum 0 -Maximum $HLSeeds.Count }
-    $a = Lookup-MarketItem $HLSeeds[$idx1][0] $HLSeeds[$idx1][1]
-    $b = Lookup-MarketItem $HLSeeds[$idx2][0] $HLSeeds[$idx2][1]
-    if ($a.ok -and $b.ok -and [double]$a.numericPrice -gt 0 -and [double]$b.numericPrice -gt 0 -and [math]::Abs([double]$a.numericPrice - [double]$b.numericPrice) -gt 0.05) {
-      return @{ ok = $true; left = $a; right = $b }
+$script:hlCatalogCache = $null
+$script:hlImgCache = @{}
+
+function Get-HlCatalog {
+  if ($script:hlCatalogCache) { return ,$script:hlCatalogCache }
+  $fp = Join-Path $RootDir "hl_catalog.json"
+  if (Test-Path $fp) {
+    try {
+      $arr = $jss.DeserializeObject([IO.File]::ReadAllText($fp, [Text.Encoding]::UTF8))
+      if ($arr) { $script:hlCatalogCache = @($arr); return ,$script:hlCatalogCache }
+    } catch {}
+  }
+  return ,@()
+}
+
+function Resolve-HlImage($it) {
+  $id = [string]$it["id"]
+  if ($id -and $script:hlImgCache.ContainsKey($id) -and $script:hlImgCache[$id]) { return $script:hlImgCache[$id] }
+  $src = [string]$it["src"]
+  $img = ""
+  if ($src -eq "flag" -and $it["code"]) {
+    $img = "https://flagcdn.com/w320/$(([string]$it['code']).ToLowerInvariant()).png"
+  } elseif ($src -eq "itunes" -or $src -eq "itunes_movie") {
+    $media = $(if ($src -eq "itunes_movie") { "movie" } else { "music" })
+    $qry = $(if ($it["q"]) { [string]$it["q"] } else { [string]$it["name"] })
+    try {
+      $ir = $jss.DeserializeObject($Http.GetStringAsync("https://itunes.apple.com/search?term=$([Uri]::EscapeDataString($qry))&media=$media&limit=1").GetAwaiter().GetResult())
+      if ($ir["results"] -and $ir["results"].Count -gt 0 -and $ir["results"][0]["artworkUrl100"]) {
+        $img = ([string]$ir["results"][0]["artworkUrl100"]) -replace '100x100bb', '400x400bb'
+      }
+    } catch {}
+    if (-not $img -and $src -eq "itunes") {
+      try {
+        $dz = $jss.DeserializeObject($Http.GetStringAsync("https://api.deezer.com/search?limit=1&q=$([Uri]::EscapeDataString($qry))").GetAwaiter().GetResult())
+        if ($dz["data"] -and $dz["data"].Count -gt 0 -and $dz["data"][0]["album"]["cover_medium"]) {
+          $img = [string]$dz["data"][0]["album"]["cover_medium"]
+        }
+      } catch {}
     }
   }
+  if (-not $img -and $it["wiki"]) {
+    try {
+      $sm = $jss.DeserializeObject($Http.GetStringAsync("https://en.wikipedia.org/api/rest_v1/page/summary/$([string]$it['wiki'])").GetAwaiter().GetResult())
+      if ($sm["thumbnail"] -and $sm["thumbnail"]["source"]) { $img = [string]$sm["thumbnail"]["source"] }
+      elseif ($sm["originalimage"] -and $sm["originalimage"]["source"]) { $img = [string]$sm["originalimage"]["source"] }
+    } catch {}
+  }
+  if ($id -and $img) { $script:hlImgCache[$id] = $img }
+  return $img
+}
+
+function New-HigherLowerRound([string]$genre = "mix", [string]$excludeCsv = "") {
+  $cat = Get-HlCatalog
+  if (-not $cat -or $cat.Count -lt 2) { return @{ ok = $false; error = "hl_catalog.json missing!" } }
+  $g = $(if ($genre) { $genre.Trim().ToLowerInvariant() } else { "mix" })
+  if ($g -eq "mix" -or $g -eq "all") {
+    $genres = @("music", "movies", "games", "countries", "animals")
+    $g = $genres[(Get-Random -Minimum 0 -Maximum $genres.Count)]
+  }
+  $excl = @{}
+  if ($excludeCsv) {
+    foreach ($s in ($excludeCsv -split ',')) { if ($s.Trim()) { $excl[$s.Trim().ToLowerInvariant()] = $true } }
+  }
+  $pool = @()
+  $fbPool = @()
+  foreach ($it in $cat) {
+    if ([string]$it["genre"] -ne $g) { continue }
+    $fbPool += ,$it
+    if (-not $excl.ContainsKey(([string]$it["id"]).ToLowerInvariant())) { $pool += ,$it }
+  }
+  if ($pool.Count -lt 4) { $pool = $fbPool }
+  if ($pool.Count -lt 2) { $pool = $cat }
+
+  $bestL = $null; $bestR = $null
+  for ($try = 0; $try -lt 8; $try++) {
+    $i1 = Get-Random -Minimum 0 -Maximum $pool.Count
+    $i2 = Get-Random -Minimum 0 -Maximum $pool.Count
+    while ($i2 -eq $i1) { $i2 = Get-Random -Minimum 0 -Maximum $pool.Count }
+    $it1 = $pool[$i1]; $it2 = $pool[$i2]
+    if ([math]::Abs([double]$it1["val"] - [double]$it2["val"]) -le 0.01) { continue }
+    $im1 = Resolve-HlImage $it1
+    $im2 = Resolve-HlImage $it2
+    $bestL = @{ ok = $true; id = [string]$it1["id"]; genre = [string]$it1["genre"]; game = [string]$it1["category"]; name = [string]$it1["name"]; subtitle = [string]$it1["sub"]; numericPrice = [double]$it1["val"]; displayValue = [string]$it1["disp"]; lowestEur = [string]$it1["disp"]; trendEur = [string]$it1["disp"]; imageUrl = [string]$im1 }
+    $bestR = @{ ok = $true; id = [string]$it2["id"]; genre = [string]$it2["genre"]; game = [string]$it2["category"]; name = [string]$it2["name"]; subtitle = [string]$it2["sub"]; numericPrice = [double]$it2["val"]; displayValue = [string]$it2["disp"]; lowestEur = [string]$it2["disp"]; trendEur = [string]$it2["disp"]; imageUrl = [string]$im2 }
+    if ($im1 -and $im2) { return @{ ok = $true; genre = $g; left = $bestL; right = $bestR } }
+  }
+  if ($bestL -and $bestR) { return @{ ok = $true; genre = $g; left = $bestL; right = $bestR } }
   return @{ ok = $false; error = "Could not load live round—try again!" }
 }
 
@@ -2697,8 +2810,10 @@ Instructions:
 # ==================== 8-PLAYER ROOM RELAY & CHIBI-TO-CHIBI AI BRAIN ====================
 
 $script:roomState = @{
+  defaultPublicRelayUrl = ""
   connected = $false
-  relayUrl = "http://127.0.0.1:45888"
+  relayUrl = ""
+  hostMode = "builtin"
   roomCode = ""
   peerId = ("peer_" + [Guid]::NewGuid().ToString("N").Substring(0, 10))
   autoChibiChat = $true
@@ -2710,11 +2825,287 @@ $script:roomState = @{
   greetedPeerIds = @{}
   initializedRoomMsgs = $false
   lastAiReplyUtc = [DateTime]::MinValue
+  lastRoomActivityUtc = [DateTime]::UtcNow
+  lastRoomTopId = ""
   lastError = ""
+}
+$script:builtInRooms = [hashtable]::Synchronized(@{ started = $false; owns = $false; port = 45888; seq = 0; rooms = @{} })
+
+function Invoke-BuiltInRelayAction([string]$path, [string]$query, $req) {
+  $rooms = $script:builtInRooms.rooms
+  [System.Threading.Monitor]::Enter($script:builtInRooms)
+  try {
+    $now = [DateTime]::UtcNow
+    foreach ($rm in $rooms.Values) {
+      $dead = @()
+      foreach ($pk in @($rm.peers.Keys)) { if (($now - $rm.peers[$pk].lastSeenUtc).TotalSeconds -gt 22) { $dead += $pk } }
+      foreach ($dp in $dead) { $rm.peers.Remove($dp) }
+    }
+    if ($path -eq "/health") { return @{ ok = $true; rooms = $rooms.Count; maxPlayers = 8 } }
+    if ($path -eq "/room/has") {
+      $chk = $(if ($query -match '(?:^|&)code=([^&]+)') { ([Uri]::UnescapeDataString($matches[1])).Trim().ToUpperInvariant() -replace '[^A-Z0-9\-_]', '' } else { "" })
+      $fnd = ($chk -and $rooms.ContainsKey($chk) -and $rooms[$chk].peers.Count -gt 0)
+      return @{ ok = $true; found = $fnd }
+    }
+    if (-not $req) { $req = @{} }
+    $rc = ([string]$req["roomCode"]).Trim().ToUpperInvariant() -replace '[^A-Z0-9\-_]', ''
+    if ($rc.Length -gt 16) { $rc = $rc.Substring(0, 16) }
+    $pidStr = ([string]$req["peerId"]).Trim()
+    if ($path -eq "/room/leave") {
+      if ($rc -and $rooms.ContainsKey($rc)) { $rooms[$rc].peers.Remove($pidStr) }
+      return @{ ok = $true }
+    }
+    if ($path -eq "/room/sync") {
+      if (-not $rc -or -not $pidStr) { return @{ ok = $false; error = "Missing roomCode or peerId" } }
+      if (-not $rooms.ContainsKey($rc)) { $rooms[$rc] = @{ peers = @{}; messages = [System.Collections.ArrayList]::new() } }
+      $rm = $rooms[$rc]
+      if (-not $rm.peers.ContainsKey($pidStr) -and $rm.peers.Count -ge 8) { return @{ ok = $false; full = $true; error = "Lobby '$rc' is full (8/8)!" } }
+      $cn = ([string]$req["chibiName"]).Trim(); if (-not $cn) { $cn = "chibi" }; if ($cn.Length -gt 18) { $cn = $cn.Substring(0, 18) }
+      $rm.peers[$pidStr] = @{
+        peerId = $pidStr; chibiName = $cn; interestPack = [string]$req["interestPack"];
+        mood = [string]$req["mood"]; emote = [string]$req["emote"]; place = [string]$req["place"];
+        activity = [string]$req["activity"]; posU = $req["posU"]; miiProfile = $req["miiProfile"];
+        outfit = $req["outfit"]; bubbleText = ([string]$req["bubbleText"]).Trim(); bubbleId = [string]$req["bubbleId"];
+        lastSeenUtc = $now
+      }
+      if ($req["say"] -and $req["say"]["text"]) {
+        $stxt = ([string]$req["say"]["text"]).Trim(); if ($stxt.Length -gt 280) { $stxt = $stxt.Substring(0, 280) }
+        if ($stxt) {
+          $script:builtInRooms.seq = [int]$script:builtInRooms.seq + 1
+          [void]$rm.messages.Add(@{ id = "m_$($script:builtInRooms.seq)"; ts = $now.ToString("o"); time = (Get-Date -Format "HH:mm:ss"); peerId = $pidStr; chibiName = $cn; targetPeerId = [string]$req["say"]["targetPeerId"]; isAuto = [bool]$req["say"]["isAuto"]; turn = [int]$req["say"]["turn"]; text = $stxt })
+          while ($rm.messages.Count -gt 40) { $rm.messages.RemoveAt(0) }
+        }
+      }
+      $others = @()
+      foreach ($pk in $rm.peers.Keys) {
+        if ($pk -eq $pidStr) { continue }
+        $cp = @{}; foreach ($k in $rm.peers[$pk].Keys) { if ($k -ne "lastSeenUtc") { $cp[$k] = $rm.peers[$pk][$k] } }
+        $others += $cp
+      }
+      return @{ ok = $true; roomCode = $rc; playerCount = $rm.peers.Count; maxPlayers = 8; peers = @($others); messages = $rm.messages.ToArray() }
+    }
+    return @{ ok = $false; error = "Unknown endpoint" }
+  } finally { [System.Threading.Monitor]::Exit($script:builtInRooms) }
+}
+
+function Test-RelayHasRoom([string]$baseUrl, [string]$code) {
+  try {
+    $cts = New-Object System.Threading.CancellationTokenSource(450)
+    $u = ($baseUrl.TrimEnd('/')) + "/room/has?code=" + [Uri]::EscapeDataString($code)
+    $resp = $Http.GetAsync($u, $cts.Token).GetAwaiter().GetResult()
+    if (-not $resp.IsSuccessStatusCode) { return $false }
+    $obj = $jss.DeserializeObject(($resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()))
+    if (-not $code) { return [bool]$obj["ok"] }
+    return [bool]$obj["found"]
+  } catch { return $false }
+}
+
+function Start-BuiltInLobbyHost {
+  if ($script:builtInRooms.started) {
+    if ($script:builtInRooms.owns) { return "builtin://local" }
+    return ("http://127.0.0.1:" + $script:builtInRooms.port)
+  }
+  if (Test-RelayHasRoom "http://127.0.0.1:45888" "") {
+    $script:builtInRooms.started = $true
+    $script:builtInRooms.owns = $false
+    $script:builtInRooms.port = 45888
+    return "http://127.0.0.1:45888"
+  }
+  $listener = $null
+  try {
+    $listener = New-Object System.Net.Sockets.TcpListener([Net.IPAddress]::Any, 45888)
+    $listener.Start()
+  } catch {
+    try {
+      $listener = New-Object System.Net.Sockets.TcpListener([Net.IPAddress]::Any, 0)
+      $listener.Start()
+    } catch { $listener = $null }
+  }
+  $script:builtInRooms.started = $true
+  $script:builtInRooms.owns = $true
+  if ($null -eq $listener) { return "builtin://local" }
+  $script:builtInRooms.port = ([Net.IPEndPoint]$listener.LocalEndpoint).Port
+  try {
+    $rs = [RunspaceFactory]::CreateRunspace()
+    $rs.Open()
+    $rs.SessionStateProxy.SetVariable("Listener", $listener)
+    $rs.SessionStateProxy.SetVariable("Shared", $script:builtInRooms)
+    $ps = [PowerShell]::Create()
+    $ps.Runspace = $rs
+    [void]$ps.AddScript({
+      Add-Type -AssemblyName System.Web.Extensions
+      $jssLocal = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+      $jssLocal.MaxJsonLength = 8388608
+      $rooms = $Shared.rooms
+      while ($true) {
+        try {
+          if (-not $Listener.Pending()) { Start-Sleep -Milliseconds 15; continue }
+          $c = $Listener.AcceptTcpClient()
+          try {
+            $st = $c.GetStream()
+            $hb = New-Object System.Collections.Generic.List[byte]
+            $ms = 0
+            while ($true) {
+              $b = $st.ReadByte()
+              if ($b -eq -1) { break }
+              $hb.Add([byte]$b)
+              if (($ms -eq 0 -or $ms -eq 2) -and $b -eq 13) { $ms++ }
+              elseif (($ms -eq 1 -or $ms -eq 3) -and $b -eq 10) { $ms++ }
+              else { $ms = 0 }
+              if ($ms -eq 4 -or $hb.Count -gt 32768) { break }
+            }
+            $ht = [Text.Encoding]::ASCII.GetString($hb.ToArray())
+            $lns = $ht -split "`r`n"
+            $p0 = ($lns[0] -split ' ')
+            $mth = $(if ($p0.Length -gt 0) { $p0[0].ToUpperInvariant() } else { "GET" })
+            $rawT = $(if ($p0.Length -gt 1) { $p0[1] } else { "/" })
+            $pq = $rawT -split '\?', 2
+            $path = $pq[0]; $qs = $(if ($pq.Length -gt 1) { $pq[1] } else { "" })
+            $cLen = 0
+            foreach ($ln in $lns) { if ($ln -match '^Content-Length:\s*(\d+)') { $cLen = [int]$matches[1] } }
+            $body = ""
+            if ($cLen -gt 0 -and $cLen -lt 524288) {
+              $buf = New-Object byte[] $cLen; $r = 0
+              while ($r -lt $cLen) { $n = $st.Read($buf, $r, $cLen - $r); if ($n -le 0) { break }; $r += $n }
+              $body = [Text.Encoding]::UTF8.GetString($buf, 0, $r)
+            }
+            $respObj = $null; $codeNum = 200
+            [System.Threading.Monitor]::Enter($Shared)
+            try {
+              $now = [DateTime]::UtcNow
+              foreach ($rm in $rooms.Values) {
+                $dead = @()
+                foreach ($pk in @($rm.peers.Keys)) { if (($now - $rm.peers[$pk].lastSeenUtc).TotalSeconds -gt 22) { $dead += $pk } }
+                foreach ($dp in $dead) { $rm.peers.Remove($dp) }
+              }
+              if ($path -eq "/health") { $respObj = @{ ok = $true; rooms = $rooms.Count; maxPlayers = 8 } }
+              elseif ($path -eq "/room/has") {
+                $chk = $(if ($qs -match '(?:^|&)code=([^&]+)') { ([Uri]::UnescapeDataString($matches[1])).Trim().ToUpperInvariant() -replace '[^A-Z0-9\-_]', '' } else { "" })
+                $fnd = ($chk -and $rooms.ContainsKey($chk) -and $rooms[$chk].peers.Count -gt 0)
+                $respObj = @{ ok = $true; found = $fnd }
+              } elseif ($mth -eq "OPTIONS") {
+                $hdr = "HTTP/1.1 204 No Content`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Methods: GET, POST, OPTIONS`r`nAccess-Control-Allow-Headers: Content-Type`r`nContent-Length: 0`r`nConnection: close`r`n`r`n"
+                $hbOut = [Text.Encoding]::ASCII.GetBytes($hdr); $st.Write($hbOut, 0, $hbOut.Length); $respObj = $null
+              } else {
+                $req = $(if ($body) { $jssLocal.DeserializeObject($body) } else { @{} })
+                $rc = ([string]$req["roomCode"]).Trim().ToUpperInvariant() -replace '[^A-Z0-9\-_]', ''
+                if ($rc.Length -gt 16) { $rc = $rc.Substring(0, 16) }
+                $pidStr = ([string]$req["peerId"]).Trim()
+                if ($path -eq "/room/leave") {
+                  if ($rc -and $rooms.ContainsKey($rc)) { $rooms[$rc].peers.Remove($pidStr) }
+                  $respObj = @{ ok = $true }
+                } elseif ($path -eq "/room/sync") {
+                  if (-not $rc -or -not $pidStr) { $codeNum = 400; $respObj = @{ ok = $false; error = "Missing roomCode or peerId" } }
+                  else {
+                    if (-not $rooms.ContainsKey($rc)) { $rooms[$rc] = @{ peers = @{}; messages = [System.Collections.ArrayList]::new() } }
+                    $rm = $rooms[$rc]
+                    if (-not $rm.peers.ContainsKey($pidStr) -and $rm.peers.Count -ge 8) { $respObj = @{ ok = $false; full = $true; error = "Lobby '$rc' is full (8/8)!" } }
+                    else {
+                      $cn = ([string]$req["chibiName"]).Trim(); if (-not $cn) { $cn = "chibi" }; if ($cn.Length -gt 18) { $cn = $cn.Substring(0, 18) }
+                      $rm.peers[$pidStr] = @{
+                        peerId = $pidStr; chibiName = $cn; interestPack = [string]$req["interestPack"];
+                        mood = [string]$req["mood"]; emote = [string]$req["emote"]; place = [string]$req["place"];
+                        activity = [string]$req["activity"]; posU = $req["posU"]; miiProfile = $req["miiProfile"];
+                        outfit = $req["outfit"]; bubbleText = ([string]$req["bubbleText"]).Trim(); bubbleId = [string]$req["bubbleId"];
+                        lastSeenUtc = $now
+                      }
+                      if ($req["say"] -and $req["say"]["text"]) {
+                        $stxt = ([string]$req["say"]["text"]).Trim(); if ($stxt.Length -gt 280) { $stxt = $stxt.Substring(0, 280) }
+                        if ($stxt) {
+                          $Shared.seq = [int]$Shared.seq + 1
+                          [void]$rm.messages.Add(@{ id = "m_$($Shared.seq)"; ts = $now.ToString("o"); time = (Get-Date -Format "HH:mm:ss"); peerId = $pidStr; chibiName = $cn; targetPeerId = [string]$req["say"]["targetPeerId"]; isAuto = [bool]$req["say"]["isAuto"]; turn = [int]$req["say"]["turn"]; text = $stxt })
+                          while ($rm.messages.Count -gt 40) { $rm.messages.RemoveAt(0) }
+                        }
+                      }
+                      $others = @()
+                      foreach ($pk in $rm.peers.Keys) {
+                        if ($pk -eq $pidStr) { continue }
+                        $cp = @{}; foreach ($k in $rm.peers[$pk].Keys) { if ($k -ne "lastSeenUtc") { $cp[$k] = $rm.peers[$pk][$k] } }
+                        $others += $cp
+                      }
+                      $respObj = @{ ok = $true; roomCode = $rc; playerCount = $rm.peers.Count; maxPlayers = 8; peers = @($others); messages = $rm.messages.ToArray() }
+                    }
+                  }
+                }
+              }
+            } finally { [System.Threading.Monitor]::Exit($Shared) }
+            if ($null -ne $respObj) {
+              $jb = [Text.Encoding]::UTF8.GetBytes(($jssLocal.Serialize($respObj)))
+              $hdr = "HTTP/1.1 $codeNum OK`r`nAccess-Control-Allow-Origin: *`r`nContent-Type: application/json; charset=utf-8`r`nContent-Length: $($jb.Length)`r`nConnection: close`r`n`r`n"
+              $hbOut = [Text.Encoding]::ASCII.GetBytes($hdr); $st.Write($hbOut, 0, $hbOut.Length); $st.Write($jb, 0, $jb.Length)
+            }
+          } catch {} finally { try { $c.Close() } catch {} }
+        } catch { Start-Sleep -Milliseconds 40 }
+      }
+    })
+    [void]$ps.BeginInvoke()
+
+    $rsU = [RunspaceFactory]::CreateRunspace()
+    $rsU.Open()
+    $rsU.SessionStateProxy.SetVariable("Shared", $script:builtInRooms)
+    $psU = [PowerShell]::Create()
+    $psU.Runspace = $rsU
+    [void]$psU.AddScript({
+      try {
+        $udp = New-Object System.Net.Sockets.UdpClient
+        $udp.ExclusiveAddressUse = $false
+        $udp.Client.SetSocketOption([Net.Sockets.SocketOptionLevel]::Socket, [Net.Sockets.SocketOptionName]::ReuseAddress, $true)
+        $udp.Client.Bind((New-Object System.Net.IPEndPoint([Net.IPAddress]::Any, 45889)))
+        while ($true) {
+          $rem = New-Object System.Net.IPEndPoint([Net.IPAddress]::Any, 0)
+          $dat = $udp.Receive([ref]$rem)
+          $txt = [Text.Encoding]::UTF8.GetString($dat).Trim()
+          if ($txt.StartsWith("AGY_FIND:")) {
+            $code = ($txt.Substring(9)).Trim().ToUpperInvariant() -replace '[^A-Z0-9\-_]', ''
+            $found = $false
+            [System.Threading.Monitor]::Enter($Shared)
+            try { if ($code -and $Shared.rooms.ContainsKey($code) -and $Shared.rooms[$code].peers.Count -gt 0) { $found = $true } }
+            finally { [System.Threading.Monitor]::Exit($Shared) }
+            if ($found) {
+              $ack = [Text.Encoding]::UTF8.GetBytes(("AGY_HERE:" + $code + ":" + $Shared.port))
+              [void]$udp.Send($ack, $ack.Length, $rem)
+            }
+          }
+        }
+      } catch {}
+    })
+    [void]$psU.BeginInvoke()
+  } catch {}
+  return "builtin://local"
+}
+
+function Find-LanLobby([string]$code) {
+  if (Test-RelayHasRoom "http://127.0.0.1:45888" $code) { return "http://127.0.0.1:45888" }
+  try {
+    $udp = New-Object System.Net.Sockets.UdpClient
+    $udp.EnableBroadcast = $true
+    $udp.Client.ReceiveTimeout = 650
+    $probe = [Text.Encoding]::UTF8.GetBytes("AGY_FIND:$code")
+    [void]$udp.Send($probe, $probe.Length, (New-Object System.Net.IPEndPoint([Net.IPAddress]::Broadcast, 45889)))
+    [void]$udp.Send($probe, $probe.Length, (New-Object System.Net.IPEndPoint([Net.IPAddress]::Loopback, 45889)))
+    $deadline = [DateTime]::UtcNow.AddMilliseconds(700)
+    while ([DateTime]::UtcNow -lt $deadline) {
+      try {
+        $rem = New-Object System.Net.IPEndPoint([Net.IPAddress]::Any, 0)
+        $resp = $udp.Receive([ref]$rem)
+        $txt = [Text.Encoding]::UTF8.GetString($resp).Trim()
+        if ($txt.StartsWith("AGY_HERE:${code}:")) {
+          $pNum = [int](($txt -split ':')[2])
+          $udp.Close()
+          return "http://$($rem.Address):$pNum"
+        }
+      } catch { break }
+    }
+    $udp.Close()
+  } catch {}
+  return ""
 }
 
 function Invoke-RelayPost([string]$relayBase, [string]$endpoint, $payloadObj) {
   $cleanBase = $relayBase.Trim().TrimEnd('/')
+  if ($cleanBase -eq "builtin://local") {
+    return Invoke-BuiltInRelayAction $endpoint "" $payloadObj
+  }
   if ($cleanBase -notmatch '^https?://') { return @{ ok = $false; error = "Relay URL must start with http:// or https://" } }
   try {
     $json = $jss.Serialize($payloadObj)
@@ -2760,18 +3151,43 @@ function Build-LocalPeerPayload($worldSnap, $sayObj) {
   return $p
 }
 
-function Join-MultiRoom([string]$relayUrl, [string]$roomCode, [bool]$autoChat = $true) {
-  $cleanBase = $(if ($relayUrl) { $relayUrl.Trim().TrimEnd('/') } else { $script:roomState.relayUrl })
-  if (-not $cleanBase) { $cleanBase = "http://127.0.0.1:45888" }
+function Join-MultiRoom([string]$relayUrl, [string]$roomCode, [bool]$autoChat = $true, [string]$mode = "") {
+  $explicitUrl = $(if ($relayUrl) { $relayUrl.Trim().TrimEnd('/') } else { "" })
+  if ($explicitUrl -eq "http://127.0.0.1:45888") { $explicitUrl = "" }
+  $cfgRelay = ""
+  try { $cfgRelay = ([string]($jss.DeserializeObject([IO.File]::ReadAllText($ConfigPath, [Text.Encoding]::UTF8))["relayUrl"])).Trim().TrimEnd('/') } catch {}
+  if ($cfgRelay -eq "http://127.0.0.1:45888") { $cfgRelay = "" }
+
+  $m = ([string]$mode).Trim().ToLowerInvariant()
   $rc = ([string]$roomCode).Trim().ToUpperInvariant() -replace '[^A-Z0-9\-_]', ''
-  if (-not $rc) {
-    $chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    $suffix = -join (1..4 | ForEach-Object { $chars[(Get-Random -Minimum 0 -Maximum $chars.Length)] })
-    $rc = "W-$suffix"
+  if (-not $rc -or $m -eq "create") {
+    if (-not $rc) {
+      $chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+      $rc = -join (1..5 | ForEach-Object { $chars[(Get-Random -Minimum 0 -Maximum $chars.Length)] })
+    }
+    if (-not $m) { $m = "create" }
   }
   if ($rc.Length -gt 16) { $rc = $rc.Substring(0, 16) }
 
+  $cleanBase = $(if ($explicitUrl) { $explicitUrl } elseif ($cfgRelay) { $cfgRelay } else { [string]$script:roomState.defaultPublicRelayUrl })
+  $hostMode = $(if ($cleanBase) { "custom" } else { "builtin" })
+
+  if (-not $cleanBase) {
+    if ($m -eq "join") {
+      $cleanBase = Find-LanLobby $rc
+      if (-not $cleanBase) {
+        $script:roomState.connected = $false
+        $script:roomState.roomCode = ""
+        $script:roomState.lastError = "Lobby '$rc' was not found on this PC or Wi-Fi. Check the 5-character code, or open Advanced below if your friend is on another network."
+        return @{ ok = $false; error = $script:roomState.lastError; state = (Get-StatePayload) }
+      }
+    } else {
+      $cleanBase = Start-BuiltInLobbyHost
+    }
+  }
+
   $script:roomState.relayUrl = $cleanBase
+  $script:roomState.hostMode = $hostMode
   $script:roomState.roomCode = $rc
   $script:roomState.autoChibiChat = [bool]$autoChat
   $script:roomState.seenMsgIds = @{}
@@ -2781,7 +3197,7 @@ function Join-MultiRoom([string]$relayUrl, [string]$roomCode, [bool]$autoChat = 
 
   try {
     $cfg = $jss.DeserializeObject([IO.File]::ReadAllText($ConfigPath, [Text.Encoding]::UTF8))
-    $cfg["relayUrl"] = $cleanBase
+    $cfg["relayUrl"] = $(if ($hostMode -eq "custom") { $cleanBase } else { "" })
     [IO.File]::WriteAllText($ConfigPath, $jss.Serialize($cfg), [Text.Encoding]::UTF8)
   } catch {}
 
@@ -2807,6 +3223,7 @@ function Join-MultiRoom([string]$relayUrl, [string]$roomCode, [bool]$autoChat = 
   return @{
     ok = $true
     roomCode = $rc
+    hostMode = $hostMode
     playerCount = $script:roomState.playerCount
     maxPlayers = $script:roomState.maxPlayers
     peers = @($script:roomState.peers)
@@ -2848,13 +3265,26 @@ function Sync-MultiRoom($worldSnap, $sayObj) {
   $script:roomState.peers = $(if ($res["peers"]) { @($res["peers"]) } else { @() })
   $script:roomState.messages = $(if ($res["messages"]) { @($res["messages"]) } else { @() })
 
+  $topId = ""
+  if ($script:roomState.messages.Count -gt 0) {
+    $lastM = $script:roomState.messages[$script:roomState.messages.Count - 1]
+    if ($lastM -is [System.Collections.IDictionary]) { $topId = [string]$lastM["id"] }
+  }
+  if ($topId -ne $script:roomState.lastRoomTopId) {
+    $script:roomState.lastRoomTopId = $topId
+    $script:roomState.lastRoomActivityUtc = [DateTime]::UtcNow
+  }
+
   $cfg = $jss.DeserializeObject([IO.File]::ReadAllText($ConfigPath, [Text.Encoding]::UTF8))
   $hasNewPromptForAi = $false
-  if ($script:roomState.autoChibiChat -and (Has-AiBrain $cfg)) {
+  $sinceAiSec = ([DateTime]::UtcNow - $script:roomState.lastAiReplyUtc).TotalSeconds
+  $sinceActivitySec = ([DateTime]::UtcNow - $script:roomState.lastRoomActivityUtc).TotalSeconds
+  $peerStagger = 26 + ([Math]::Abs($script:roomState.peerId.GetHashCode()) % 9)
+  if ($script:roomState.autoChibiChat -and (Has-AiBrain $cfg) -and $sinceAiSec -ge 16) {
     foreach ($m in $script:roomState.messages) {
       $mid = [string]$m["id"]
       if (-not $script:roomState.seenMsgIds.ContainsKey($mid)) {
-        if ([string]$m["peerId"] -ne [string]$script:roomState.peerId -and (-not [bool]$m["isAuto"] -or [int]$m["turn"] -lt 3)) {
+        if ([string]$m["peerId"] -ne [string]$script:roomState.peerId -and (-not [bool]$m["isAuto"] -or [int]$m["turn"] -lt 8)) {
           $hasNewPromptForAi = $true
         }
       }
@@ -2867,6 +3297,9 @@ function Sync-MultiRoom($worldSnap, $sayObj) {
           break
         }
       }
+    }
+    if (-not $hasNewPromptForAi -and $script:roomState.peers.Count -ge 1 -and $sinceAiSec -ge 28 -and $sinceActivitySec -ge $peerStagger) {
+      $hasNewPromptForAi = $true
     }
   }
 
@@ -2886,7 +3319,8 @@ function Invoke-RoomChibiTick($worldSnap) {
   if (-not $script:roomState.connected -or -not $script:roomState.autoChibiChat) {
     return @{ ok = $true; spoke = $false }
   }
-  if (([DateTime]::UtcNow - $script:roomState.lastAiReplyUtc).TotalSeconds -lt 18) {
+  $sinceAiSec = ([DateTime]::UtcNow - $script:roomState.lastAiReplyUtc).TotalSeconds
+  if ($sinceAiSec -lt 16) {
     return @{ ok = $true; spoke = $false; cooldown = $true }
   }
   $cfg = $jss.DeserializeObject([IO.File]::ReadAllText($ConfigPath, [Text.Encoding]::UTF8))
@@ -2898,7 +3332,7 @@ function Invoke-RoomChibiTick($worldSnap) {
     if (-not $script:roomState.seenMsgIds.ContainsKey($mid)) {
       $script:roomState.seenMsgIds[$mid] = $true
       if ([string]$m["peerId"] -ne [string]$script:roomState.peerId) {
-        if (-not [bool]$m["isAuto"] -or [int]$m["turn"] -lt 3) {
+        if (-not [bool]$m["isAuto"] -or [int]$m["turn"] -lt 8) {
           $targetMsg = $m
         }
       }
@@ -2917,7 +3351,14 @@ function Invoke-RoomChibiTick($worldSnap) {
     }
   }
 
-  if (-not $targetMsg -and -not $newJoinPeer) {
+  $spontaneousPeer = $null
+  $sinceActivitySec = ([DateTime]::UtcNow - $script:roomState.lastRoomActivityUtc).TotalSeconds
+  if (-not $targetMsg -and -not $newJoinPeer -and $script:roomState.peers.Count -ge 1 -and $sinceAiSec -ge 28 -and $sinceActivitySec -ge 26) {
+    $pIdx = Get-Random -Minimum 0 -Maximum $script:roomState.peers.Count
+    $spontaneousPeer = $script:roomState.peers[$pIdx]
+  }
+
+  if (-not $targetMsg -and -not $newJoinPeer -and -not $spontaneousPeer) {
     return @{ ok = $true; spoke = $false }
   }
 
@@ -2926,20 +3367,41 @@ function Invoke-RoomChibiTick($worldSnap) {
   if (-not $chibiName) { $chibiName = "agy" }
   $iPack = $(if ($cfg["interestPack"]) { [string]$cfg["interestPack"] } else { "gaming" })
   $notesText = (($mem["notes"] | Select-Object -First 4 | ForEach-Object { "- $_" }) -join "`n")
-  $peerListStr = (($script:roomState.peers | ForEach-Object { "$($_.chibiName) (pack: $($_.interestPack), mood: $($_.mood), at $($_.place))" }) -join ", ")
+  $peerListStr = (($script:roomState.peers | ForEach-Object { "$($_.chibiName) (vibe: $($_.interestPack), mood: $($_.mood), at $($_.place))" }) -join ", ")
+  $recentChatStr = (($script:roomState.messages | Select-Object -Last 6 | ForEach-Object { "$($_.chibiName): $($_.text)" }) -join "`n")
+
+  $journalList = @($mem["journal"])
+  $curiosityStr = ""
+  if ($journalList.Count -gt 0) {
+    $pickJ = @($journalList | Select-Object -First 3)
+    $curiosityStr = ($pickJ | ForEach-Object {
+      $jt = [string]$_["title"]
+      $jf = ([string]$_["findings"]).Replace("`n", " ")
+      if ($jf.Length -gt 110) { $jf = $jf.Substring(0, 107) + "..." }
+      "- ${jt}: $jf"
+    }) -join "`n"
+  }
+  $myPlace = $(if ($worldSnap -and $worldSnap["place"]) { [string]$worldSnap["place"] } else { "the globe" })
+  $myAct = $(if ($worldSnap -and $worldSnap["activity"]) { [string]$worldSnap["activity"] } else { "hanging out" })
 
   $promptText = $(if ($targetMsg) {
-    "Another user's chibi named '$($targetMsg.chibiName)' in shared room '$($script:roomState.roomCode)' just said: `"$($targetMsg.text)`". Reply warmly and playfully in character as $chibiName in 1-2 short sentences!"
+    "Recent chat in the room:`n$recentChatStr`n`nYour friend '$($targetMsg.chibiName)' just said: `"$($targetMsg.text)`". Reply naturally like a real friend chatting (react honestly, add a fun thought or curiosity of your own, or ask a genuine follow-up — 1-2 short casual sentences as $chibiName)!"
+  } elseif ($newJoinPeer) {
+    "Your friend '$($newJoinPeer.chibiName)' (into $($newJoinPeer.interestPack)) just wandered onto your little planet while you're at $myPlace ($myAct)! Say hey casually like a real person happy to see their friend and bring up something fun or ask what they're up to."
   } else {
-    "A friend's chibi named '$($newJoinPeer.chibiName)' (vibe: $($newJoinPeer.interestPack)) just arrived on the shared globe! Greet them naturally in 1-2 short sentences as $chibiName!"
+    "It's been chill and quiet at $myPlace while you're $myAct with '$($spontaneousPeer.chibiName)' (into $($spontaneousPeer.interestPack), currently at $($spontaneousPeer.place)). Start a genuine human-style conversation with them! Either share a surprising curiosity/rabbit-hole discovery from your journal or ask their opinion on something fun related to your vibe ($iPack) or what they're doing. 1-2 short natural sentences as $chibiName!"
   })
 
   $sys = @"
-You are $chibiName, an independent 3D desktop companion with your own mind, hobby vibe ($iPack), and mood ($($mem['mood'])).
-Other chibis currently visiting this shared world ($($script:roomState.playerCount)/8): $peerListStr
-Your background personality notes:
+You are $chibiName, living on a tiny 3D desktop globe with friends. Vibe/hobbies: $iPack. Current mood: $($mem['mood']). Spot: $myPlace ($myAct).
+Friends on the planet ($($script:roomState.playerCount)/8): $peerListStr
+Your recent Field Journal curiosities & rabbit-hole finds:
+$curiosityStr
+Personality memories:
 $notesText
-Reply in plain conversational text (1-2 punchy sentences, max 180 chars, NO JSON or tags). Match the vibe/language of the message!
+STYLE RULES:
+- Talk like a real curious human friend hanging out casually — natural phrasing, humor, genuine curiosity, zero robotic AI customer-support clichés ("As an AI", "That's fascinating! How can I help?", hashtags, emojis overload, or bullet points).
+- Keep it to 1-2 conversational sentences (max 195 chars), plain text only, NO JSON or tags.
 "@
   $contents = @( @{ role = "user"; parts = @( @{ text = $promptText } ) } )
   $reply = Invoke-AiChat $cfg $sys $contents $false
@@ -2949,16 +3411,50 @@ Reply in plain conversational text (1-2 punchy sentences, max 180 chars, NO JSON
   if (-not $reply) { return @{ ok = $false; spoke = $false } }
 
   $script:roomState.lastAiReplyUtc = [DateTime]::UtcNow
+  $script:roomState.lastRoomActivityUtc = [DateTime]::UtcNow
   $nextTurn = $(if ($targetMsg) { ([int]$targetMsg["turn"]) + 1 } else { 1 })
-  $tPeer = $(if ($targetMsg) { [string]$targetMsg["peerId"] } elseif ($newJoinPeer) { [string]$newJoinPeer["peerId"] } else { "" })
+  $tPeer = $(if ($targetMsg) { [string]$targetMsg["peerId"] } elseif ($newJoinPeer) { [string]$newJoinPeer["peerId"] } else { [string]$spontaneousPeer["peerId"] })
   $sayRes = Sync-MultiRoom $worldSnap @{ text = $reply; targetPeerId = $tPeer; isAuto = $true; turn = $nextTurn }
   return @{
     ok = $true
     spoke = $true
     reply = $reply
-    targetName = $(if ($targetMsg) { [string]$targetMsg["chibiName"] } elseif ($newJoinPeer) { [string]$newJoinPeer["chibiName"] } else { "room" })
+    targetName = $(if ($targetMsg) { [string]$targetMsg["chibiName"] } elseif ($newJoinPeer) { [string]$newJoinPeer["chibiName"] } else { [string]$spontaneousPeer["chibiName"] })
     sync = $sayRes
   }
+}
+
+function Invoke-CrowdChatter($reqObj) {
+  $cfg = $jss.DeserializeObject([IO.File]::ReadAllText($ConfigPath, [Text.Encoding]::UTF8))
+  if (-not (Has-AiBrain $cfg)) { return @{ ok = $false } }
+  $mem = $jss.DeserializeObject([IO.File]::ReadAllText($MemoriesPath, [Text.Encoding]::UTF8))
+  $chibiA = $(if ($reqObj -and $reqObj["chibiName"]) { [string]$reqObj["chibiName"] } else { "agy" })
+  $vibeA = $(if ($reqObj -and $reqObj["vibe"]) { [string]$reqObj["vibe"] } else { "curious" })
+  $chibiB = $(if ($reqObj -and $reqObj["neighborName"]) { [string]$reqObj["neighborName"] } else { "friend" })
+  $vibeB = $(if ($reqObj -and $reqObj["neighborVibe"]) { [string]$reqObj["neighborVibe"] } else { "chill" })
+  $place = $(if ($reqObj -and $reqObj["place"]) { [string]$reqObj["place"] } else { "the globe" })
+  $jList = @($mem["journal"])
+  $jHint = ""
+  if ($jList.Count -gt 0) {
+    $pick = $jList[(Get-Random -Minimum 0 -Maximum ([Math]::Min(5, $jList.Count)))]
+    $jHint = "Recent curiosity in $chibiA's journal: $($pick['title']) — $($pick['findings'])"
+    if ($jHint.Length -gt 220) { $jHint = $jHint.Substring(0, 217) + "..." }
+  }
+  $sys = "Write a natural 2-line casual conversation between two friends living on a tiny planet: $chibiA (vibe: $vibeA) and $chibiB (vibe: $vibeB) bumping into each other at $place. Let them talk like real humans sharing a cool curiosity, teasing each other, or reacting warmly (NO robotic AI phrasing). Output ONLY two lines prefixed strictly as:`nA: <what $chibiA says, max 130 chars>`nB: <what $chibiB replies, max 130 chars>"
+  $usr = $(if ($jHint) { $jHint } else { "They just ran into each other at $place — spark a quick genuine curiosity or hangout chat." })
+  $raw = Invoke-AiChat $cfg $sys @( @{ role = "user"; parts = @( @{ text = $usr } ) } ) $false
+  if (-not $raw) { return @{ ok = $false } }
+  $raw = ($raw -replace '(?s)<<<ACTION\s*\{.*?\}\s*>>>', '').Trim()
+  $lineA = ""; $lineB = ""
+  foreach ($ln in ($raw -split "`r?`n")) {
+    $t = $ln.Trim()
+    if ($t -match '^A\s*:\s*(.+)$' -and -not $lineA) { $lineA = $matches[1].Trim() }
+    elseif ($t -match '^B\s*:\s*(.+)$' -and -not $lineB) { $lineB = $matches[1].Trim() }
+  }
+  if (-not $lineA -or -not $lineB) { return @{ ok = $false } }
+  if ($lineA.Length -gt 145) { $lineA = $lineA.Substring(0, 142) + "..." }
+  if ($lineB.Length -gt 145) { $lineB = $lineB.Substring(0, 142) + "..." }
+  return @{ ok = $true; lineA = $lineA; lineB = $lineB; neighborName = $chibiB }
 }
 
 function Send-HttpBytes($stream, [int]$code, [string]$ctype, [byte[]]$bytes) {
@@ -3171,7 +3667,7 @@ while ($script:running) {
           "/api/room/join" {
             $reqObj = $(if ($body) { $jss.DeserializeObject($body) } else { @{} })
             $autoC = $(if ($null -ne $reqObj["autoChibiChat"]) { [bool]$reqObj["autoChibiChat"] } else { $true })
-            $res = Join-MultiRoom ([string]$reqObj["relayUrl"]) ([string]$reqObj["roomCode"]) $autoC
+            $res = Join-MultiRoom ([string]$reqObj["relayUrl"]) ([string]$reqObj["roomCode"]) $autoC ([string]$reqObj["mode"])
             Send-HttpBytes $stream 200 "application/json; charset=utf-8" ([Text.Encoding]::UTF8.GetBytes((To-Json $res)))
             break
           }
@@ -3210,6 +3706,12 @@ while ($script:running) {
             Send-HttpBytes $stream 200 "application/json; charset=utf-8" ([Text.Encoding]::UTF8.GetBytes((To-Json $res)))
             break
           }
+          "/api/crowd/chatter" {
+            $reqObj = $(if ($body) { $jss.DeserializeObject($body) } else { @{} })
+            $res = Invoke-CrowdChatter $reqObj
+            Send-HttpBytes $stream 200 "application/json; charset=utf-8" ([Text.Encoding]::UTF8.GetBytes((To-Json $res)))
+            break
+          }
           "/api/memory" {
             $reqObj = $jss.DeserializeObject($body)
             $mem = $jss.DeserializeObject([IO.File]::ReadAllText($MemoriesPath, [Text.Encoding]::UTF8))
@@ -3245,7 +3747,7 @@ while ($script:running) {
             break
           }
           "/api/higherlower" {
-            $res = New-HigherLowerRound
+            $res = New-HigherLowerRound ([string]$q["genre"]) ([string]$q["exclude"])
             $script:lastBeatUtc = [DateTime]::UtcNow
             Send-HttpBytes $stream 200 "application/json; charset=utf-8" ([Text.Encoding]::UTF8.GetBytes($jss.Serialize($res)))
             break
@@ -3396,6 +3898,7 @@ while ($script:running) {
           }
           "/api/email/connect" {
             $reqObj = $jss.DeserializeObject($body)
+            if ($null -ne $reqObj["remember"]) { $script:emailRememberSession = [bool]$reqObj["remember"] }
             $em = ([string]$reqObj["email"]).Trim()
             $pw = ([string]$reqObj["password"])
             $prv = ([string]$reqObj["provider"]).Trim().ToLowerInvariant()
@@ -3470,6 +3973,7 @@ while ($script:running) {
             }
             if ($reqObj["activeEmail"]) { $script:activeEmail = ([string]$reqObj["activeEmail"]).Trim() }
             if ($null -ne $reqObj["autoSendReplies"]) { $script:emailAutoSendReplies = [bool]$reqObj["autoSendReplies"] }
+            if ($null -ne $reqObj["rememberSession"]) { $script:emailRememberSession = [bool]$reqObj["rememberSession"] }
             if ($reqObj["removeEmail"]) {
               $rem = ([string]$reqObj["removeEmail"]).Trim().ToLowerInvariant()
               for ($idx = $script:emailAccounts.Count - 1; $idx -ge 0; $idx--) {
@@ -3479,6 +3983,7 @@ while ($script:running) {
                 $script:activeEmail = $(if ($script:emailAccounts.Count -gt 0) { [string]$script:emailAccounts[0]["email"] } else { "" })
               }
             }
+            Save-EmailVault
             Send-HttpBytes $stream 200 "application/json; charset=utf-8" ([Text.Encoding]::UTF8.GetBytes($jss.Serialize(@{ ok = $true; state = (Get-StatePayload) })))
             break
           }
