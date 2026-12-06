@@ -715,33 +715,33 @@
 <!-- AGY's Cottage & Personal Stuff Modal -->
 <div class="modal-backdrop" id="modalHouse">
   <div class="modal">
-    <h3><span id="houseModalHeading">⌂ agy's cottage & personal stuff</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <h3><span id="houseModalHeading">⌂ Agy's Cottage & Personal Stuff</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
     <div style="font-size:12.6px; color:var(--ink-soft); margin-bottom:8px;" id="houseStatusLine">
-      currently out exploring her little globe...
+      Currently out exploring their little globe...
     </div>
     <div class="room-grid">
       <div class="room-card">
-        <div style="font-weight:900; margin-bottom:3px;">☕ kitchen & tea corner</div>
-        <div>warm chamomile & matcha kettle on the stove. chimney puffs faster whenever i'm inside!</div>
+        <div style="font-weight:900; margin-bottom:3px;">☕ Kitchen & Tea Corner</div>
+        <div>Warm chamomile &amp; matcha kettle on the stove. Chimney puffs faster whenever I'm inside!</div>
       </div>
       <div class="room-card">
-        <div style="font-weight:900; margin-bottom:3px;">🛏️ loft bed & comic stack</div>
-        <div>cozy indigo quilt, my sleepcap, and stacks of pokémon cards & tf2 trade notes.</div>
+        <div style="font-weight:900; margin-bottom:3px;">🛏️ Loft Bed & Comic Stack</div>
+        <div>Cozy indigo quilt, my sleepcap, and stacks of Pokémon cards &amp; TF2 trade notes.</div>
       </div>
       <div class="room-card">
-        <div style="font-weight:900; margin-bottom:3px;">🏆 shelf of little victories</div>
-        <div id="houseTrophies">tic-tac-toe & higher/lower keepsakes.</div>
+        <div style="font-weight:900; margin-bottom:3px;">🏆 Shelf of Little Victories</div>
+        <div id="houseTrophies">Tic-Tac-Toe &amp; Higher/Lower keepsakes.</div>
       </div>
       <div class="room-card">
-        <div style="font-weight:900; margin-bottom:3px;">🌍 favorite globe hangouts</div>
-        <div>mirror pond dock, crackling campfire, stargazer telescope cliff, & big oak picnic blanket!</div>
+        <div style="font-weight:900; margin-bottom:3px;">🌍 Favorite Globe Hangouts</div>
+        <div>Mirror pond dock, crackling campfire, stargazer telescope cliff, &amp; big oak picnic blanket!</div>
       </div>
     </div>
     <div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:10px;">
-      <button class="action-btn" onclick="callAgyToPorch()">knock / call to porch</button>
-      <button class="action-btn secondary" onclick="sendAgyInsideHome()">cozy tea break inside</button>
-      <button class="action-btn secondary" onclick="sendAgyRandomPlace()">wander somewhere random</button>
-      <button class="action-btn secondary" onclick="closeModals(); renderWardrobeModal(); openModal('modalWardrobe');">open wardrobe</button>
+      <button class="action-btn" onclick="callAgyToPorch()">Knock / Call to Porch</button>
+      <button class="action-btn secondary" onclick="sendAgyInsideHome()">Cozy Tea Break Inside</button>
+      <button class="action-btn secondary" onclick="sendAgyRandomPlace()">Wander Somewhere Random</button>
+      <button class="action-btn secondary" onclick="closeModals(); renderWardrobeModal(); openModal('modalWardrobe');">Open Wardrobe</button>
     </div>
   </div>
 </div>
@@ -749,8 +749,8 @@
 <!-- Market Modal -->
 <div class="modal-backdrop" id="modalMarket">
   <div class="modal">
-    <h3><span>market scanner & 3d easel</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
-    <div style="font-size:12.5px; color:var(--ink-soft);">Live EUR prices from Steam Market (TF2 & CS2) & Cardmarket/TCGdex (Pokémon) — painted onto the 3D easel.</div>
+    <h3><span>Market Scanner &amp; 3D Easel</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <div style="font-size:12.5px; color:var(--ink-soft);">Live EUR prices from Steam Market (TF2 &amp; CS2) &amp; Cardmarket/TCGdex (Pokémon) — painted onto the 3D easel.</div>
     <div class="field-row">
       <select id="mktGame" style="max-width:125px;">
         <option value="tf2">TF2</option>
@@ -758,7 +758,7 @@
         <option value="pokemon">Pokémon</option>
       </select>
       <input id="mktQuery" type="text" placeholder="Mann Co. Key, AK-47 Redline, Mewtwo ex..." />
-      <button class="action-btn" onclick="doMarketSearch()">check</button>
+      <button class="action-btn" onclick="doMarketSearch()">Check</button>
     </div>
     <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
       <button class="chip" onclick="quickMkt('tf2','Mann Co. Supply Crate Key')">TF2 Key</button>
@@ -774,22 +774,22 @@
 <!-- Higher or Lower Modal -->
 <div class="modal-backdrop" id="modalHL">
   <div class="modal" style="width:min(660px, calc(100% - 28px));">
-    <h3><span>higher or lower • pick your genre</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <h3><span>Higher or Lower • Pick Your Genre</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
     <div id="hlGenreBar" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-      <button class="chip" data-genre="mix" onclick="setHLGenre('mix', this)" style="background:var(--ink);color:var(--paper);">🎲 all mix</button>
-      <button class="chip" data-genre="music" onclick="setHLGenre('music', this)">🎵 spotify plays</button>
-      <button class="chip" data-genre="movies" onclick="setHLGenre('movies', this)">🎬 imdb ratings</button>
-      <button class="chip" data-genre="games" onclick="setHLGenre('games', this)">🎮 game sales</button>
-      <button class="chip" data-genre="countries" onclick="setHLGenre('countries', this)">🌍 country pop</button>
-      <button class="chip" data-genre="animals" onclick="setHLGenre('animals', this)">🐆 animal speed</button>
+      <button class="chip" data-genre="mix" onclick="setHLGenre('mix', this)" style="background:var(--ink);color:var(--paper);">🎲 All Mix</button>
+      <button class="chip" data-genre="music" onclick="setHLGenre('music', this)">🎵 Spotify Plays</button>
+      <button class="chip" data-genre="movies" onclick="setHLGenre('movies', this)">🎬 IMDb Ratings</button>
+      <button class="chip" data-genre="games" onclick="setHLGenre('games', this)">🎮 Game Sales</button>
+      <button class="chip" data-genre="countries" onclick="setHLGenre('countries', this)">🌍 Country Pop</button>
+      <button class="chip" data-genre="animals" onclick="setHLGenre('animals', this)">🐆 Animal Speed</button>
     </div>
     <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:700;">
-      <span id="hlGenreSubtitle">spotify streams, imdb ratings, games, countries &amp; animals</span>
-      <span>streak: <span id="hlStreak">0</span> (best: <span id="hlBest">0</span>)</span>
+      <span id="hlGenreSubtitle">Spotify streams, IMDb ratings, games, countries &amp; animals</span>
+      <span>Streak: <span id="hlStreak">0</span> (Best: <span id="hlBest">0</span>)</span>
     </div>
-    <div id="hlContent" style="margin-top:10px; text-align:center;">pick a genre above and click deal live round!</div>
+    <div id="hlContent" style="margin-top:10px; text-align:center;">Pick a genre above and click Deal Live Round!</div>
     <div id="hlFooter" style="margin-top:12px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px;">
-      <button class="action-btn" onclick="loadHLRound()">deal live round</button>
+      <button class="action-btn" onclick="loadHLRound()">Deal Live Round</button>
     </div>
   </div>
 </div>
@@ -797,15 +797,15 @@
 <!-- Music Machine & Audio Mixer Modal -->
 <div class="modal-backdrop" id="modalMusic">
   <div class="modal music-modal">
-    <h3><span>world music player & mixer</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <h3><span>World Music Player &amp; Mixer</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
 
     <div style="border:1.6px solid var(--ink); border-radius:6px; padding:11px 12px; margin-bottom:12px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
         <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:200px;">
           <img id="worldAlbumArt" src="" alt="" style="width:46px;height:46px;border:1.6px solid var(--ink);border-radius:5px;object-fit:cover;display:none;" />
           <div>
-            <div style="font-size:12.5px; color:var(--ink-soft); font-weight:700;" id="spStatusBadge">plays right inside antigravity world (no spotify needed)</div>
-            <div style="font-weight:900; font-size:16.5px; margin-top:2px;" id="spModalTrack">not playing right now</div>
+            <div style="font-size:12.5px; color:var(--ink-soft); font-weight:700;" id="spStatusBadge">Plays right inside Antigravity World (no Spotify needed)</div>
+            <div style="font-weight:900; font-size:16.5px; margin-top:2px;" id="spModalTrack">Not playing right now</div>
           </div>
         </div>
         <div style="display:flex; gap:5px;">
@@ -817,21 +817,21 @@
       </div>
 
       <div class="field-row" style="margin-top:9px; margin-bottom:4px;">
-        <input id="spPlayInput" type="text" placeholder="search & play any song inside the world..." onkeydown="if(event.key==='Enter')spPlaySearch()" />
-        <button class="action-btn" id="btnPlayWorldSong" onclick="spPlaySearch()">play</button>
+        <input id="spPlayInput" type="text" placeholder="Search &amp; play any song inside the world..." onkeydown="if(event.key==='Enter')spPlaySearch()" />
+        <button class="action-btn" id="btnPlayWorldSong" onclick="spPlaySearch()">Play</button>
       </div>
 
       <!-- Built-In Audio Volume Mixer -->
       <div class="mixer-box">
         <div class="mixer-row">
-          <label for="volSongSlider">song volume</label>
-          <button class="mixer-mute" id="btnMuteSong" onclick="toggleMuteChannel('song')">on</button>
+          <label for="volSongSlider">Song Volume</label>
+          <button class="mixer-mute" id="btnMuteSong" onclick="toggleMuteChannel('song')">On</button>
           <input id="volSongSlider" type="range" min="0" max="100" value="65" oninput="updateMixerFromUI()" />
           <span class="mixer-pct" id="volSongPct">65%</span>
         </div>
         <div class="mixer-row">
-          <label for="volSfxSlider">world & sfx</label>
-          <button class="mixer-mute" id="btnMuteSfx" onclick="toggleMuteChannel('sfx')">on</button>
+          <label for="volSfxSlider">World &amp; SFX</label>
+          <button class="mixer-mute" id="btnMuteSfx" onclick="toggleMuteChannel('sfx')">On</button>
           <input id="volSfxSlider" type="range" min="0" max="100" value="75" oninput="updateMixerFromUI()" />
           <span class="mixer-pct" id="volSfxPct">75%</span>
         </div>
@@ -840,28 +840,28 @@
       <div id="worldRecentSongs" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;"></div>
 
       <details style="margin-top:9px; font-size:11.8px;">
-        <summary style="cursor:pointer; font-weight:800;">optional: spotify desktop listener & account sync</summary>
+        <summary style="cursor:pointer; font-weight:800;">Optional: Spotify Desktop Listener &amp; Account Sync</summary>
         <div style="margin-top:7px; line-height:1.45; color:var(--ink-soft);">
           Optional only—Antigravity World already plays songs directly above! If you also run Spotify Desktop, link it below:<br/>
           1. <a href="#" onclick="openExternal('https://developer.spotify.com/dashboard'); return false;" style="color:var(--ink); font-weight:800;">developer.spotify.com/dashboard</a> → Redirect URI: <code id="spRedirectCode" style="user-select:all; background:rgba(0,0,0,0.07); padding:1px 4px;">http://127.0.0.1:45777/api/spotify/callback</code>.<br/>
         </div>
         <div class="field-row" style="margin-bottom:0;">
-          <input id="spClientId" type="text" placeholder="paste spotify client id..." />
-          <button class="action-btn" onclick="startSpotifyLink()">authorize</button>
+          <input id="spClientId" type="text" placeholder="Paste Spotify Client ID..." />
+          <button class="action-btn" onclick="startSpotifyLink()">Authorize</button>
         </div>
       </details>
     </div>
 
-    <div style="font-size:12.5px; color:var(--ink-soft);">or compose on my 8-step 3D music machine:</div>
+    <div style="font-size:12.5px; color:var(--ink-soft);">Or compose on my 8-step 3D music machine:</div>
     <div class="seq-grid" id="seqGrid"></div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; align-items:center;">
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button class="action-btn" id="btnSeqPlay" onclick="toggleSeq()">play loop</button>
-        <button class="action-btn secondary" onclick="loadPreset('moopy')">lullaby</button>
-        <button class="action-btn secondary" onclick="loadPreset('kazotsky')">tf2 folk</button>
-        <button class="action-btn secondary" onclick="loadPreset('pallet')">poké chill</button>
+        <button class="action-btn" id="btnSeqPlay" onclick="toggleSeq()">Play Loop</button>
+        <button class="action-btn secondary" onclick="loadPreset('moopy')">Lullaby</button>
+        <button class="action-btn secondary" onclick="loadPreset('kazotsky')">TF2 Folk</button>
+        <button class="action-btn secondary" onclick="loadPreset('pallet')">Poké Chill</button>
       </div>
-      <button class="action-btn secondary" onclick="clearSeq()">clear</button>
+      <button class="action-btn secondary" onclick="clearSeq()">Clear</button>
     </div>
   </div>
 </div>
@@ -876,10 +876,10 @@
           <path d="M21.2 6.2c-2.8-1.4-6.2-1.4-9.2 0v13.2c3-1.4 6.4-1.4 9.2 0z" fill="#ece7db"/>
           <polygon points="15.5,5.4 18,5.4 18,10.5 16.75,9.3 15.5,10.5" fill="#d94e67"/>
         </svg>
-        <span id="journalModalHeading">agy's field journal</span>
+        <span id="journalModalHeading">Agy's Field Journal</span>
       </span>
       <span style="display:flex;gap:6px;align-items:center;">
-        <button class="chip" onclick="closeModals(); triggerAutonomy('journal_btn')">+ explore new topic</button>
+        <button class="chip" onclick="closeModals(); triggerAutonomy('journal_btn')">+ Explore New Topic</button>
         <button class="close-btn" onclick="closeModals()">✕</button>
       </span>
     </h3>
@@ -888,28 +888,28 @@
       <!-- Left Page: Unified Entry List + Clear Single-Entry Reader -->
       <div class="book-page">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span id="bookChapterHeading" style="font-size:11.8px;font-weight:900;text-transform:uppercase;letter-spacing:0.3px;">journal entries</span>
+          <span id="bookChapterHeading" style="font-size:11.8px;font-weight:900;text-transform:uppercase;letter-spacing:0.3px;">Journal Entries</span>
           <span id="bookChapterCount" style="font-size:11px;font-weight:700;color:var(--ink-soft);">0 entries</span>
         </div>
         <div class="j-toc" id="journalToc"></div>
         <div class="j-reader" id="journalReader"></div>
         <div class="j-pager">
-          <button class="chip" id="btnPrevPage" onclick="stepJournalPage(-1)">← prev page</button>
-          <span id="journalPageNum" style="font-size:11px;font-weight:800;color:var(--ink-soft);">page 1 / 1</span>
-          <button class="chip" id="btnNextPage" onclick="stepJournalPage(1)">next page →</button>
+          <button class="chip" id="btnPrevPage" onclick="stepJournalPage(-1)">← Prev Page</button>
+          <span id="journalPageNum" style="font-size:11px;font-weight:800;color:var(--ink-soft);">Page 1 / 1</span>
+          <button class="chip" id="btnNextPage" onclick="stepJournalPage(1)">Next Page →</button>
         </div>
       </div>
 
       <!-- Right Page: Dedicated Journal Research Chatbox -->
       <div class="book-page">
-        <div style="font-size:12.2px;font-weight:900;margin-bottom:6px;">ask agy about this page:</div>
+        <div style="font-size:12.2px;font-weight:900;margin-bottom:6px;">Ask Agy about this page:</div>
         <div class="j-focus-bar" id="journalFocusBar">
-          <span id="journalFocusText">reading: chapter overview</span>
+          <span id="journalFocusText">Reading: Chapter Overview</span>
         </div>
         <div class="book-chat-log" id="journalChatLog"></div>
         <div class="chat-bar" style="box-shadow:2px 2px 0 var(--ink);">
           <span class="chat-prompt">&gt;</span>
-          <input id="journalChatInput" type="text" placeholder="ask about what i researched..." onkeydown="if(event.key==='Enter')sendJournalChat()" />
+          <input id="journalChatInput" type="text" placeholder="Ask about what I researched..." onkeydown="if(event.key==='Enter')sendJournalChat()" />
           <button class="btn-send" id="btnJournalSend" onclick="sendJournalChat()">ASK</button>
         </div>
       </div>
@@ -920,27 +920,27 @@
 <!-- Mailbox & Personal Email Modal -->
 <div class="modal-backdrop" id="modalMailbox">
   <div class="modal" style="width:min(780px, calc(100% - 28px));">
-    <h3><span>mailbox &amp; personal email</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <h3><span>Mailbox &amp; Personal Email</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
     <div class="mail-tabs">
-      <button class="mail-tab active" id="tabMailEmail" onclick="switchMailboxTab('email')">📧 gmail / outlook / yahoo</button>
-      <button class="mail-tab" id="tabMailNotes" onclick="switchMailboxTab('notes')">📝 notes &amp; portfolio</button>
+      <button class="mail-tab active" id="tabMailEmail" onclick="switchMailboxTab('email')">📧 Gmail / Outlook / Yahoo</button>
+      <button class="mail-tab" id="tabMailNotes" onclick="switchMailboxTab('notes')">📝 Notes &amp; Portfolio</button>
     </div>
 
     <!-- Tab 1: Personal Email Hub -->
     <div id="mailboxEmailPane">
       <!-- Open-Source Privacy Banner -->
       <div style="border:1.6px solid #1e6240; border-radius:7px; padding:7px 10px; margin-bottom:9px; background:rgba(30,98,64,0.10); font-size:11.6px; line-height:1.4;">
-        <b style="color:var(--green);">🔒 LOCAL ENCRYPTED VAULT (NEVER UPLOADED)</b> — Your email &amp; app password connect directly from your PC to Gmail/Outlook/Yahoo. When "stay logged in" is checked, credentials stay encrypted locally via Windows DPAPI (`data/mail_vault.bin`, excluded by `.gitignore`). Uncheck for RAM-only, or wipe anytime.
+        <b style="color:var(--green);">🔒 LOCAL ENCRYPTED VAULT (NEVER UPLOADED)</b> — Your email &amp; app password connect directly from your PC to Gmail/Outlook/Yahoo. When "Stay logged in" is checked, credentials stay encrypted locally via Windows DPAPI (`data/mail_vault.bin`, excluded by `.gitignore`). Uncheck for RAM-only, or wipe anytime.
       </div>
       <!-- Connected Accounts Bar -->
       <div id="emailAccountBar" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border:1.6px solid var(--ink); border-radius:7px; padding:8px 10px; margin-bottom:10px; background:rgba(0,0,0,0.03);">
-        <div id="emailAccountSummary" style="font-size:12.4px;">no email linked yet — connect gmail, outlook, or yahoo below!</div>
+        <div id="emailAccountSummary" style="font-size:12.4px;">No email linked yet — connect Gmail, Outlook, or Yahoo below!</div>
         <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
           <select id="emailActiveSelect" onchange="switchActiveEmailAccount(this.value)" style="display:none; padding:4px 7px; border:1.5px solid var(--ink); border-radius:5px; font-family:inherit; font-size:11.8px; font-weight:800;"></select>
-          <button class="chip" onclick="toggleEmailSetupPanel()">+ connect / edit</button>
-          <button class="chip" id="btnEmailRefresh" onclick="refreshEmailInbox()" style="display:none;">↻ refresh</button>
-          <button class="chip" id="btnEmailClearSpam" onclick="clearSpamNow()" style="display:none; background:#ffd6dc; color:#2b0b10;">🧹 clear spam</button>
-          <button class="chip" id="btnEmailWipe" onclick="wipeAllEmailSessions()" style="display:none; background:#e8e5dc; color:#19181d;" title="Delete saved login & wipe RAM immediately">🔒 wipe &amp; disconnect</button>
+          <button class="chip" onclick="toggleEmailSetupPanel()">+ Connect / Edit</button>
+          <button class="chip" id="btnEmailRefresh" onclick="refreshEmailInbox()" style="display:none;">↻ Refresh</button>
+          <button class="chip" id="btnEmailClearSpam" onclick="clearSpamNow()" style="display:none; background:#ffd6dc; color:#2b0b10;">🧹 Clear Spam</button>
+          <button class="chip" id="btnEmailWipe" onclick="wipeAllEmailSessions()" style="display:none; background:#e8e5dc; color:#19181d;" title="Delete saved login &amp; wipe RAM immediately">🔒 Wipe &amp; Disconnect</button>
         </div>
       </div>
 
@@ -957,12 +957,12 @@
         <!-- Standard App-Password / IMAP Connect Form -->
         <div id="emailPassForm">
           <div class="field-row" style="margin:6px 0;">
-            <input id="emAddrInput" type="email" autocomplete="off" placeholder="your email (e.g. you@gmail.com)" />
-            <input id="emPassInput" type="password" autocomplete="new-password" placeholder="16-char app password" />
+            <input id="emAddrInput" type="email" autocomplete="off" placeholder="Your email (e.g. you@gmail.com)" />
+            <input id="emPassInput" type="password" autocomplete="new-password" placeholder="16-char App Password" />
           </div>
           <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:11.8px; font-weight:800; margin:2px 0 4px 0;">
             <input type="checkbox" id="chkEmailRemember" checked onchange="toggleRememberEmail(this.checked)" style="width:14px; height:14px;" />
-            stay logged in on this PC (encrypted locally — don't ask again every restart)
+            Stay logged in on this PC (encrypted locally — don't ask again every restart)
           </label>
           <div id="emCustomHosts" class="field-row" style="display:none; margin:6px 0;">
             <input id="emImapHost" type="text" placeholder="IMAP host (imap.example.com)" />
@@ -971,8 +971,8 @@
             <input id="emSmtpPort" type="number" value="587" style="max-width:90px;" />
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px;">
-            <button class="action-btn secondary" id="btnEmAppPassHelp" onclick="openAppPasswordHelp()" style="font-size:11.8px; padding:5px 10px;">get gmail app password ↗</button>
-            <button class="action-btn" id="btnEmConnect" onclick="connectEmailAccount()">test &amp; connect email</button>
+            <button class="action-btn secondary" id="btnEmAppPassHelp" onclick="openAppPasswordHelp()" style="font-size:11.8px; padding:5px 10px;">Get Gmail App Password ↗</button>
+            <button class="action-btn" id="btnEmConnect" onclick="connectEmailAccount()">Test &amp; Connect Email</button>
           </div>
         </div>
 
@@ -983,7 +983,7 @@
           </div>
           <div class="field-row" style="margin:6px 0;">
             <input id="emOutlookClientId" type="text" placeholder="Azure Application (client) ID..." />
-            <button class="action-btn" onclick="startOutlookOAuth()">link microsoft outlook</button>
+            <button class="action-btn" onclick="startOutlookOAuth()">Link Microsoft Outlook</button>
           </div>
         </div>
 
@@ -991,20 +991,20 @@
         <div id="emailPrefsRow" style="display:none; border-top:1px dashed var(--ink-soft); margin-top:9px; padding-top:8px; font-size:12px; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:800;">
             <input type="checkbox" id="chkEmailAutoSend" onchange="toggleAutoSendEmail(this.checked)" style="width:15px; height:15px;" />
-            let chibi send replies directly without asking first
+            Let chibi send replies directly without asking first
           </label>
-          <button class="chip" onclick="removeCurrentEmailAccount()" style="background:#ffd6dc; color:#2b0b10;">unlink current email</button>
+          <button class="chip" onclick="removeCurrentEmailAccount()" style="background:#ffd6dc; color:#2b0b10;">Unlink Current Email</button>
         </div>
       </div>
 
       <!-- Inbox Status + Chibi Quick Commands -->
       <div id="emailInboxSection" style="display:none;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.2px;">
-          <span id="emailInboxStats" style="font-weight:900;">click refresh to load your inbox</span>
+          <span id="emailInboxStats" style="font-weight:900;">Click Refresh to load your inbox</span>
           <div style="display:flex; gap:5px; flex-wrap:wrap;">
-            <button class="chip" onclick="closeModals(); sendQuick('check my recent unread emails and summarize them')">ask chibi to check mail</button>
-            <button class="chip" onclick="closeModals(); sendQuick('clear my spam folder please')">ask chibi to clear spam</button>
-            <button class="chip" onclick="openReplyComposer({ to:'', subject:'', body:'', inReplyTo:'', uid:'' })">+ compose email</button>
+            <button class="chip" onclick="closeModals(); sendQuick('check my recent unread emails and summarize them')">Ask Chibi to Check Mail</button>
+            <button class="chip" onclick="closeModals(); sendQuick('clear my spam folder please')">Ask Chibi to Clear Spam</button>
+            <button class="chip" onclick="openReplyComposer({ to:'', subject:'', body:'', inReplyTo:'', uid:'' })">+ Compose Email</button>
           </div>
         </div>
         <div class="mail-list" id="emailMessagesList"></div>
@@ -1013,19 +1013,19 @@
       <!-- Reply / Compose Draft Card -->
       <div id="emailDraftCard" class="mail-draft-box" style="display:none;">
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; font-weight:900;">
-          <span id="emailDraftTitle">✉️ reply / compose draft (review before sending)</span>
+          <span id="emailDraftTitle">✉️ Reply / Compose Draft (Review Before Sending)</span>
           <button class="close-btn" onclick="discardEmailDraft()" style="padding:1px 7px; font-size:12px;">✕</button>
         </div>
         <div class="field-row" style="margin:2px 0;">
-          <input id="draftToInput" type="email" placeholder="recipient email..." />
-          <input id="draftSubjInput" type="text" placeholder="subject..." />
+          <input id="draftToInput" type="email" placeholder="Recipient email..." />
+          <input id="draftSubjInput" type="text" placeholder="Subject..." />
         </div>
-        <textarea id="draftBodyInput" placeholder="type your message or let the chibi write it..."></textarea>
+        <textarea id="draftBodyInput" placeholder="Type your message or let the chibi write it..."></textarea>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span style="font-size:11.2px; color:var(--ink-soft);">tip: tell your chibi in chat <i>"reply to [sender] saying ..."</i> to auto-draft!</span>
+          <span style="font-size:11.2px; color:var(--ink-soft);">Tip: tell your chibi in chat <i>"reply to [sender] saying ..."</i> to auto-draft!</span>
           <div style="display:flex; gap:6px;">
-            <button class="action-btn secondary" onclick="discardEmailDraft()">discard</button>
-            <button class="action-btn" id="btnSendEmailDraft" onclick="sendActiveDraft()">send email now</button>
+            <button class="action-btn secondary" onclick="discardEmailDraft()">Discard</button>
+            <button class="action-btn" id="btnSendEmailDraft" onclick="sendActiveDraft()">Send Email Now</button>
           </div>
         </div>
       </div>
@@ -1033,14 +1033,14 @@
 
     <!-- Tab 2: Memories & Portfolio -->
     <div id="mailboxNotesPane" style="display:none;">
-      <div style="font-size:12.5px; font-weight:800; margin-bottom:5px;">memories about you:</div>
+      <div style="font-size:12.5px; font-weight:800; margin-bottom:5px;">Memories About You:</div>
       <ul id="memoryList" style="padding-left:18px; font-size:12.5px; line-height:1.42; margin-top:4px; max-height:190px; overflow-y:auto;"></ul>
       <div class="field-row">
-        <input id="newMemInput" type="text" placeholder="leave a note in my mailbox..." />
-        <button class="action-btn" onclick="addManualMemory()">save</button>
+        <input id="newMemInput" type="text" placeholder="Leave a note in my mailbox..." />
+        <button class="action-btn" onclick="addManualMemory()">Save</button>
       </div>
       <hr style="border:none; border-top:1px dashed var(--ink-soft); margin:10px 0;" />
-      <div style="font-size:12.5px; font-weight:800; margin-bottom:6px;">your local portfolio hits:</div>
+      <div style="font-size:12.5px; font-weight:800; margin-bottom:6px;">Your Local Portfolio Hits:</div>
       <div id="portfolioChips" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
     </div>
   </div>
@@ -5459,8 +5459,8 @@ function applyState(st) {
   const kInp = document.getElementById('cfgApiKey');
   if (kInp) {
     kInp.placeholder = st.hasCloudKey
-      ? `✓ key saved (${st.maskedKey}) — paste a new key only to replace`
-      : `paste AIza... or AQ.... key from aistudio.google.com`;
+      ? `✓ Key saved (${st.maskedKey}) — paste a new key only to replace`
+      : `Paste AIza... or AQ.... key from aistudio.google.com`;
   }
   const apSel = document.getElementById('cfgAiProvider');
   if (apSel && st.aiProvider) apSel.value = st.aiProvider;
@@ -5491,10 +5491,10 @@ function applyState(st) {
     if (typeof syncLiveWeatherNow === 'function') syncLiveWeatherNow(st.weatherCity, true);
   }
   document.getElementById('cfgStatus').textContent = (st.aiProvider && st.aiProvider !== 'gemini')
-    ? `✓ active offline ${st.aiProvider} (${st.localModel}) — zero API keys needed`
+    ? `✓ Active offline ${st.aiProvider} (${st.localModel}) — zero API keys needed`
     : (st.hasCloudKey
-      ? `✓ active key saved (${st.maskedKey}) • full personality + google search enabled`
-      : `no gemini key set yet — add a free key OR pick Local Ollama above!`);
+      ? `✓ Active key saved (${st.maskedKey}) • full personality + Google Search enabled`
+      : `No Gemini key set yet — add a free key OR pick Local Ollama above!`);
   if (st.spotifyRedirectUri) {
     const rc = document.getElementById('spRedirectCode');
     if (rc) rc.textContent = st.spotifyRedirectUri;
@@ -5506,8 +5506,8 @@ function applyState(st) {
   const spBadge = document.getElementById('spStatusBadge');
   if (spBadge) {
     spBadge.textContent = st.spotifyLinked
-      ? '✓ spotify account linked (full playback & listening active)'
-      : 'listening via windows spotify desktop app (link oauth below so agy can pick songs too)';
+      ? '✓ Spotify account linked (full playback & listening active)'
+      : 'Listening via Windows Spotify Desktop App (link OAuth below so Agy can pick songs too)';
   }
   state.email = {
     connected: !!st.emailConnected,
@@ -6141,35 +6141,35 @@ function renderMiiPanel() {
             <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
               <div style="width:30px; height:30px; border-radius:50%; background:${sk}; border:4px solid ${sh}; box-shadow:0 0 0 1.5px #16304b; flex-shrink:0;"></div>
               <div style="min-width:0;">
-                <div style="font-weight:900; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${nm} ${isCur ? '<span style="color:#1978cc;">[active]</span>' : ''}</div>
+                <div style="font-weight:900; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${nm} ${isCur ? '<span style="color:#1978cc;">[Active]</span>' : ''}</div>
                 <div style="font-size:11px; opacity:0.75;">${escapeHtml(desc)}</div>
               </div>
             </div>
             <div style="display:flex; gap:5px; flex-shrink:0;">
-              ${isCur ? '' : `<button type="button" class="mii-mini-btn active" onclick="activateSavedMii('${escapeHtml(m.id)}')">replace</button>`}
-              <button type="button" class="mii-mini-btn" onclick="editSavedMii('${escapeHtml(m.id)}')">edit</button>
+              ${isCur ? '' : `<button type="button" class="mii-mini-btn active" onclick="activateSavedMii('${escapeHtml(m.id)}')">Replace</button>`}
+              <button type="button" class="mii-mini-btn" onclick="editSavedMii('${escapeHtml(m.id)}')">Edit</button>
               ${saved.length > 1 && !isCur ? `<button type="button" class="mii-mini-btn" onclick="deleteSavedMii('${escapeHtml(m.id)}')" title="Delete">✕</button>` : ''}
             </div>
           </div>`;
         }).join('')
-      : `<div style="font-size:12.2px; opacity:0.8; padding:10px; border:1.5px dashed rgba(22,48,75,0.35); border-radius:8px;">save your current chibi or click <b>+ create new chibi</b> below to build a whole wii plaza roster you can swap anytime!</div>`;
+      : `<div style="font-size:12.2px; opacity:0.8; padding:10px; border:1.5px dashed rgba(22,48,75,0.35); border-radius:8px;">Save your current chibi or click <b>+ Create New Chibi</b> below to build a whole Wii Plaza roster you can swap anytime!</div>`;
 
     box.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <div class="mii-sec-label" style="margin:0;">your wii plaza chibis (${saved.length})</div>
-        <button type="button" class="mii-mini-btn active" onclick="startCreateNewChibi()">+ create another chibi &amp; replace</button>
+        <div class="mii-sec-label" style="margin:0;">Your Wii Plaza Chibis (${saved.length})</div>
+        <button type="button" class="mii-mini-btn active" onclick="startCreateNewChibi()">+ Create Another Chibi &amp; Replace</button>
       </div>
       <label style="display:inline-flex; align-items:center; gap:7px; font-size:11.8px; font-weight:800; cursor:pointer;">
         <input type="checkbox" ${state.crowdRoam ? 'checked' : ''} onchange="toggleCrowdRoam(this.checked)" style="width:15px;height:15px;" />
-        let saved chibis roam &amp; chat with each other (crowd mode!)
+        Let saved chibis roam &amp; chat with each other (Crowd Mode!)
       </label>
       <div style="display:flex; flex-direction:column; gap:7px;">${cardsHtml}</div>
       <div style="border-top:1.5px dashed rgba(22,48,75,0.28); padding-top:8px; margin-top:4px; display:flex; flex-direction:column; gap:6px;">
-        <div class="mii-sec-label" style="margin:0;">share / import wii mii code</div>
+        <div class="mii-sec-label" style="margin:0;">Share / Import Wii Mii Code</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="mii-mini-btn" onclick="copyMiiShareCode()">📋 copy current mii code</button>
-          <input id="miiImportInput" type="text" placeholder="paste MII1:... code from a friend" style="flex:1; min-width:140px; padding:4px 8px; border:1.5px solid #16304b; border-radius:6px; font-family:inherit; font-size:11.5px; user-select:text;" />
-          <button type="button" class="mii-mini-btn active" onclick="importMiiShareCode()">import</button>
+          <button type="button" class="mii-mini-btn" onclick="copyMiiShareCode()">📋 Copy Current Mii Code</button>
+          <input id="miiImportInput" type="text" placeholder="Paste MII1:... code from a friend" style="flex:1; min-width:140px; padding:4px 8px; border:1.5px solid #16304b; border-radius:6px; font-family:inherit; font-size:11.5px; user-select:text;" />
+          <button type="button" class="mii-mini-btn active" onclick="importMiiShareCode()">Import</button>
         </div>
       </div>`;
     return;
@@ -6178,40 +6178,40 @@ function renderMiiPanel() {
   if (miiActiveTab === 'body') {
     box.innerHTML = `
       <div>
-        <div class="mii-sec-label">mii nickname</div>
+        <div class="mii-sec-label">Mii Nickname</div>
         <div class="field-row" style="margin:4px 0 8px 0;">
-          <input id="miiBodyNameInput" type="text" maxlength="18" value="${escapeHtml(p.miiName)}" placeholder="name your chibi..." oninput="setMiiNameLive(this.value)" />
+          <input id="miiBodyNameInput" type="text" maxlength="18" value="${escapeHtml(p.miiName)}" placeholder="Name your chibi..." oninput="setMiiNameLive(this.value)" />
         </div>
       </div>
       <div>
-        <div class="mii-sec-label">favorite shirt color (wii palette)</div>
+        <div class="mii-sec-label">Favorite Shirt Color (Wii Palette)</div>
         ${miiSwatchBar(MII_SHIRT_COLORS, p.shirtColor, 'shirtColor')}
       </div>
       <div>
-        <div class="mii-sec-label">skin tone</div>
+        <div class="mii-sec-label">Skin Tone</div>
         ${miiSwatchBar(MII_SKIN_COLORS, p.skinColor, 'skinColor')}
       </div>
       <div>
-        <div class="mii-sec-label">pants color</div>
+        <div class="mii-sec-label">Pants Color</div>
         ${miiSwatchBar(MII_PANTS_COLORS, p.pantsColor, 'pantsColor')}
       </div>
       <div class="mii-steppers">
         <div class="mii-step-row">
-          <span>height (${Math.round(p.height * 100)}%)</span>
+          <span>Height (${Math.round(p.height * 100)}%)</span>
           <input type="range" min="0.78" max="1.25" step="0.02" value="${p.height}" oninput="miiDraft.height=parseFloat(this.value); syncMiiPreviewAndWorld();" style="width:110px;" />
         </div>
         <div class="mii-step-row">
-          <span>build / weight (${Math.round(p.weight * 100)}%)</span>
+          <span>Build / Weight (${Math.round(p.weight * 100)}%)</span>
           <input type="range" min="0.78" max="1.32" step="0.02" value="${p.weight}" oninput="miiDraft.weight=parseFloat(this.value); syncMiiPreviewAndWorld();" style="width:110px;" />
         </div>
       </div>`;
   } else if (miiActiveTab === 'head') {
     box.innerHTML = `
       <div>
-        <div class="mii-sec-label">face / head shape</div>
+        <div class="mii-sec-label">Face / Head Shape</div>
         ${miiTileGrid([
-          ['round', 'round'], ['oval', 'oval'], ['square', 'square'],
-          ['chubby', 'chubby'], ['pointy', 'pointy'], ['peanut', 'squish']
+          ['round', 'Round'], ['oval', 'Oval'], ['square', 'Square'],
+          ['chubby', 'Chubby'], ['pointy', 'Pointy'], ['peanut', 'Squish']
         ], p.headShape, 'headShape', id => {
           if (id === 'oval') return `<ellipse cx="22" cy="14" rx="10" ry="12" fill="#fbe0c4"/>`;
           if (id === 'square') return `<rect x="10" y="3" width="24" height="22" rx="6" fill="#fbe0c4"/>`;
@@ -6222,9 +6222,9 @@ function renderMiiPanel() {
         })}
       </div>
       <div>
-        <div class="mii-sec-label">cheeks &amp; skin features</div>
+        <div class="mii-sec-label">Cheeks &amp; Skin Features</div>
         ${miiTileGrid([
-          ['none', 'clean'], ['blush', 'blush'], ['freckles', 'freckles'], ['dimples', 'dimples'], ['wrinkles', 'grumpy']
+          ['none', 'Clean'], ['blush', 'Blush'], ['freckles', 'Freckles'], ['dimples', 'Dimples'], ['wrinkles', 'Grumpy']
         ], p.cheekStyle, 'cheekStyle', id => {
           if (id === 'blush') return `<ellipse cx="13" cy="16" rx="5" ry="3" fill="#f27a86" stroke="none"/><ellipse cx="31" cy="16" rx="5" ry="3" fill="#f27a86" stroke="none"/>`;
           if (id === 'freckles') return `<circle cx="11" cy="14" r="1.4" fill="currentColor"/><circle cx="15" cy="17" r="1.4" fill="currentColor"/><circle cx="33" cy="14" r="1.4" fill="currentColor"/><circle cx="29" cy="17" r="1.4" fill="currentColor"/>`;
@@ -6234,16 +6234,16 @@ function renderMiiPanel() {
         })}
       </div>
       <div class="mii-step-row" style="max-width:260px;">
-        <span>beauty mark / mole</span>
+        <span>Beauty Mark / Mole</span>
         <input type="checkbox" ${p.mole ? 'checked' : ''} onchange="updateMiiField('mole', this.checked)" style="width:18px;height:18px;cursor:pointer;" />
       </div>`;
   } else if (miiActiveTab === 'hair') {
     box.innerHTML = `
       <div>
-        <div class="mii-sec-label">hairstyle</div>
+        <div class="mii-sec-label">Hairstyle</div>
         ${miiTileGrid([
-          ['bald', 'bald egg'], ['swoop', 'side swoop'], ['bowl', 'mii bowl'], ['spiky', 'spiky'],
-          ['afro', 'meme afro'], ['mohawk', 'mohawk'], ['pigtails', 'pigtails'], ['curls', 'fluffy']
+          ['bald', 'Bald Egg'], ['swoop', 'Side Swoop'], ['bowl', 'Mii Bowl'], ['spiky', 'Spiky'],
+          ['afro', 'Meme Afro'], ['mohawk', 'Mohawk'], ['pigtails', 'Pigtails'], ['curls', 'Fluffy']
         ], p.hairStyle, 'hairStyle', id => {
           if (id === 'bald') return `<circle cx="22" cy="15" r="9.5" fill="#fbe0c4"/><path d="M18 9c2-1 4-1 5 0" stroke="#fff"/>`;
           if (id === 'bowl') return `<path d="M11 16c0-8 22-8 22 0H11z" fill="currentColor"/>`;
@@ -6256,16 +6256,16 @@ function renderMiiPanel() {
         })}
       </div>
       <div>
-        <div class="mii-sec-label">hair &amp; brow color</div>
+        <div class="mii-sec-label">Hair &amp; Brow Color</div>
         ${miiSwatchBar(MII_HAIR_COLORS, p.hairColor, 'hairColor')}
       </div>`;
   } else if (miiActiveTab === 'brows') {
     box.innerHTML = `
       <div>
-        <div class="mii-sec-label">eyebrow style</div>
+        <div class="mii-sec-label">Eyebrow Style</div>
         ${miiTileGrid([
-          ['classic', 'classic'], ['thick', 'thick'], ['angry', 'angry'], ['worried', 'sad'],
-          ['arch', 'high arch'], ['unibrow', 'unibrow'], ['none', 'no brows']
+          ['classic', 'Classic'], ['thick', 'Thick'], ['angry', 'Angry'], ['worried', 'Sad'],
+          ['arch', 'High Arch'], ['unibrow', 'Unibrow'], ['none', 'No Brows']
         ], p.browStyle, 'browStyle', id => {
           if (id === 'none') return `<line x1="12" y1="20" x2="32" y2="8" stroke-dasharray="3 3"/>`;
           if (id === 'unibrow') return `<path d="M8 14q14 6 28 0" stroke-width="4.2"/>`;
@@ -6277,18 +6277,18 @@ function renderMiiPanel() {
         })}
       </div>
       <div class="mii-steppers">
-        ${miiStepperRow('height (up/down)', 'browY', -3, 3)}
-        ${miiStepperRow('spacing', 'browSpread', -2, 3)}
-        ${miiStepperRow('rotate / angle', 'browTilt', -3, 3)}
-        ${miiStepperRow('size / thickness', 'browSize', -2, 3)}
+        ${miiStepperRow('Height (Up/Down)', 'browY', -3, 3)}
+        ${miiStepperRow('Spacing', 'browSpread', -2, 3)}
+        ${miiStepperRow('Rotate / Angle', 'browTilt', -3, 3)}
+        ${miiStepperRow('Size / Thickness', 'browSize', -2, 3)}
       </div>`;
   } else if (miiActiveTab === 'eyes') {
     box.innerHTML = `
       <div>
-        <div class="mii-sec-label">eye style</div>
+        <div class="mii-sec-label">Eye Style</div>
         ${miiTileGrid([
-          ['wii', 'classic wii'], ['wide_meme', 'meme stare'], ['dot', 'button dot'], ['half_smug', 'smug'],
-          ['happy', 'happy ^ ^'], ['lash', 'lashes'], ['intense', 'serious'], ['void', 'cursed']
+          ['wii', 'Classic Wii'], ['wide_meme', 'Meme Stare'], ['dot', 'Button Dot'], ['half_smug', 'Smug'],
+          ['happy', 'Happy ^ ^'], ['lash', 'Lashes'], ['intense', 'Serious'], ['void', 'Cursed']
         ], p.eyeStyle, 'eyeStyle', id => {
           if (id === 'happy') return `<path d="M8 17q5-8 10 0M26 17q5-8 10 0" stroke-width="3"/>`;
           if (id === 'dot') return `<circle cx="14" cy="14" r="3.8" fill="currentColor"/><circle cx="30" cy="14" r="3.8" fill="currentColor"/>`;
@@ -6300,22 +6300,22 @@ function renderMiiPanel() {
         })}
       </div>
       <div>
-        <div class="mii-sec-label">eye color</div>
+        <div class="mii-sec-label">Eye Color</div>
         ${miiSwatchBar(MII_EYE_COLORS, p.eyeColor, 'eyeColor')}
       </div>
       <div class="mii-steppers">
-        ${miiStepperRow('height (up/down)', 'eyeY', -3, 3)}
-        ${miiStepperRow('apart / closer', 'eyeSpread', -3, 3)}
-        ${miiStepperRow('rotate / tilt', 'eyeTilt', -3, 3)}
-        ${miiStepperRow('eye size', 'eyeSize', -2, 3)}
+        ${miiStepperRow('Height (Up/Down)', 'eyeY', -3, 3)}
+        ${miiStepperRow('Apart / Closer', 'eyeSpread', -3, 3)}
+        ${miiStepperRow('Rotate / Tilt', 'eyeTilt', -3, 3)}
+        ${miiStepperRow('Eye Size', 'eyeSize', -2, 3)}
       </div>`;
   } else if (miiActiveTab === 'nose') {
     box.innerHTML = `
       <div>
-        <div class="mii-sec-label">nose style</div>
+        <div class="mii-sec-label">Nose Style</div>
         ${miiTileGrid([
-          ['triangle', 'wii hook'], ['button', 'tiny dot'], ['bulb', 'big bulb'],
-          ['hook', 'long hook'], ['line', 'flat bar'], ['snout', 'snout']
+          ['triangle', 'Wii Hook'], ['button', 'Tiny Dot'], ['bulb', 'Big Bulb'],
+          ['hook', 'Long Hook'], ['line', 'Flat Bar'], ['snout', 'Snout']
         ], p.noseStyle, 'noseStyle', id => {
           if (id === 'button') return `<circle cx="22" cy="15" r="4" fill="#e6a985"/>`;
           if (id === 'bulb') return `<ellipse cx="22" cy="15" rx="7.5" ry="6" fill="#e0896b"/>`;
@@ -6326,16 +6326,16 @@ function renderMiiPanel() {
         })}
       </div>
       <div class="mii-steppers">
-        ${miiStepperRow('height (up/down)', 'noseY', -3, 3)}
-        ${miiStepperRow('nose size', 'noseSize', -2, 3)}
+        ${miiStepperRow('Height (Up/Down)', 'noseY', -3, 3)}
+        ${miiStepperRow('Nose Size', 'noseSize', -2, 3)}
       </div>`;
   } else if (miiActiveTab === 'mouth') {
     box.innerHTML = `
       <div>
-        <div class="mii-sec-label">mouth style</div>
+        <div class="mii-sec-label">Mouth Style</div>
         ${miiTileGrid([
-          ['smirk', 'smirk'], ['flat', 'poker line'], ['grin', 'big grin'], ['cat', ':3 cat'],
-          ['shock', 'O shock'], ['wavy', 'wavy ~'], ['buck', 'nerd tooth'], ['kiss', 'lips']
+          ['smirk', 'Smirk'], ['flat', 'Poker Line'], ['grin', 'Big Grin'], ['cat', ':3 Cat'],
+          ['shock', 'O Shock'], ['wavy', 'Wavy ~'], ['buck', 'Nerd Tooth'], ['kiss', 'Lips']
         ], p.mouthStyle, 'mouthStyle', id => {
           if (id === 'flat') return `<line x1="12" y1="15" x2="32" y2="15" stroke-width="3"/>`;
           if (id === 'grin') return `<path d="M12 10a10 10 0 0 0 20 0z" fill="#8b2435"/>`;
@@ -6348,15 +6348,15 @@ function renderMiiPanel() {
         })}
       </div>
       <div class="mii-steppers">
-        ${miiStepperRow('height (up/down)', 'mouthY', -3, 3)}
-        ${miiStepperRow('mouth size', 'mouthSize', -2, 3)}
+        ${miiStepperRow('Height (Up/Down)', 'mouthY', -3, 3)}
+        ${miiStepperRow('Mouth Size', 'mouthSize', -2, 3)}
       </div>`;
   } else if (miiActiveTab === 'extras') {
     box.innerHTML = `
       <div>
-        <div class="mii-sec-label">3d glasses</div>
+        <div class="mii-sec-label">3D Glasses</div>
         ${miiTileGrid([
-          ['none', 'none'], ['round', 'round'], ['square', 'square'], ['shades', 'cool shades'], ['anime', 'anime glow']
+          ['none', 'None'], ['round', 'Round'], ['square', 'Square'], ['shades', 'Cool Shades'], ['anime', 'Anime Glow']
         ], p.glasses, 'glasses', id => {
           if (id === 'none') return `<line x1="12" y1="20" x2="32" y2="8" stroke-dasharray="3 3"/>`;
           if (id === 'round') return `<circle cx="14" cy="14" r="5.5"/><circle cx="30" cy="14" r="5.5"/><line x1="19.5" y1="14" x2="24.5" y2="14"/>`;
@@ -6366,9 +6366,9 @@ function renderMiiPanel() {
         })}
       </div>
       <div>
-        <div class="mii-sec-label">mustache &amp; beard</div>
+        <div class="mii-sec-label">Mustache &amp; Beard</div>
         ${miiTileGrid([
-          ['none', 'none'], ['handlebar', 'fancy curl'], ['walrus', 'walrus'], ['goatee', 'goatee'], ['beard', 'full beard']
+          ['none', 'None'], ['handlebar', 'Fancy Curl'], ['walrus', 'Walrus'], ['goatee', 'Goatee'], ['beard', 'Full Beard']
         ], p.mustache, 'mustache', id => {
           if (id === 'none') return `<line x1="12" y1="20" x2="32" y2="8" stroke-dasharray="3 3"/>`;
           if (id === 'handlebar') return `<path d="M22 14c-5-4-11 2-14-3 2 6 9 7 14 4 5 3 12 2 14-4-3 5-9-1-14 3z" fill="currentColor"/>`;
@@ -7471,8 +7471,8 @@ function syncRoomHud(rm) {
     const cnt = `${roomState.playerCount || 1}/${roomState.maxPlayers || 8}`;
     if (txtEl) txtEl.textContent = `${roomState.roomCode} (${cnt})`;
     if (dot) { dot.style.display = 'block'; dot.classList.add('ok'); }
-    if (stEl) stEl.innerHTML = `✓ lobby live • code: <span style="font-size:17px;letter-spacing:2px;font-weight:900;background:rgba(76,110,245,0.16);padding:2px 9px;border-radius:8px;">${escapeHtml(roomState.roomCode)}</span> • ${cnt} chibis`;
-    if (bCopy) { bCopy.style.display = ''; bCopy.textContent = `📋 copy ${roomState.roomCode}`; }
+    if (stEl) stEl.innerHTML = `✓ Lobby Live • Code: <span style="font-size:17px;letter-spacing:2px;font-weight:900;background:rgba(76,110,245,0.16);padding:2px 9px;border-radius:8px;">${escapeHtml(roomState.roomCode)}</span> • ${cnt} Chibis`;
+    if (bCopy) { bCopy.style.display = ''; bCopy.textContent = `📋 Copy ${roomState.roomCode}`; }
     if (bLeave) bLeave.style.display = '';
     if (!wasConn && !roomSyncTimer) startRoomSyncLoop();
   } else {
@@ -7652,7 +7652,7 @@ function handleRoomSyncResult(res) {
   const txtEl = document.getElementById('roomHudText');
   if (txtEl && roomState.connected) txtEl.textContent = `${roomState.roomCode} (${roomState.playerCount}/${roomState.maxPlayers})`;
   const stEl = document.getElementById('roomStatusText');
-  if (stEl && roomState.connected) stEl.innerHTML = `✓ lobby live • code: <span style="font-size:17px;letter-spacing:2px;font-weight:900;background:rgba(76,110,245,0.16);padding:2px 9px;border-radius:8px;">${escapeHtml(roomState.roomCode)}</span> • ${roomState.playerCount}/${roomState.maxPlayers} chibis`;
+  if (stEl && roomState.connected) stEl.innerHTML = `✓ Lobby Live • Code: <span style="font-size:17px;letter-spacing:2px;font-weight:900;background:rgba(76,110,245,0.16);padding:2px 9px;border-radius:8px;">${escapeHtml(roomState.roomCode)}</span> • ${roomState.playerCount}/${roomState.maxPlayers} Chibis`;
 
   for (const m of roomState.messages) {
     if (!roomSeenClientMsgIds.has(m.id)) {
@@ -7848,7 +7848,7 @@ function renderRoomModalLists() {
     const meChip = document.createElement('span');
     meChip.className = 'chip';
     meChip.style.background = 'rgba(47,179,100,0.16)';
-    meChip.textContent = `★ ${getChibiName()} (you • ${state.interestPack || 'gaming'})`;
+    meChip.textContent = `★ ${getChibiName()} (You • ${state.interestPack || 'Gaming'})`;
     meChip.onclick = () => { closeModals(); flyToAgy(); };
     roster.appendChild(meChip);
 
@@ -7872,7 +7872,7 @@ function renderRoomModalLists() {
   if (feed) {
     const msgs = roomState.messages || [];
     if (msgs.length === 0) {
-      feed.innerHTML = '<div style="color:var(--ink-soft);">no room messages yet — say hi or let your chibis meet on the globe!</div>';
+      feed.innerHTML = '<div style="color:var(--ink-soft);">No room messages yet — say hi or let your chibis meet on the globe!</div>';
     } else {
       feed.innerHTML = msgs.map(m =>
         `<div><b>${escapeHtml(m.chibiName || 'chibi')}</b>${m.isAuto ? ' <span style="opacity:0.6;font-size:10px;">[ai]</span>' : ''}: ${escapeHtml(m.text)}</div>`
