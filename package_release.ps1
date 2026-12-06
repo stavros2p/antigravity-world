@@ -48,11 +48,9 @@ $srcFiles = @(
   "Start-AntigravityWorld.ps1",
   "index.html",
   "relay-server.ps1",
-  "Launcher.cs",
   "build_exe.ps1",
   "package_release.ps1",
   "make_icon.ps1",
-  "Program.cs",
   "Launch Antigravity World.bat",
   "Launch Relay Server.bat",
   "world.ico",
@@ -64,6 +62,9 @@ $srcFiles = @(
 foreach ($f in $srcFiles) {
   $src = Join-Path $Root $f
   if (Test-Path $src) { Copy-Item $src (Join-Path $StageSrc $f) -Force }
+}
+if (Test-Path (Join-Path $Root "src")) {
+  Copy-Item (Join-Path $Root "src") (Join-Path $StageSrc "src") -Recurse -Force
 }
 if (Test-Path (Join-Path $Root "relay")) {
   Copy-Item (Join-Path $Root "relay") (Join-Path $StageSrc "relay") -Recurse -Force

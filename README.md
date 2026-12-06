@@ -46,11 +46,12 @@ Push this repository (never includes `data/`) and trigger `.github/workflows/rel
 
 | File | Role |
 | --- | --- |
-| `Start-AntigravityWorld.ps1` | Local HTTP backend, AI router (Gemini / Ollama / OpenAI-compat), weather cache, RAM-only email engine, 8-player room sync + chibi AI responder, market lookups, and app launcher |
+| `src/*.cs` | Pure native C# backend compiled into `AntigravityWorld.exe` (HTTP server, AI router, weather, RAM-only IMAP/SMTP/Graph mail, 8-player room sync + native `-Relay`, Spotify & market tools) — embeds `index.html` + `world.ico` directly with zero PowerShell child scripts |
+| `Start-AntigravityWorld.ps1` | Standalone script alternative used by `Launch Antigravity World.bat` |
 | `index.html` | Three.js 3D comic planet, Wii Mii procedural rig & studio, 8-player remote Mii renderer, weather particles, synth/music sequencer, Pomodoro timer, and HUD |
-| `relay-server.ps1` | Lightweight self-hosted 8-player RAM-only HTTP room relay (run locally, on LAN, or via `cloudflared`) |
+| `relay-server.ps1` | Lightweight self-hosted 8-player RAM-only HTTP room relay (or use `AntigravityWorld.exe -Relay`) |
 | `relay/cloudflare-worker.js` | Free-tier Cloudflare Workers + Durable Objects room relay (`npx wrangler deploy`) |
-| `Launcher.cs` / `build_exe.ps1` | Compiles `AntigravityWorld.exe` using Windows built-in `.NET` `csc.exe` with `world.ico` |
+| `build_exe.ps1` / `package_release.ps1` | Compiles native `AntigravityWorld.exe` using Windows built-in `.NET` `csc.exe` and creates release archives |
 | `SECURITY.md` | RAM-only credential lifecycle and privacy guarantees |
 
 ## 📜 License
