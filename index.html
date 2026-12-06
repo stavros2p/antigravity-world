@@ -6703,7 +6703,7 @@ function syncEmailAccountUI() {
 
   if (em.connected && em.accounts.length > 0) {
     const activeObj = em.accounts.find(a => a.email === em.activeEmail) || em.accounts[0];
-    if (sum) sum.innerHTML = `connected: <b>${escapeHtml(activeObj.email)}</b> <span style="opacity:0.75;">(${escapeHtml(activeObj.provider)} • ${em.rememberSession ? 'saved locally' : 'RAM-only'})</span>`;
+    if (sum) sum.innerHTML = `Connected: <b>${escapeHtml(activeObj.email)}</b> <span style="opacity:0.75;">(${escapeHtml(activeObj.provider)} • ${em.rememberSession ? 'Saved Locally' : 'RAM-only'})</span>`;
     if (sel) {
       sel.style.display = em.accounts.length > 1 ? 'inline-block' : 'none';
       sel.innerHTML = em.accounts.map(a => `<option value="${escapeHtml(a.email)}" ${a.email === activeObj.email ? 'selected' : ''}>${escapeHtml(a.email)} (${escapeHtml(a.provider)})</option>`).join('');
@@ -6715,7 +6715,7 @@ function syncEmailAccountUI() {
     if (prefsRow) prefsRow.style.display = 'flex';
     if (setup && !setup.dataset.toggledManually) setup.style.display = 'none';
   } else {
-    if (sum) sum.textContent = 'no email linked yet — add gmail, outlook, or yahoo below!';
+    if (sum) sum.textContent = 'No email linked yet — add Gmail, Outlook, or Yahoo below!';
     if (sel) sel.style.display = 'none';
     if (refB) refB.style.display = 'none';
     if (spB) spB.style.display = 'none';
@@ -6730,8 +6730,8 @@ async function connectEmailAccount() {
   const addr = document.getElementById('emAddrInput').value.trim();
   const pass = document.getElementById('emPassInput').value;
   const btn = document.getElementById('btnEmConnect');
-  if (!addr || !pass) { toast('enter both email and app password!'); return; }
-  if (btn) { btn.disabled = true; btn.textContent = 'testing imap...'; }
+  if (!addr || !pass) { toast('Enter both email and App Password!'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Testing IMAP...'; }
   try {
     const remChk = document.getElementById('chkEmailRemember');
     const body = {
@@ -6752,15 +6752,20 @@ async function connectEmailAccount() {
       document.getElementById('emPassInput').value = '';
       if (r.state) applyState(r.state);
       document.getElementById('emailSetupPanel').style.display = 'none';
-      if (r.inbox) renderEmailInboxList(r.inbox);
-      toast(`connected ${addr}!`);
+      if (r.inbox && r.inbox.ok) {
+        renderEmailInboxList(r.inbox);
+      } else if (r.inbox && r.inbox.error) {
+        const stEl = document.getElementById('emailInboxStats');
+        if (stEl) stEl.textContent = 'Connected! Inbox note: ' + r.inbox.error;
+      }
+      toast(`Connected ${addr}!`);
     } else {
-      toast((r && r.error) || 'could not connect email.');
+      toast((r && r.error) || 'Could not connect email.');
     }
   } catch (e) {
-    toast('connection error testing email.');
+    toast('Connection error testing email: ' + ((e && e.message) || 'Please try again.'));
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'test & connect email'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Test & Connect Email'; }
   }
 }
 

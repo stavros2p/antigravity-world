@@ -1204,21 +1204,15 @@ function Fetch-EmailSummary([string]$wantedEmail = "", [int]$limit = 12) {
     $folders = Find-ImapSpecialFolders $sess
     $sel = Invoke-ImapCmd $sess "SELECT INBOX"
     if (-not $sel.ok) { throw "Could not open INBOX" }
-    $srch = Invoke-ImapCmd $sess "UID SEARCH ALL"
-    $uids = @()
-    foreach ($l in $srch.lines) {
-      if ($l -match '^\*\s+SEARCH\s+(.+)$') {
-        $uids = @($Matches[1].Trim() -split '\s+' | Where-Object { $_ -match '^\d+$' })
-        break
-      }
+    $existsCount = 0
+    foreach ($l in $sel.lines) {
+      if ($l -match '^\*\s+(\d+)\s+EXISTS\b') { $existsCount = [int]$Matches[1] }
     }
     $msgs = @()
     $unreadCount = 0
-    if ($uids.Count -gt 0) {
-      $pickCount = [Math]::Min($limit, $uids.Count)
-      $recentUids = $uids[($uids.Count - $pickCount)..($uids.Count - 1)]
-      $uidCsv = ($recentUids -join ",")
-      $fRes = Invoke-ImapCmd $sess "UID FETCH $uidCsv (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)] BODY.PEEK[TEXT]<0.1200>)"
+    if ($existsCount -gt 0) {
+      $startSeq = [Math]::Max(1, $existsCount - $limit + 1)
+      $fRes = Invoke-ImapCmd $sess "FETCH ${startSeq}:${existsCount} (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)] BODY.PEEK[TEXT]<0.1200>)"
       $fList = @($fRes.fetches)
       [Array]::Reverse($fList)
       foreach ($f in $fList) {
@@ -1249,17 +1243,12 @@ function Fetch-EmailSummary([string]$wantedEmail = "", [int]$limit = 12) {
     }
     $spamCount = 0
     if ($folders.spam) {
-      $spSel = Invoke-ImapCmd $sess ("SELECT " + $folders.spam)
-      if ($spSel.ok) {
-        $spS = Invoke-ImapCmd $sess "UID SEARCH ALL"
-        foreach ($l in $spS.lines) {
-          if ($l -match '^\*\s+SEARCH\s*(.*)$') {
-            $spIds = @($Matches[1].Trim() -split '\s+' | Where-Object { $_ -match '^\d+$' })
-            $spamCount = $spIds.Count
-            break
-          }
+      try {
+        $spStat = Invoke-ImapCmd $sess ("STATUS " + $folders.spam + " (MESSAGES)")
+        foreach ($l in $spStat.lines) {
+          if ($l -match 'MESSAGES\s+(\d+)') { $spamCount = [int]$Matches[1]; break }
         }
-      }
+      } catch {}
     }
     return @{ ok = $true; email = [string]$acct["email"]; provider = [string]$acct["provider"]; spamCount = $spamCount; spamFolder = $folders.spam.Trim('"'); unreadCount = $unreadCount; messages = $msgs }
   } catch {
@@ -3961,6 +3950,9 @@ while ($script:running) {
               break
             }
             $pre = Get-EmailProviderPreset $prv $em
+            if ($pre.provider -in @("gmail", "yahoo", "outlook") -or ($pw.Trim() -match '^([A-Za-z0-9]{4}\s+){3}[A-Za-z0-9]{4}$')) {
+              $pw = ($pw -replace '\s+', '')
+            }
             $ih = $(if ($reqObj["imapHost"]) { ([string]$reqObj["imapHost"]).Trim() } else { $pre.imapHost })
             $ip = $(if ($reqObj["imapPort"]) { [int]$reqObj["imapPort"] } else { $pre.imapPort })
             $sh = $(if ($reqObj["smtpHost"]) { ([string]$reqObj["smtpHost"]).Trim() } else { $pre.smtpHost })

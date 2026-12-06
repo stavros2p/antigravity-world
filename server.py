@@ -1144,38 +1144,50 @@ def fetch_email_summary(wanted="", limit=12):
             m = re.search(r'\(([^)]*)\)\s+(?:"[^"]+"|NIL)\s+(.+)$', line)
             if m and ("\\Junk" in m.group(1) or re.match(r'^"?(\[gmail\]/spam|spam|junk)"?$', m.group(2).strip(), re.I)):
                 spam_box = m.group(2).strip()
-        M.select("INBOX")
-        _, data = M.uid("SEARCH", None, "ALL")
-        uids = (data[0] or b"").decode().split()
-        msgs = []
-        unread = 0
-        for uid in reversed(uids[-limit:]):
-            _, fdata = M.uid("FETCH", uid, "(FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)] BODY.PEEK[TEXT]<0.1200>)")
-            hdr_b, txt_b, flags = b"", b"", ""
-            for item in fdata:
+        typ_s, sel_cnt = M.select("INBOX")
+        msgs, unread = [], 0
+        try:
+            total_n = int((sel_cnt[0] or b"0").decode().strip()) if sel_cnt else 0
+        except Exception:
+            total_n = 0
+        if total_n > 0:
+            seq_start = max(1, total_n - limit + 1)
+            _, fdata_all = M.fetch(f"{seq_start}:{total_n}", "(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)] BODY.PEEK[TEXT]<0.1200>)")
+            # Walk individual messages cleanly by UID if needed; M.fetch handles batch tuples cleanly
+            cur_uid, hdr_b, txt_b, flags = "", b"", b"", ""
+            parsed_items = []
+            for item in fdata_all or []:
                 if isinstance(item, tuple):
                     desc = item[0].decode("latin1", errors="ignore")
-                    if "FLAGS" in desc:
-                        flags = desc
-                    if "BODY[HEADER" in desc:
-                        hdr_b = item[1]
-                    elif "BODY[TEXT" in desc:
-                        txt_b = item[1]
-            parsed = py_email.message_from_bytes(hdr_b)
-            frm = decode_hdr(parsed.get("From", ""))
-            subj = decode_hdr(parsed.get("Subject", "")) or "(no subject)"
-            unr = "\\Seen" not in flags
-            if unr:
-                unread += 1
-            snip = re.sub(r"\s+", " ", py_html.unescape(re.sub(r"<[^>]+>", " ", txt_b.decode("utf-8", errors="replace")))).strip()[:240]
-            em_m = re.search(r"<([^>]+)>", frm)
-            msgs.append({"uid": uid, "from": frm, "fromEmail": em_m.group(1) if em_m else frm, "subject": subj, "date": parsed.get("Date", ""), "unread": unr, "snippet": snip, "messageId": parsed.get("Message-ID", ""), "suspectedSpam": False})
+                    um = re.search(r"UID\s+(\d+)", desc)
+                    fm = re.search(r"FLAGS\s*\(([^)]*)\)", desc)
+                    if um: cur_uid = um.group(1)
+                    if fm: flags = fm.group(1)
+                    if "BODY[HEADER" in desc: hdr_b = item[1]
+                    elif "BODY[TEXT" in desc: txt_b = item[1]
+                else:
+                    if cur_uid or hdr_b:
+                        parsed_items.append((cur_uid, flags, hdr_b, txt_b))
+                        cur_uid, hdr_b, txt_b, flags = "", b"", b"", ""
+            if cur_uid or hdr_b:
+                parsed_items.append((cur_uid, flags, hdr_b, txt_b))
+            for uid, flags, hdr_b, txt_b in reversed(parsed_items):
+                parsed = py_email.message_from_bytes(hdr_b)
+                frm = decode_hdr(parsed.get("From", ""))
+                subj = decode_hdr(parsed.get("Subject", "")) or "(no subject)"
+                unr = "\\Seen" not in flags
+                if unr:
+                    unread += 1
+                snip = re.sub(r"\s+", " ", py_html.unescape(re.sub(r"<[^>]+>", " ", txt_b.decode("utf-8", errors="replace")))).strip()[:240]
+                em_m = re.search(r"<([^>]+)>", frm)
+                msgs.append({"uid": uid, "from": frm, "fromEmail": em_m.group(1) if em_m else frm, "subject": subj, "date": parsed.get("Date", ""), "unread": unr, "snippet": snip, "messageId": parsed.get("Message-ID", ""), "suspectedSpam": False})
         spam_cnt = 0
         if spam_box:
             try:
-                M.select(spam_box)
-                _, sd = M.uid("SEARCH", None, "ALL")
-                spam_cnt = len((sd[0] or b"").decode().split())
+                _, sp_st = M.status(spam_box, "(MESSAGES)")
+                ms = re.search(r"MESSAGES\s+(\d+)", (sp_st[0] or b"").decode("latin1", errors="ignore")) if sp_st else None
+                if ms:
+                    spam_cnt = int(ms.group(1))
             except Exception:
                 pass
         M.logout()
@@ -1517,6 +1529,8 @@ class WorldHandler(BaseHTTPRequestHandler):
             if not em or not pw:
                 return self._send_json({"ok": False, "error": "Enter both email and App Password!"})
             p_name, d_ih, d_ip, d_sh, d_sp = email_preset(prv, em)
+            if p_name in ("gmail", "yahoo", "outlook") or re.match(r"^([A-Za-z0-9]{4}\s+){3}[A-Za-z0-9]{4}$", pw.strip()):
+                pw = re.sub(r"\s+", "", pw)
             ih, ip = str(req.get("imapHost") or d_ih), int(req.get("imapPort") or d_ip)
             sh, sp = str(req.get("smtpHost") or d_sh), int(req.get("smtpPort") or d_sp)
             try:
