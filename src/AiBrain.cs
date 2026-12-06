@@ -144,15 +144,20 @@ namespace AntigravityWorld
         internal static string GetSteamListingIcon(int appid, string hashName)
         {
             string ck = appid + "-" + hashName;
-            if (SteamIconCache.ContainsKey(ck) && !string.IsNullOrEmpty(SteamIconCache[ck])) return SteamIconCache[ck];
+            lock (CacheLock)
+            {
+                if (SteamIconCache.ContainsKey(ck) && !string.IsNullOrEmpty(SteamIconCache[ck])) return SteamIconCache[ck];
+            }
 
             if (appid == 730)
             {
                 try
                 {
-                    if (Cs2SkinIcons == null)
+                    Dictionary<string, string> csMap = null;
+                    lock (CacheLock) { csMap = Cs2SkinIcons; }
+                    if (csMap == null)
                     {
-                        Cs2SkinIcons = new Dictionary<string, string>();
+                        var built = new Dictionary<string, string>();
                         string sRaw = Http.GetStringAsync("https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/skins.json").GetAwaiter().GetResult();
                         var arr = NewJss().DeserializeObject(sRaw) as ArrayList;
                         if (arr != null)
@@ -163,17 +168,26 @@ namespace AntigravityWorld
                                 if (sk == null) continue;
                                 string nm = Str(sk, "name").Trim().ToLowerInvariant();
                                 string im = Str(sk, "image");
-                                if (!string.IsNullOrEmpty(nm) && !string.IsNullOrEmpty(im) && !Cs2SkinIcons.ContainsKey(nm)) Cs2SkinIcons[nm] = im;
+                                if (!string.IsNullOrEmpty(nm) && !string.IsNullOrEmpty(im) && !built.ContainsKey(nm)) built[nm] = im;
                             }
+                        }
+                        lock (CacheLock)
+                        {
+                            if (Cs2SkinIcons == null) Cs2SkinIcons = built;
+                            csMap = Cs2SkinIcons;
                         }
                     }
                     string baseNm = Regex.Replace(hashName, @"^(?:StatTrak™\s+|Souvenir\s+)?(.+?)\s*\((?:Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$", "$1").Trim().ToLowerInvariant();
                     baseNm = Regex.Replace(baseNm, @"^★\s*", "");
-                    if (Cs2SkinIcons.ContainsKey(baseNm))
+                    if (csMap.ContainsKey(baseNm))
                     {
-                        SteamIconCache[ck] = Cs2SkinIcons[baseNm];
-                        SaveJsonFile(SteamIconsPath, SteamIconCache);
-                        return Cs2SkinIcons[baseNm];
+                        string hitImg = csMap[baseNm];
+                        lock (CacheLock)
+                        {
+                            SteamIconCache[ck] = hitImg;
+                            SaveJsonFile(SteamIconsPath, SteamIconCache);
+                        }
+                        return hitImg;
                     }
                 }
                 catch { }
@@ -190,8 +204,11 @@ namespace AntigravityWorld
                     if (token.Length > 20)
                     {
                         string full = "https://community.fastly.steamstatic.com/economy/image/" + token + "/256fx256f";
-                        SteamIconCache[ck] = full;
-                        SaveJsonFile(SteamIconsPath, SteamIconCache);
+                        lock (CacheLock)
+                        {
+                            SteamIconCache[ck] = full;
+                            SaveJsonFile(SteamIconsPath, SteamIconCache);
+                        }
                         return full;
                     }
                 }
@@ -216,8 +233,11 @@ namespace AntigravityWorld
                             if (th != null && !string.IsNullOrEmpty(Str(th, "source")))
                             {
                                 string src = Str(th, "source");
-                                SteamIconCache[ck] = src;
-                                SaveJsonFile(SteamIconsPath, SteamIconCache);
+                                lock (CacheLock)
+                                {
+                                    SteamIconCache[ck] = src;
+                                    SaveJsonFile(SteamIconsPath, SteamIconCache);
+                                }
                                 return src;
                             }
                         }
@@ -288,7 +308,10 @@ namespace AntigravityWorld
 
         internal static ArrayList GetTcgCsvGroups(int catId)
         {
-            if (TcgGroupsByCat.ContainsKey(catId)) return TcgGroupsByCat[catId];
+            lock (CacheLock)
+            {
+                if (TcgGroupsByCat.ContainsKey(catId)) return TcgGroupsByCat[catId];
+            }
             string cacheFile = Path.Combine(DataDir, "tcg_groups_" + catId + ".json");
             try
             {
@@ -297,8 +320,9 @@ namespace AntigravityWorld
                     var parsed = FromJson(File.ReadAllText(cacheFile, Encoding.UTF8));
                     if (parsed.ContainsKey("results") && parsed["results"] is ArrayList)
                     {
-                        TcgGroupsByCat[catId] = (ArrayList)parsed["results"];
-                        return TcgGroupsByCat[catId];
+                        var arr = (ArrayList)parsed["results"];
+                        lock (CacheLock) { TcgGroupsByCat[catId] = arr; }
+                        return arr;
                     }
                 }
                 string raw = Http.GetStringAsync("https://tcgcsv.com/tcgplayer/" + catId + "/groups").GetAwaiter().GetResult();
@@ -308,8 +332,9 @@ namespace AntigravityWorld
                     var parsed = FromJson(raw);
                     if (parsed.ContainsKey("results") && parsed["results"] is ArrayList)
                     {
-                        TcgGroupsByCat[catId] = (ArrayList)parsed["results"];
-                        return TcgGroupsByCat[catId];
+                        var arr = (ArrayList)parsed["results"];
+                        lock (CacheLock) { TcgGroupsByCat[catId] = arr; }
+                        return arr;
                     }
                 }
             }
@@ -348,18 +373,24 @@ namespace AntigravityWorld
                 {
                     string gid = Str(matched, "groupId");
                     string gk = catId + "-" + gid;
-                    if (!TcgProductsByGroup.ContainsKey(gk))
+                    ArrayList prods = null;
+                    lock (CacheLock) { if (TcgProductsByGroup.ContainsKey(gk)) prods = TcgProductsByGroup[gk]; }
+                    if (prods == null)
                     {
                         try
                         {
                             var po = FromJson(Http.GetStringAsync("https://tcgcsv.com/tcgplayer/" + catId + "/" + gid + "/products").GetAwaiter().GetResult());
-                            if (po.ContainsKey("results") && po["results"] is ArrayList) TcgProductsByGroup[gk] = (ArrayList)po["results"];
+                            if (po.ContainsKey("results") && po["results"] is ArrayList)
+                            {
+                                prods = (ArrayList)po["results"];
+                                lock (CacheLock) { TcgProductsByGroup[gk] = prods; }
+                            }
                         }
                         catch { }
                     }
-                    if (TcgProductsByGroup.ContainsKey(gk))
+                    if (prods != null)
                     {
-                        foreach (var pObj in TcgProductsByGroup[gk])
+                        foreach (var pObj in prods)
                         {
                             var p = pObj as Dictionary<string, object>;
                             if (p == null) continue;
@@ -525,8 +556,14 @@ namespace AntigravityWorld
         private static string ResolveHlImage(Dictionary<string, object> it)
         {
             string id = Str(it, "id");
-            if (!string.IsNullOrEmpty(id) && HlImageCache.ContainsKey(id) && !string.IsNullOrEmpty(HlImageCache[id]))
-                return HlImageCache[id];
+            if (!string.IsNullOrEmpty(id))
+            {
+                lock (CacheLock)
+                {
+                    if (HlImageCache.ContainsKey(id) && !string.IsNullOrEmpty(HlImageCache[id]))
+                        return HlImageCache[id];
+                }
+            }
 
             string src = Str(it, "src");
             string imgUrl = "";
@@ -584,7 +621,10 @@ namespace AntigravityWorld
                 catch { }
             }
 
-            if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(imgUrl)) HlImageCache[id] = imgUrl;
+            if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(imgUrl))
+            {
+                lock (CacheLock) { HlImageCache[id] = imgUrl; }
+            }
             return imgUrl;
         }
 
@@ -675,16 +715,23 @@ namespace AntigravityWorld
             {
                 string qc = Regex.Replace(Regex.Replace(query, @"[^\w\s\-]", " "), @"\s+", " ").Trim();
                 if (string.IsNullOrEmpty(qc)) return "";
-                var arr = NewJss().DeserializeObject(Http.GetStringAsync("https://en.wikipedia.org/w/api.php?action=opensearch&search=" + Uri.EscapeDataString(qc) + "&limit=2&namespace=0&format=json").GetAwaiter().GetResult()) as ArrayList;
-                if (arr != null && arr.Count >= 2 && arr[1] is ArrayList && ((ArrayList)arr[1]).Count > 0)
+                using (var cts = new CancellationTokenSource(4000))
                 {
-                    string title = Convert.ToString(((ArrayList)arr[1])[0]);
-                    var sum = FromJson(Http.GetStringAsync("https://en.wikipedia.org/api/rest_v1/page/summary/" + Uri.EscapeDataString(title)).GetAwaiter().GetResult());
-                    string ext = Str(sum, "extract");
-                    if (!string.IsNullOrEmpty(ext))
+                    var opResp = Http.GetAsync("https://en.wikipedia.org/w/api.php?action=opensearch&search=" + Uri.EscapeDataString(qc) + "&limit=2&namespace=0&format=json", cts.Token).GetAwaiter().GetResult();
+                    if (!opResp.IsSuccessStatusCode) return "";
+                    var arr = NewJss().DeserializeObject(opResp.Content.ReadAsStringAsync().GetAwaiter().GetResult()) as ArrayList;
+                    if (arr != null && arr.Count >= 2 && arr[1] is ArrayList && ((ArrayList)arr[1]).Count > 0)
                     {
-                        if (ext.Length > 320) ext = ext.Substring(0, 317) + "...";
-                        return "Live Wikipedia search on '" + title + "': " + ext;
+                        string title = Convert.ToString(((ArrayList)arr[1])[0]);
+                        var smResp = Http.GetAsync("https://en.wikipedia.org/api/rest_v1/page/summary/" + Uri.EscapeDataString(title), cts.Token).GetAwaiter().GetResult();
+                        if (!smResp.IsSuccessStatusCode) return "";
+                        var sum = FromJson(smResp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                        string ext = Str(sum, "extract");
+                        if (!string.IsNullOrEmpty(ext))
+                        {
+                            if (ext.Length > 320) ext = ext.Substring(0, 317) + "...";
+                            return "Live Wikipedia search on '" + title + "': " + ext;
+                        }
                     }
                 }
             }
@@ -722,9 +769,10 @@ namespace AntigravityWorld
             return new Dictionary<string, object> { { "ok", false } };
         }
 
-        internal static string InvokeGeminiSingle(string apiKey, string model, string sysPrompt, object[] contents, bool withSearch)
+        internal static string InvokeGeminiSingle(string apiKey, string model, string sysPrompt, object[] contents, bool withSearch, out bool fatalStop)
         {
-            if (DeadModels.Contains(model)) return null;
+            fatalStop = false;
+            lock (CacheLock) { if (DeadModels.Contains(model)) return null; }
             try
             {
                 var payload = new Dictionary<string, object>
@@ -743,8 +791,12 @@ namespace AntigravityWorld
                 string bodyText = resp.Content.ReadAsStringAsync().GetAwaiter().GetResult();
                 if (!resp.IsSuccessStatusCode)
                 {
-                    if (withSearch && stCode == 429) DisableGoogleGrounding = true;
-                    else if (stCode == 404 || (!withSearch && stCode == 429)) DeadModels.Add(model);
+                    if (stCode == 400 || stCode == 401 || stCode == 403) fatalStop = true;
+                    lock (CacheLock)
+                    {
+                        if (withSearch && stCode == 429) DisableGoogleGrounding = true;
+                        else if (stCode == 404 || (!withSearch && stCode == 429)) DeadModels.Add(model);
+                    }
                     var errObj = FromJson(bodyText);
                     if (errObj.ContainsKey("error") && errObj["error"] is Dictionary<string, object>)
                         LastGeminiError = Str((Dictionary<string, object>)errObj["error"], "message");
@@ -769,6 +821,11 @@ namespace AntigravityWorld
                     }
                 }
             }
+            catch (HttpRequestException ex)
+            {
+                LastGeminiError = ex.Message;
+                fatalStop = true;
+            }
             catch (Exception ex) { LastGeminiError = ex.Message; }
             return null;
         }
@@ -780,13 +837,23 @@ namespace AntigravityWorld
             var tryModels = new List<string> { model };
             foreach (string fb in new[] { "gemini-flash-lite-latest", "gemini-3.1-flash-lite-preview", "gemini-flash-latest", "gemini-3-flash-preview" })
                 if (!tryModels.Contains(fb)) tryModels.Add(fb);
-            bool[] modes = (withSearch && !DisableGoogleGrounding) ? new[] { true, false } : new[] { false };
+            bool allowGround;
+            lock (CacheLock) { allowGround = withSearch && !DisableGoogleGrounding; }
+            bool[] modes = allowGround ? new[] { true, false } : new[] { false };
+            DateTime started = DateTime.UtcNow;
+            int tries = 0;
             foreach (string m in tryModels)
+            {
                 foreach (bool gs in modes)
                 {
-                    string outTxt = InvokeGeminiSingle(apiKey, m, sysPrompt, contents, gs);
+                    if (tries >= 3 || (DateTime.UtcNow - started).TotalSeconds > 16) return null;
+                    tries++;
+                    bool fatalStop;
+                    string outTxt = InvokeGeminiSingle(apiKey, m, sysPrompt, contents, gs, out fatalStop);
                     if (!string.IsNullOrEmpty(outTxt)) return outTxt;
+                    if (fatalStop) return null;
                 }
+            }
             return null;
         }
 
@@ -899,8 +966,11 @@ namespace AntigravityWorld
             string c = (cityName ?? "").Trim();
             if (string.IsNullOrEmpty(c)) return new Dictionary<string, object> { { "ok", false }, { "condition", "clear" }, { "tempC", null }, { "label", "No city set" } };
             string key = c.ToLowerInvariant();
-            if (WeatherCache.ContainsKey(key) && (DateTime.UtcNow - WeatherCache[key].Item1).TotalMinutes < 15)
-                return WeatherCache[key].Item2;
+            lock (CacheLock)
+            {
+                if (WeatherCache.ContainsKey(key) && (DateTime.UtcNow - WeatherCache[key].Item1).TotalMinutes < 15)
+                    return WeatherCache[key].Item2;
+            }
             try
             {
                 var gObj = FromJson(Http.GetStringAsync("https://geocoding-api.open-meteo.com/v1/search?name=" + Uri.EscapeDataString(c) + "&count=1&language=en&format=json").GetAwaiter().GetResult());
@@ -919,7 +989,7 @@ namespace AntigravityWorld
                 else if (wc == 45 || wc == 48 || (wc >= 2 && wc <= 3)) { cond = "cloudy"; desc = "Cloudy"; }
                 else if (wc == 1) { cond = "clear"; desc = "Mainly clear"; }
                 var outD = new Dictionary<string, object> { { "ok", true }, { "city", disp }, { "tempC", temp }, { "code", wc }, { "condition", cond }, { "label", desc + " • " + temp + "°C" } };
-                WeatherCache[key] = Tuple.Create(DateTime.UtcNow, outD);
+                lock (CacheLock) { WeatherCache[key] = Tuple.Create(DateTime.UtcNow, outD); }
                 return outD;
             }
             catch { return new Dictionary<string, object> { { "ok", false }, { "error", "Weather lookup failed" }, { "condition", "clear" } }; }
@@ -927,35 +997,38 @@ namespace AntigravityWorld
 
         internal static Dictionary<string, object> InvokeTodoAction(string cmd, string text = "", string todoId = "")
         {
-            try
+            lock (StateLock)
             {
-                var mem = LoadJsonFile(MemoriesPath);
-                var list = new List<Dictionary<string, object>>();
-                if (mem.ContainsKey("todos") && mem["todos"] is ArrayList)
-                    foreach (var x in (ArrayList)mem["todos"]) { var d = x as Dictionary<string, object>; if (d != null) list.Add(d); }
+                try
+                {
+                    var mem = LoadJsonFile(MemoriesPath);
+                    var list = new List<Dictionary<string, object>>();
+                    if (mem.ContainsKey("todos") && mem["todos"] is ArrayList)
+                        foreach (var x in (ArrayList)mem["todos"]) { var d = x as Dictionary<string, object>; if (d != null) list.Add(d); }
 
-                if (cmd == "add" && !string.IsNullOrWhiteSpace(text))
-                {
-                    list.Insert(0, new Dictionary<string, object> { { "id", "t_" + Guid.NewGuid().ToString("N").Substring(0, 6) }, { "text", text.Trim() }, { "done", false }, { "time", DateTime.Now.ToString("HH:mm") } });
-                    while (list.Count > 25) list.RemoveAt(list.Count - 1);
+                    if (cmd == "add" && !string.IsNullOrWhiteSpace(text))
+                    {
+                        list.Insert(0, new Dictionary<string, object> { { "id", "t_" + Guid.NewGuid().ToString("N").Substring(0, 6) }, { "text", text.Trim() }, { "done", false }, { "time", DateTime.Now.ToString("HH:mm") } });
+                        while (list.Count > 25) list.RemoveAt(list.Count - 1);
+                    }
+                    else if (cmd == "toggle" && !string.IsNullOrEmpty(todoId))
+                    {
+                        foreach (var x in list) if (Str(x, "id") == todoId) { x["done"] = !Bool(x, "done"); break; }
+                    }
+                    else if (cmd == "delete" && !string.IsNullOrEmpty(todoId))
+                    {
+                        list.RemoveAll(x => Str(x, "id") == todoId);
+                    }
+                    else if (cmd == "clearDone")
+                    {
+                        list.RemoveAll(x => Bool(x, "done"));
+                    }
+                    mem["todos"] = list.ToArray();
+                    SaveJsonFile(MemoriesPath, mem);
+                    return new Dictionary<string, object> { { "ok", true }, { "todos", mem["todos"] }, { "state", GetStatePayload() } };
                 }
-                else if (cmd == "toggle" && !string.IsNullOrEmpty(todoId))
-                {
-                    foreach (var x in list) if (Str(x, "id") == todoId) { x["done"] = !Bool(x, "done"); break; }
-                }
-                else if (cmd == "delete" && !string.IsNullOrEmpty(todoId))
-                {
-                    list.RemoveAll(x => Str(x, "id") == todoId);
-                }
-                else if (cmd == "clearDone")
-                {
-                    list.RemoveAll(x => Bool(x, "done"));
-                }
-                mem["todos"] = list.ToArray();
-                SaveJsonFile(MemoriesPath, mem);
-                return new Dictionary<string, object> { { "ok", true }, { "todos", mem["todos"] }, { "state", GetStatePayload() } };
+                catch { return new Dictionary<string, object> { { "ok", false } }; }
             }
-            catch { return new Dictionary<string, object> { { "ok", false } }; }
         }
 
         internal static Dictionary<string, object> InvokeAutonomousPulse(string triggerReason)
@@ -1103,7 +1176,8 @@ namespace AntigravityWorld
 
             var prof = mem.ContainsKey("miiProfile") ? mem["miiProfile"] as Dictionary<string, object> : null;
             string chibiName = (prof != null && !string.IsNullOrWhiteSpace(Str(prof, "miiName"))) ? Str(prof, "miiName").Trim() : "agy";
-            string spCtx = Bool(GetSpotifyNowPlaying(), "isPlaying") ? ("Spotify playing: " + Str(GetSpotifyNowPlaying(), "display")) : "Spotify idle.";
+            var spNow = GetSpotifyNowPlaying();
+            string spCtx = Bool(spNow, "isPlaying") ? ("Spotify playing: " + Str(spNow, "display")) : "Spotify idle.";
             string emailCtx = "";
             if (activeMailAcct != null && wantsEmail)
             {
@@ -1141,7 +1215,7 @@ namespace AntigravityWorld
             string reply = wantSearch ? InvokeAiChat(cfg, sysPrompt, contents.ToArray(), true) : null;
             if (string.IsNullOrEmpty(reply)) reply = InvokeAiChat(cfg, sysPrompt, contents.ToArray(), false);
             if (string.IsNullOrEmpty(reply))
-                return new Dictionary<string, object> { { "ok", false }, { "reply", "AI didn't respond (" + LastGeminiError + ") — check Brain settings!" }, { "action", new Dictionary<string, object> { { "walkTo", "desk" }, { "emote", "thinking" } } }, { "easelItem", liveItem } };
+                return new Dictionary<string, object> { { "ok", false }, { "reply", "AI didn't respond (" + (string.IsNullOrEmpty(LastGeminiError) ? "timeout" : LastGeminiError) + ") — check Brain settings!" }, { "action", new Dictionary<string, object> { { "walkTo", "desk" }, { "emote", "thinking" } } }, { "easelItem", liveItem } };
 
             var actObj = new Dictionary<string, object> { { "walkTo", "center" }, { "emote", "happy" }, { "mood", "happy" } };
             Match am = Regex.Match(reply, @"<<<ACTION\s*(\{.*?\})\s*>>>", RegexOptions.Singleline);

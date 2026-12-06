@@ -23,9 +23,12 @@ namespace AntigravityWorld
 {
     internal static partial class App
     {
+        internal const string AppVersion = "1.0.18";
         internal static readonly object FileLock = new object();
-        internal static readonly object RouteLock = new object();
+        internal static readonly object StateLock = new object();
+        internal static readonly object CacheLock = new object();
         internal static int ActiveRoutes = 0;
+        internal static int ActiveStreams = 0;
         internal static string RootDir;
         internal static string DataDir;
         internal static string ConfigPath;
@@ -427,128 +430,140 @@ namespace AntigravityWorld
 
         internal static void SaveJournalEntry(string mood, string title, string summary, string chapter = "", string query = "", string findings = "")
         {
-            try
+            lock (StateLock)
             {
-                var mem = LoadJsonFile(MemoriesPath);
-                var list = new List<object>();
-                if (mem.ContainsKey("journal") && mem["journal"] is ArrayList)
-                    foreach (object j in (ArrayList)mem["journal"]) list.Add(j);
-                list.Insert(0, new Dictionary<string, object>
+                try
                 {
-                    { "time", DateTime.Now.ToString("MMM dd HH:mm") },
-                    { "mood", string.IsNullOrEmpty(mood) ? "curious" : mood },
-                    { "title", title },
-                    { "summary", summary },
-                    { "chapter", chapter },
-                    { "query", query },
-                    { "findings", string.IsNullOrEmpty(findings) ? summary : findings }
-                });
-                while (list.Count > 40) list.RemoveAt(list.Count - 1);
-                mem["journal"] = list.ToArray();
-                if (!string.IsNullOrEmpty(mood)) mem["mood"] = mood;
-                if (!string.IsNullOrEmpty(title)) mem["moodReason"] = title;
-                SaveJsonFile(MemoriesPath, mem);
+                    var mem = LoadJsonFile(MemoriesPath);
+                    var list = new List<object>();
+                    if (mem.ContainsKey("journal") && mem["journal"] is ArrayList)
+                        foreach (object j in (ArrayList)mem["journal"]) list.Add(j);
+                    list.Insert(0, new Dictionary<string, object>
+                    {
+                        { "time", DateTime.Now.ToString("MMM dd HH:mm") },
+                        { "mood", string.IsNullOrEmpty(mood) ? "curious" : mood },
+                        { "title", title },
+                        { "summary", summary },
+                        { "chapter", chapter },
+                        { "query", query },
+                        { "findings", string.IsNullOrEmpty(findings) ? summary : findings }
+                    });
+                    while (list.Count > 40) list.RemoveAt(list.Count - 1);
+                    mem["journal"] = list.ToArray();
+                    if (!string.IsNullOrEmpty(mood)) mem["mood"] = mood;
+                    if (!string.IsNullOrEmpty(title)) mem["moodReason"] = title;
+                    SaveJsonFile(MemoriesPath, mem);
+                }
+                catch { }
             }
-            catch { }
         }
 
         internal static void SaveMemoryFact(string fact)
         {
-            try
+            lock (StateLock)
             {
-                var mem = LoadJsonFile(MemoriesPath);
-                var list = new List<string>();
-                if (mem.ContainsKey("notes") && mem["notes"] is ArrayList)
-                    foreach (object n in (ArrayList)mem["notes"]) list.Add(Convert.ToString(n));
-                if (!list.Contains(fact))
+                try
                 {
-                    list.Add(fact);
-                    while (list.Count > 30) list.RemoveAt(0);
-                    mem["notes"] = list.ToArray();
-                    SaveJsonFile(MemoriesPath, mem);
+                    var mem = LoadJsonFile(MemoriesPath);
+                    var list = new List<string>();
+                    if (mem.ContainsKey("notes") && mem["notes"] is ArrayList)
+                        foreach (object n in (ArrayList)mem["notes"]) list.Add(Convert.ToString(n));
+                    if (!list.Contains(fact))
+                    {
+                        list.Add(fact);
+                        while (list.Count > 30) list.RemoveAt(0);
+                        mem["notes"] = list.ToArray();
+                        SaveJsonFile(MemoriesPath, mem);
+                    }
                 }
+                catch { }
             }
-            catch { }
         }
 
         internal static Dictionary<string, object> EquipWardrobeId(string outfitId)
         {
-            try
+            lock (StateLock)
             {
-                var mem = LoadJsonFile(MemoriesPath);
-                object wObj = mem.ContainsKey("wardrobe") && mem["wardrobe"] != null ? mem["wardrobe"] : GetDefaultWardrobe();
-                IEnumerable items = wObj as IEnumerable;
-                if (items != null)
+                try
                 {
-                    foreach (object o in items)
+                    var mem = LoadJsonFile(MemoriesPath);
+                    object wObj = mem.ContainsKey("wardrobe") && mem["wardrobe"] != null ? mem["wardrobe"] : GetDefaultWardrobe();
+                    IEnumerable items = wObj as IEnumerable;
+                    if (items != null)
                     {
-                        var od = o as Dictionary<string, object>;
-                        if (od == null) continue;
-                        if (Str(od, "id") == outfitId || Str(od, "name").Equals(outfitId, StringComparison.OrdinalIgnoreCase))
+                        foreach (object o in items)
                         {
-                            mem["currentOutfit"] = od;
-                            SaveJsonFile(MemoriesPath, mem);
-                            return od;
+                            var od = o as Dictionary<string, object>;
+                            if (od == null) continue;
+                            if (Str(od, "id") == outfitId || Str(od, "name").Equals(outfitId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                mem["currentOutfit"] = od;
+                                SaveJsonFile(MemoriesPath, mem);
+                                return od;
+                            }
                         }
                     }
                 }
+                catch { }
+                return null;
             }
-            catch { }
-            return null;
         }
 
         internal static Dictionary<string, object> ApplyOutfitAction(Dictionary<string, object> actObj)
         {
             if (actObj == null) return null;
-            try
+            lock (StateLock)
             {
-                var mem = LoadJsonFile(MemoriesPath);
-                var wList = new List<object>();
-                object wRaw = mem.ContainsKey("wardrobe") && mem["wardrobe"] != null ? mem["wardrobe"] : GetDefaultWardrobe();
-                foreach (object x in (IEnumerable)wRaw) wList.Add(x);
-
-                if (actObj.ContainsKey("newOutfit") && actObj["newOutfit"] is Dictionary<string, object>)
+                try
                 {
-                    var no = (Dictionary<string, object>)actObj["newOutfit"];
-                    string rawId = Str(no, "id");
-                    string nid = !string.IsNullOrEmpty(rawId) ? Regex.Replace(rawId, "[^a-zA-Z0-9_-]", "_") : ("custom_" + Rng.Next(100, 999));
-                    string cc = Regex.IsMatch(Str(no, "cloakColor"), "^#[0-9a-fA-F]{6}$") ? Str(no, "cloakColor") : "#3b3064";
-                    string tc = Regex.IsMatch(Str(no, "trimColor"), "^#[0-9a-fA-F]{6}$") ? Str(no, "trimColor") : "#d97757";
-                    string ec = Regex.IsMatch(Str(no, "eyeColor"), "^#[0-9a-fA-F]{6}$") ? Str(no, "eyeColor") : "#fff8dc";
-                    var created = new Dictionary<string, object>
+                    var mem = LoadJsonFile(MemoriesPath);
+                    var wList = new List<object>();
+                    object wRaw = mem.ContainsKey("wardrobe") && mem["wardrobe"] != null ? mem["wardrobe"] : GetDefaultWardrobe();
+                    foreach (object x in (IEnumerable)wRaw) wList.Add(x);
+
+                    if (actObj.ContainsKey("newOutfit") && actObj["newOutfit"] is Dictionary<string, object>)
                     {
-                        { "id", nid },
-                        { "name", Str(no, "name", "Custom Mood Fit") },
-                        { "note", Str(no, "note", "Designed spontaneously by your chibi!") },
-                        { "cloakColor", cc },
-                        { "trimColor", tc },
-                        { "eyeColor", ec },
-                        { "hat", Str(no, "hat", "none").ToLowerInvariant() },
-                        { "accessory", Str(no, "accessory", "none").ToLowerInvariant() },
-                        { "unusual", Str(no, "unusual", "none").ToLowerInvariant() },
-                        { "creator", "Chibi (Custom)" }
-                    };
-                    bool replaced = false;
-                    for (int i = 0; i < wList.Count; i++)
-                    {
-                        var wd = wList[i] as Dictionary<string, object>;
-                        if (wd != null && Str(wd, "id") == nid) { wList[i] = created; replaced = true; break; }
+                        var no = (Dictionary<string, object>)actObj["newOutfit"];
+                        string rawId = Str(no, "id");
+                        string nid = !string.IsNullOrEmpty(rawId) ? Regex.Replace(rawId, "[^a-zA-Z0-9_-]", "_") : ("custom_" + Rng.Next(100, 999));
+                        string cc = Regex.IsMatch(Str(no, "cloakColor"), "^#[0-9a-fA-F]{6}$") ? Str(no, "cloakColor") : "#3b3064";
+                        string tc = Regex.IsMatch(Str(no, "trimColor"), "^#[0-9a-fA-F]{6}$") ? Str(no, "trimColor") : "#d97757";
+                        string ec = Regex.IsMatch(Str(no, "eyeColor"), "^#[0-9a-fA-F]{6}$") ? Str(no, "eyeColor") : "#fff8dc";
+                        var created = new Dictionary<string, object>
+                        {
+                            { "id", nid },
+                            { "name", Str(no, "name", "Custom Mood Fit") },
+                            { "note", Str(no, "note", "Designed spontaneously by your chibi!") },
+                            { "cloakColor", cc },
+                            { "trimColor", tc },
+                            { "eyeColor", ec },
+                            { "hat", Str(no, "hat", "none").ToLowerInvariant() },
+                            { "accessory", Str(no, "accessory", "none").ToLowerInvariant() },
+                            { "unusual", Str(no, "unusual", "none").ToLowerInvariant() },
+                            { "creator", "Chibi (Custom)" }
+                        };
+                        bool replaced = false;
+                        for (int i = 0; i < wList.Count; i++)
+                        {
+                            var wd = wList[i] as Dictionary<string, object>;
+                            if (wd != null && Str(wd, "id") == nid) { wList[i] = created; replaced = true; break; }
+                        }
+                        if (!replaced)
+                        {
+                            wList.Add(created);
+                            while (wList.Count > 24) wList.RemoveAt(7);
+                        }
+                        mem["wardrobe"] = wList.ToArray();
+                        mem["currentOutfit"] = created;
+                        SaveJsonFile(MemoriesPath, mem);
+                        return created;
                     }
-                    if (!replaced)
-                    {
-                        wList.Add(created);
-                        while (wList.Count > 24) wList.RemoveAt(7);
-                    }
-                    mem["wardrobe"] = wList.ToArray();
-                    mem["currentOutfit"] = created;
-                    SaveJsonFile(MemoriesPath, mem);
-                    return created;
+                    if (actObj.ContainsKey("wearOutfit") && !string.IsNullOrEmpty(Str(actObj, "wearOutfit")))
+                        return EquipWardrobeId(Str(actObj, "wearOutfit"));
                 }
-                if (actObj.ContainsKey("wearOutfit") && !string.IsNullOrEmpty(Str(actObj, "wearOutfit")))
-                    return EquipWardrobeId(Str(actObj, "wearOutfit"));
+                catch { }
+                return null;
             }
-            catch { }
-            return null;
         }
 
         internal static void SendHttpBytes(NetworkStream stream, int code, string ctype, byte[] bytes)
@@ -653,31 +668,34 @@ namespace AntigravityWorld
                 SendHttpBytes(stream, 404, "text/plain", Encoding.UTF8.GetBytes("Not found"));
                 return;
             }
-            if (path == "/api/ping") { SendJson(stream, new Dictionary<string, object> { { "ok", true }, { "pong", true } }); return; }
-            if (path == "/api/heartbeat") { LastBeatUtc = DateTime.UtcNow; SendJson(stream, new Dictionary<string, object> { { "ok", true } }); return; }
+            if (path == "/api/ping") { SendJson(stream, new Dictionary<string, object> { { "ok", true }, { "pong", true }, { "ver", AppVersion } }); return; }
+            if (path == "/api/heartbeat") { LastBeatUtc = DateTime.UtcNow; SendJson(stream, new Dictionary<string, object> { { "ok", true }, { "ver", AppVersion } }); return; }
             if (path == "/api/close") { SendJson(stream, new Dictionary<string, object> { { "ok", true } }); Running = false; return; }
             if (path == "/api/state") { SendJson(stream, GetStatePayload()); return; }
 
             if (path == "/api/config")
             {
                 var reqObj = FromJson(body);
-                var cfg = LoadJsonFile(ConfigPath);
-                foreach (string k in new[] { "apiKey", "model", "aiProvider", "localBaseUrl", "localModel", "weatherCity", "interestPack", "relayUrl" })
+                lock (StateLock)
                 {
-                    if (reqObj.ContainsKey(k) && reqObj[k] != null) cfg[k] = Str(reqObj, k).Trim();
+                    var cfg = LoadJsonFile(ConfigPath);
+                    foreach (string k in new[] { "apiKey", "model", "aiProvider", "localBaseUrl", "localModel", "weatherCity", "interestPack", "relayUrl" })
+                    {
+                        if (reqObj.ContainsKey(k) && reqObj[k] != null) cfg[k] = Str(reqObj, k).Trim();
+                    }
+                    if (reqObj.ContainsKey("interests") && reqObj["interests"] != null)
+                    {
+                        var normInts = NormalizeInterests(reqObj["interests"], Str(cfg, "interestPack", "gaming"));
+                        cfg["interests"] = normInts;
+                        cfg["interestPack"] = string.Join(", ", normInts.ToArray());
+                    }
+                    if (reqObj.ContainsKey("autonomySeconds") && reqObj["autonomySeconds"] != null) cfg["autonomySeconds"] = IntVal(reqObj, "autonomySeconds", 150);
+                    foreach (string bk in new[] { "crowdRoam", "voiceBlips" })
+                    {
+                        if (reqObj.ContainsKey(bk) && reqObj[bk] != null) cfg[bk] = Bool(reqObj, bk);
+                    }
+                    SaveJsonFile(ConfigPath, cfg);
                 }
-                if (reqObj.ContainsKey("interests") && reqObj["interests"] != null)
-                {
-                    var normInts = NormalizeInterests(reqObj["interests"], Str(cfg, "interestPack", "gaming"));
-                    cfg["interests"] = normInts;
-                    cfg["interestPack"] = string.Join(", ", normInts.ToArray());
-                }
-                if (reqObj.ContainsKey("autonomySeconds") && reqObj["autonomySeconds"] != null) cfg["autonomySeconds"] = IntVal(reqObj, "autonomySeconds", 150);
-                foreach (string bk in new[] { "crowdRoam", "voiceBlips" })
-                {
-                    if (reqObj.ContainsKey(bk) && reqObj[bk] != null) cfg[bk] = Bool(reqObj, bk);
-                }
-                SaveJsonFile(ConfigPath, cfg);
                 SendJson(stream, GetStatePayload());
                 return;
             }
@@ -744,11 +762,14 @@ namespace AntigravityWorld
             if (path == "/api/memory")
             {
                 var reqObj = FromJson(body);
-                var mem = LoadJsonFile(MemoriesPath);
-                if (reqObj.ContainsKey("score") && reqObj["score"] != null) mem["score"] = reqObj["score"];
-                if (reqObj.ContainsKey("mood") && !string.IsNullOrEmpty(Str(reqObj, "mood"))) mem["mood"] = Str(reqObj, "mood");
-                if (reqObj.ContainsKey("addNote") && !string.IsNullOrEmpty(Str(reqObj, "addNote"))) SaveMemoryFact(Str(reqObj, "addNote"));
-                if (reqObj.ContainsKey("score") || reqObj.ContainsKey("mood")) SaveJsonFile(MemoriesPath, mem);
+                lock (StateLock)
+                {
+                    var mem = LoadJsonFile(MemoriesPath);
+                    if (reqObj.ContainsKey("score") && reqObj["score"] != null) mem["score"] = reqObj["score"];
+                    if (reqObj.ContainsKey("mood") && !string.IsNullOrEmpty(Str(reqObj, "mood"))) mem["mood"] = Str(reqObj, "mood");
+                    if (reqObj.ContainsKey("addNote") && !string.IsNullOrEmpty(Str(reqObj, "addNote"))) SaveMemoryFact(Str(reqObj, "addNote"));
+                    if (reqObj.ContainsKey("score") || reqObj.ContainsKey("mood")) SaveJsonFile(MemoriesPath, mem);
+                }
                 SendJson(stream, GetStatePayload());
                 return;
             }
@@ -936,6 +957,43 @@ namespace AntigravityWorld
             return new Dictionary<string, object> { { "ok", true }, { "miiProfile", prof }, { "state", GetStatePayload() } };
         }
 
+        internal static void HandleEventsStream(TcpClient client, NetworkStream stream)
+        {
+            System.Threading.Interlocked.Increment(ref ActiveStreams);
+            try
+            {
+                byte[] hdr = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n: ok\n\n");
+                stream.Write(hdr, 0, hdr.Length);
+                stream.Flush();
+                HadClient = true;
+                LastBeatUtc = DateTime.UtcNow;
+                int ticks = 0;
+                while (Running)
+                {
+                    System.Threading.Thread.Sleep(400);
+                    try
+                    {
+                        if (client.Client.Poll(0, SelectMode.SelectRead) && client.Client.Available == 0)
+                            break;
+                    }
+                    catch { break; }
+                    LastBeatUtc = DateTime.UtcNow;
+                    if (++ticks >= 20)
+                    {
+                        ticks = 0;
+                        byte[] ping = Encoding.ASCII.GetBytes(": ping\n\n");
+                        stream.Write(ping, 0, ping.Length);
+                        stream.Flush();
+                    }
+                }
+            }
+            catch { }
+            finally
+            {
+                System.Threading.Interlocked.Decrement(ref ActiveStreams);
+            }
+        }
+
         [STAThread]
         public static int Main(string[] args)
         {
@@ -949,11 +1007,33 @@ namespace AntigravityWorld
             {
                 try
                 {
-                    string ping = Http.GetStringAsync("http://127.0.0.1:45777/api/ping").GetAwaiter().GetResult();
-                    if (ping != null && ping.Contains("pong"))
+                    string pingRaw = "";
+                    using (var pCts = new System.Threading.CancellationTokenSource(1200))
                     {
-                        StartAppWindow("http://127.0.0.1:45777");
-                        return 0;
+                        var pResp = Http.GetAsync("http://127.0.0.1:45777/api/ping", pCts.Token).GetAwaiter().GetResult();
+                        if (pResp.IsSuccessStatusCode)
+                            pingRaw = pResp.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    }
+                    var pingObj = FromJson(pingRaw);
+                    if (Bool(pingObj, "pong"))
+                    {
+                        if (Str(pingObj, "ver") == AppVersion)
+                        {
+                            StartAppWindow("http://127.0.0.1:45777");
+                            return 0;
+                        }
+                        try
+                        {
+                            var cCts = new System.Threading.CancellationTokenSource(1200);
+                            Http.PostAsync("http://127.0.0.1:45777/api/close", new StringContent("{}", Encoding.UTF8, "application/json"), cCts.Token).GetAwaiter().GetResult();
+                        }
+                        catch { }
+                        for (int w = 0; w < 20; w++)
+                        {
+                            System.Threading.Thread.Sleep(100);
+                            try { Http.GetStringAsync("http://127.0.0.1:45777/api/ping").GetAwaiter().GetResult(); }
+                            catch { break; }
+                        }
                     }
                 }
                 catch { }
@@ -996,8 +1076,8 @@ namespace AntigravityWorld
                         System.Threading.Interlocked.Increment(ref ActiveRoutes);
                         try
                         {
-                            client.ReceiveTimeout = 25000;
-                            client.SendTimeout = 25000;
+                            client.ReceiveTimeout = 60000;
+                            client.SendTimeout = 60000;
                             NetworkStream stream = client.GetStream();
                             var hBytes = new List<byte>();
                             int mState = 0;
@@ -1046,10 +1126,10 @@ namespace AntigravityWorld
                                 LastBeatUtc = DateTime.UtcNow;
 
                                 if (method == "OPTIONS") SendHttpBytes(stream, 204, "text/plain", new byte[0]);
-                                else if (path == "/api/ping") SendJson(stream, new Dictionary<string, object> { { "ok", true }, { "pong", true } });
-                                else if (path == "/api/heartbeat") { LastBeatUtc = DateTime.UtcNow; SendJson(stream, new Dictionary<string, object> { { "ok", true } }); }
-                                else if (path == "/" || path == "/index.html" || path == "/three.min.js") HandleRoute(stream, method, path, q, body);
-                                else { lock (RouteLock) { HandleRoute(stream, method, path, q, body); } }
+                                else if (path == "/api/ping") SendJson(stream, new Dictionary<string, object> { { "ok", true }, { "pong", true }, { "ver", AppVersion } });
+                                else if (path == "/api/heartbeat") { LastBeatUtc = DateTime.UtcNow; SendJson(stream, new Dictionary<string, object> { { "ok", true }, { "ver", AppVersion } }); }
+                                else if (path == "/api/events") { HandleEventsStream(client, stream); }
+                                else { HandleRoute(stream, method, path, q, body); }
                                 LastBeatUtc = DateTime.UtcNow;
                             }
                         }
@@ -1075,11 +1155,11 @@ namespace AntigravityWorld
                 else
                 {
                     System.Threading.Thread.Sleep(25);
-                    if (System.Threading.Thread.VolatileRead(ref ActiveRoutes) > 0)
+                    if (System.Threading.Thread.VolatileRead(ref ActiveRoutes) > 0 || System.Threading.Thread.VolatileRead(ref ActiveStreams) > 0)
                         LastBeatUtc = DateTime.UtcNow;
                     double sinceStart = (DateTime.UtcNow - StartedUtc).TotalSeconds;
                     double sinceBeat = (DateTime.UtcNow - LastBeatUtc).TotalSeconds;
-                    if ((!HadClient && sinceStart > 60) || (HadClient && sinceBeat > 45))
+                    if ((!HadClient && sinceStart > 120) || (HadClient && sinceBeat > 300))
                         Running = false;
                 }
             }
