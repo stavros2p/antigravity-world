@@ -962,8 +962,9 @@ namespace AntigravityWorld
         {
             var cfg = LoadJsonFile(ConfigPath);
             var mem = LoadJsonFile(MemoriesPath);
-            string iPack = Str(cfg, "interestPack", "gaming").Trim().ToLowerInvariant();
-            if (iPack != "gaming" && iPack != "cozy" && iPack != "coding" && iPack != "music") iPack = "gaming";
+            var userInterests = NormalizeInterests(cfg.ContainsKey("interests") ? cfg["interests"] : null, Str(cfg, "interestPack", "gaming"));
+            string interestsText = string.Join(", ", userInterests.ToArray());
+            bool likesGaming = Regex.IsMatch(interestsText, @"\b(gaming|games|tf2|cs2|csgo|pokemon|pokem|tcg|esports?|steam)\b", RegexOptions.IgnoreCase);
 
             int hr = DateTime.Now.Hour;
             string timeCtx = hr < 6 ? ("very late night / early dawn (" + hr + ":00)") : (hr < 12 ? ("morning (" + hr + ":00)") : (hr < 18 ? ("afternoon (" + hr + ":00)") : ("evening (" + hr + ":00)")));
@@ -981,7 +982,7 @@ namespace AntigravityWorld
                     seedInfo = "You fell down a random internet rabbit hole reading about '" + Str(wiki, "title") + "': " + seedFindings;
                 }
             }
-            else if (roll == 7 && iPack == "gaming")
+            else if (roll == 7 && likesGaming)
             {
                 if (Rng.Next(2) == 0)
                 {
@@ -1007,12 +1008,14 @@ namespace AntigravityWorld
                 string spotifyCtx = Bool(spNow, "isPlaying") && !string.IsNullOrEmpty(Str(spNow, "display")) ? ("Spotify is playing: '" + Str(spNow, "display") + "'!") : "Spotify is idle.";
                 var prof = mem.ContainsKey("miiProfile") ? mem["miiProfile"] as Dictionary<string, object> : null;
                 string chibiName = (prof != null && !string.IsNullOrWhiteSpace(Str(prof, "miiName"))) ? Str(prof, "miiName").Trim() : "agy";
-                string spark = CuriosityPrompts[Rng.Next(CuriosityPrompts.Length)];
+                string spark = (userInterests.Count > 0 && Rng.Next(2) == 0)
+                    ? ("Share an engaging, human-sounding curiosity, niche trivia, or thought connected to '" + userInterests[Rng.Next(userInterests.Count)] + "'!")
+                    : CuriosityPrompts[Rng.Next(CuriosityPrompts.Length)];
                 string sysPrompt = string.Format(
-                    "You are {0} (living desktop companion), on your sketchy 3D globe. Active hobby pack: {1}. Time: {2}. Mood: {3}. {4}\n" +
+                    "You are {0} (living desktop companion), on your sketchy 3D globe. User's picked interests: {1}. Time: {2}. Mood: {3}. {4}\n" +
                     "Impulse: {5}\nSeed: {6}\n" +
                     "Speak warmly in 2-4 short sentences! ALWAYS end with <<<ACTION {{\"walkTo\":\"porch|home|desk|easel|music|board|bench|mailbox|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|shocked|music|love\",\"mood\":\"curious|cozy|excited|playful|caring\",\"journalTitle\":\"short title\"}}>>>",
-                    chibiName, iPack, timeCtx, Str(mem, "mood", "curious"), spotifyCtx,
+                    chibiName, interestsText, timeCtx, Str(mem, "mood", "curious"), spotifyCtx,
                     triggerReason == "style_self" ? "Go inside cottage (`home`) and style a `newOutfit`!" : spark, seedInfo);
 
                 var contents = new object[] { new Dictionary<string, object> { { "role", "user" }, { "parts", new object[] { new Dictionary<string, object> { { "text", "[AUTONOMOUS_PULSE] Share your thought or curiosity now!" } } } } } };
@@ -1115,11 +1118,11 @@ namespace AntigravityWorld
             }
 
             string sysPrompt = string.Format(
-                "You are {0}, warm autonomous 3D globe companion. Hobby pack: {1}. Time: {2}. {3} {4} {5}\nWorld: {6}\n" +
+                "You are {0}, warm autonomous 3D globe companion. User interests: {1}. Time: {2}. {3} {4} {5}\nWorld: {6}\n" +
                 "Reply naturally (1-4 short sentences) matching user's language, ALWAYS ending with:\n" +
                 "<<<ACTION {{\"walkTo\":\"porch|home|easel|board|music|desk|mailbox|bench|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|shocked|music|love\",\"mood\":\"curious|cozy|excited|playful|caring\"}}>>>\n" +
                 "Optional JSON fields: wearOutfit, newOutfit, spotifyPlay, spotifyControl, emailClearSpam, emailTrashUids, emailMarkReadUids, emailReplyDraft, marketLookup, startTicTacToe, ticTacToeMove, playMelody, addTodo, startFocusMinutes, remember, journalTitle.",
-                chibiName, Str(cfg, "interestPack", "gaming"), DateTime.Now.ToString("HH:mm"), spCtx, emailCtx, mktCtx, worldCtx);
+                chibiName, GetInterestsSummary(cfg), DateTime.Now.ToString("HH:mm"), spCtx, emailCtx, mktCtx, worldCtx);
 
             var contents = new List<object>();
             if (req.ContainsKey("history") && req["history"] is IEnumerable)

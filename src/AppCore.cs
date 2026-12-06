@@ -131,6 +131,48 @@ namespace AntigravityWorld
             }
         }
 
+        internal static List<string> NormalizeInterests(object raw, string fallbackPack)
+        {
+            var outList = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Action<string> addOne = delegate(string v)
+            {
+                if (string.IsNullOrWhiteSpace(v) || outList.Count >= 5) return;
+                string c = v.Trim();
+                if (c.Length > 32) c = c.Substring(0, 32).Trim();
+                if (c.Length == 0 || seen.Contains(c)) return;
+                seen.Add(c);
+                outList.Add(c);
+            };
+            if (raw is IEnumerable && !(raw is string))
+            {
+                foreach (var o in (IEnumerable)raw)
+                {
+                    if (o != null) addOne(Convert.ToString(o));
+                }
+            }
+            else if (raw is string)
+            {
+                foreach (var part in ((string)raw).Split(',')) addOne(part);
+            }
+            if (outList.Count == 0)
+            {
+                string fb = string.IsNullOrWhiteSpace(fallbackPack) ? "gaming" : fallbackPack.Trim();
+                if (string.Equals(fb, "cozy", StringComparison.OrdinalIgnoreCase)) { addOne("space & science"); addOne("books & history"); }
+                else if (string.Equals(fb, "coding", StringComparison.OrdinalIgnoreCase)) { addOne("coding & tech"); }
+                else if (string.Equals(fb, "music", StringComparison.OrdinalIgnoreCase)) { addOne("music & vinyl"); addOne("art & sketching"); }
+                else { foreach (var part in fb.Split(',')) addOne(part); }
+            }
+            if (outList.Count == 0) outList.Add("gaming");
+            return outList;
+        }
+
+        internal static string GetInterestsSummary(Dictionary<string, object> cfg)
+        {
+            var lst = NormalizeInterests(cfg.ContainsKey("interests") ? cfg["interests"] : null, Str(cfg, "interestPack", "gaming"));
+            return string.Join(", ", lst.ToArray());
+        }
+
         internal static object[] GetDefaultWardrobe()
         {
             return new object[]
@@ -339,7 +381,8 @@ namespace AntigravityWorld
             string locUrl = Str(cfg, "localBaseUrl", "http://localhost:11434");
             string locMod = Str(cfg, "localModel", "llama3.2");
             string wCity = Str(cfg, "weatherCity");
-            string iPack = Str(cfg, "interestPack", "gaming");
+            var iList = NormalizeInterests(cfg.ContainsKey("interests") ? cfg["interests"] : null, Str(cfg, "interestPack", "gaming"));
+            string iPack = string.Join(", ", iList.ToArray());
             bool crowdOn = Bool(cfg, "crowdRoam", false);
             bool voiceOn = cfg.ContainsKey("voiceBlips") ? Bool(cfg, "voiceBlips", true) : true;
             string savedRelay = Str(cfg, "relayUrl", "http://127.0.0.1:45888");
@@ -354,6 +397,7 @@ namespace AntigravityWorld
                 { "localBaseUrl", locUrl },
                 { "localModel", locMod },
                 { "weatherCity", wCity },
+                { "interests", iList },
                 { "interestPack", iPack },
                 { "crowdRoam", crowdOn },
                 { "voiceBlips", voiceOn },
@@ -619,6 +663,12 @@ namespace AntigravityWorld
                 foreach (string k in new[] { "apiKey", "model", "aiProvider", "localBaseUrl", "localModel", "weatherCity", "interestPack", "relayUrl" })
                 {
                     if (reqObj.ContainsKey(k) && reqObj[k] != null) cfg[k] = Str(reqObj, k).Trim();
+                }
+                if (reqObj.ContainsKey("interests") && reqObj["interests"] != null)
+                {
+                    var normInts = NormalizeInterests(reqObj["interests"], Str(cfg, "interestPack", "gaming"));
+                    cfg["interests"] = normInts;
+                    cfg["interestPack"] = string.Join(", ", normInts.ToArray());
                 }
                 if (reqObj.ContainsKey("autonomySeconds") && reqObj["autonomySeconds"] != null) cfg["autonomySeconds"] = IntVal(reqObj, "autonomySeconds", 150);
                 foreach (string bk in new[] { "crowdRoam", "voiceBlips" })
