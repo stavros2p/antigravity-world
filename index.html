@@ -4722,7 +4722,7 @@ function renderMarketCardInModal(item) {
         <div style="font-weight:900; font-size:14.5px;">${escapeHtml(item.name)}</div>
         <div style="font-size:11.5px; color:var(--ink-soft); margin-bottom:5px;">${escapeHtml(item.subtitle || item.game || '')} ${item.volume ? '• ' + escapeHtml(item.volume) : ''}</div>
         <div class="price-big">low: ${escapeHtml(item.lowestEur || 'N/A')} <span style="font-size:12.5px; font-weight:700; color:var(--ink-soft); margin-left:8px;">trend: ${escapeHtml(item.trendEur || 'N/A')}</span></div>
-        ${item.marketUrl ? `<button class="chip" style="margin-top:7px;" onclick="openExternal('${item.marketUrl.split("'").join("\\'")}')">open listing</button>` : ''}
+        ${item.marketUrl ? `<button class="chip" style="margin-top:7px;" onclick="openExternal('${item.marketUrl.split("'").join("\\'")}')">Open Listing</button>` : ''}
       </div>
     </div>`;
 }
@@ -4731,16 +4731,16 @@ async function doMarketSearch() {
   const game = document.getElementById('mktGame').value;
   const q = document.getElementById('mktQuery').value.trim();
   if (!q) return;
-  document.getElementById('mktResult').innerHTML = '<div style="padding:10px;">fetching live price...</div>';
+  document.getElementById('mktResult').innerHTML = '<div style="padding:10px;">Fetching live price...</div>';
   const res = await fetch(`/api/market?game=${encodeURIComponent(game)}&q=${encodeURIComponent(q)}`).then(r => r.json());
   if (!res.ok) {
-    document.getElementById('mktResult').innerHTML = `<div style="padding:10px; color:var(--accent-warm);">${escapeHtml(res.error || 'not found')}</div>`;
+    document.getElementById('mktResult').innerHTML = `<div style="padding:10px; color:var(--accent-warm);">${escapeHtml(res.error || 'Not found')}</div>`;
     return;
   }
   setEaselItem(res); renderMarketCardInModal(res);
   walkAgyTo('easel', 'happy');
   flyCameraToPlace('easel');
-  setBubble(`${res.name}: low ${res.lowestEur} (trend ${res.trendEur}). painted it on my 3d easel.`, 'happy', 9);
+  setBubble(`${res.name}: low ${res.lowestEur} (trend ${res.trendEur}). Painted it on my 3D easel.`, 'happy', 9);
 }
 
 function quickMkt(game, q) { document.getElementById('mktGame').value = game; document.getElementById('mktQuery').value = q; doMarketSearch(); }
@@ -4749,12 +4749,12 @@ let currentHLPair = null;
 let currentHLGenre = 'mix';
 let hlRecentIds = [];
 const HL_GENRE_LABELS = {
-  mix: 'shuffling across music, movies, games, countries & animals',
-  music: 'total spotify plays (billions of streams)',
-  movies: 'official IMDb movie ratings (out of 10)',
-  games: 'all-time video game sales (millions of copies)',
-  countries: 'country population (millions of people)',
-  animals: 'wildlife top sprint / dive speed (km/h)'
+  mix: 'Shuffling across music, movies, games, countries & animals',
+  music: 'Total Spotify plays (billions of streams)',
+  movies: 'Official IMDb movie ratings (out of 10)',
+  games: 'All-time video game sales (millions of copies)',
+  countries: 'Country population (millions of people)',
+  animals: 'Wildlife top sprint / dive speed (km/h)'
 };
 function makeHlFallbackPng(title, cat) {
   const cv = document.createElement('canvas');
@@ -4790,8 +4790,8 @@ function resetHLStartScreen() {
   currentHLPair = null;
   const c = document.getElementById('hlContent');
   const f = document.getElementById('hlFooter');
-  if (c) c.innerHTML = 'pick a genre above and click deal live round!';
-  if (f) f.innerHTML = '<button class="action-btn" onclick="loadHLRound()">deal live round</button>';
+  if (c) c.innerHTML = 'Pick a genre above and click Deal Live Round!';
+  if (f) f.innerHTML = '<button class="action-btn" onclick="loadHLRound()">Deal Live Round</button>';
 }
 function exitHLModal() {
   resetHLStartScreen();
@@ -4800,13 +4800,13 @@ function exitHLModal() {
 async function loadHLRound() {
   const c = document.getElementById('hlContent');
   const f = document.getElementById('hlFooter');
-  c.innerHTML = '<div style="padding:16px;">pulling 2 live items...</div>';
+  c.innerHTML = '<div style="padding:16px;">Pulling 2 live items...</div>';
   if (f) f.innerHTML = '';
   const excl = hlRecentIds.slice(-36).join(',');
   const res = await fetch(`/api/higherlower?genre=${encodeURIComponent(currentHLGenre)}&exclude=${encodeURIComponent(excl)}`).then(r => r.json());
   if (!res.ok) {
-    c.innerHTML = `<div style="padding:14px;">${escapeHtml(res.error || 'try again')}</div>`;
-    if (f) f.innerHTML = '<button class="action-btn" onclick="loadHLRound()">try again</button>';
+    c.innerHTML = `<div style="padding:14px;">${escapeHtml(res.error || 'Try again')}</div>`;
+    if (f) f.innerHTML = '<button class="action-btn" onclick="loadHLRound()">Try Again</button>';
     return;
   }
   currentHLPair = res;
@@ -4830,8 +4830,8 @@ async function loadHLRound() {
         <div style="font-weight:800; font-size:13.2px;">${escapeHtml(b.name)}</div>
         <div style="font-size:11px; color:var(--ink-soft); margin-bottom:4px;">${escapeHtml(b.subtitle || '')}</div>
         <div id="hlRightAction" style="display:flex; gap:6px; justify-content:center; margin-top:4px;">
-          <button class="action-btn" onclick="guessHL('higher')">higher</button>
-          <button class="action-btn secondary" onclick="guessHL('lower')">lower</button>
+          <button class="action-btn" onclick="guessHL('higher')">Higher</button>
+          <button class="action-btn secondary" onclick="guessHL('lower')">Lower</button>
         </div>
       </div>
     </div>`;
@@ -4850,23 +4850,23 @@ function guessHL(choice) {
     sc.hlStreak = (sc.hlStreak || 0) + 1;
     sc.hlBest = Math.max(sc.hlBest || 0, sc.hlStreak);
     playMelodyArray([64, 67, 72]);
-    setBubble(`nice! ${b.name} is ${dispB}. streak: ${sc.hlStreak}!`, 'love', 6);
-    if (f) f.innerHTML = `<button class="action-btn" onclick="loadHLRound()">next →</button>`;
+    setBubble(`Nice! ${b.name} is ${dispB}. Streak: ${sc.hlStreak}!`, 'love', 6);
+    if (f) f.innerHTML = `<button class="action-btn" onclick="loadHLRound()">Next →</button>`;
   } else {
     const prevStreak = sc.hlStreak || 0;
     sc.hlStreak = 0;
     playMelodyArray([62, 58]);
-    setBubble(`oof, ${b.name} is ${dispB} vs ${dispA}.`, 'shocked', 6);
+    setBubble(`Oof, ${b.name} is ${dispB} vs ${dispA}.`, 'shocked', 6);
     if (f) f.innerHTML = `
       <div style="font-size:12.5px; font-weight:800; color:#d95d7a;">
-        unfortunately, you missed that one${prevStreak > 0 ? ` (streak of ${prevStreak} ended)` : ''} — try again!
+        Unfortunately, you missed that one${prevStreak > 0 ? ` (streak of ${prevStreak} ended)` : ''} — try again!
       </div>
       <div style="display:flex; gap:8px; justify-content:center;">
-        <button class="action-btn" onclick="loadHLRound()">restart</button>
-        <button class="action-btn secondary" onclick="exitHLModal()">exit</button>
+        <button class="action-btn" onclick="loadHLRound()">Restart</button>
+        <button class="action-btn secondary" onclick="exitHLModal()">Exit</button>
       </div>`;
   }
-  document.getElementById('hlRightAction').innerHTML = `<div class="price-big" style="color:${correct ? '#256d49' : '#d95d7a'};">${correct ? 'correct:' : 'wrong:'} ${escapeHtml(dispB)}</div>`;
+  document.getElementById('hlRightAction').innerHTML = `<div class="price-big" style="color:${correct ? '#256d49' : '#d95d7a'};">${correct ? 'Correct:' : 'Wrong:'} ${escapeHtml(dispB)}</div>`;
   updateScoreUI(); persistMemories(); setEaselItem(b);
 }
 
@@ -5351,9 +5351,9 @@ function renderJournalModal() {
   toc.innerHTML = '';
   if (!filtered.length) {
     selectedJournalEntry = null;
-    reader.innerHTML = '<div style="font-size:12.5px; color:var(--ink-soft); padding:10px 4px;">nothing in this chapter yet — click <b>+ explore new topic</b> above!</div>';
-    if (pNum) pNum.textContent = 'page 0 / 0';
-    if (focusTxt) focusTxt.textContent = 'reading: ' + (JOURNAL_CHAPTER_NAMES[activeJournalChapter] || activeJournalChapter);
+    reader.innerHTML = '<div style="font-size:12.5px; color:var(--ink-soft); padding:10px 4px;">Nothing in this chapter yet — click <b>+ Explore New Topic</b> above!</div>';
+    if (pNum) pNum.textContent = 'Page 0 / 0';
+    if (focusTxt) focusTxt.textContent = 'Reading: ' + (JOURNAL_CHAPTER_NAMES[activeJournalChapter] || activeJournalChapter);
   } else {
     filtered.forEach((j, idx) => {
       const clean = cleanEntryFields(j);
@@ -5367,12 +5367,12 @@ function renderJournalModal() {
     const cur = filtered[activeJournalIdx];
     const clean = cleanEntryFields(cur);
     reader.innerHTML = `
-      <div class="j-reader-meta">${escapeHtml(cur.time || '')} • mood: ${escapeHtml(cur.mood || 'curious')}</div>
+      <div class="j-reader-meta">${escapeHtml(cur.time || '')} • Mood: ${escapeHtml(cur.mood || 'Curious')}</div>
       <div class="j-reader-title">${escapeHtml(clean.title)}</div>
-      <div class="j-reader-box"><span class="j-reader-label">what i searched</span>${escapeHtml(clean.searched)}</div>
-      <div class="j-reader-box"><span class="j-reader-label">what i found out</span>${escapeHtml(clean.found)}</div>`;
-    if (pNum) pNum.textContent = `page ${activeJournalIdx + 1} / ${filtered.length}`;
-    if (focusTxt) focusTxt.textContent = `now reading: §${activeJournalIdx + 1} ${clean.title.slice(0, 32)}`;
+      <div class="j-reader-box"><span class="j-reader-label">What I Searched</span>${escapeHtml(clean.searched)}</div>
+      <div class="j-reader-box"><span class="j-reader-label">What I Found Out</span>${escapeHtml(clean.found)}</div>`;
+    if (pNum) pNum.textContent = `Page ${activeJournalIdx + 1} / ${filtered.length}`;
+    if (focusTxt) focusTxt.textContent = `Now reading: §${activeJournalIdx + 1} ${clean.title.slice(0, 32)}`;
   }
 
   const prevBtn = document.getElementById('btnPrevPage');
@@ -7153,7 +7153,7 @@ function renderTodoList() {
   if (!box) return;
   const list = (state.memories && Array.isArray(state.memories.todos)) ? state.memories.todos : [];
   if (list.length === 0) {
-    box.innerHTML = `<div style="font-size:12px; opacity:0.7; padding:6px;">no tasks yet — add one above or tell ${escapeHtml(getChibiName())} in chat!</div>`;
+    box.innerHTML = `<div style="font-size:12px; opacity:0.7; padding:6px;">No tasks yet — add one above or tell ${escapeHtml(getChibiName())} in chat!</div>`;
     return;
   }
   box.innerHTML = list.map(t => `
