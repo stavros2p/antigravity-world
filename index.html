@@ -54,10 +54,10 @@
   body.compact .top-left-hud .pill:not(#btnCompact):not(#btnFocus):not(#btnCustomizeMii) { display: none !important; }
   body.compact .top-left-hud { top: 8px; left: 8px; gap: 5px; }
   body.compact .pill { padding: 5px 10px; font-size: 11.5px; }
-  body.compact .right-dock { top: auto; bottom: 10px; right: 8px; gap: 5px; transform: scale(0.86); transform-origin: right bottom; max-height: calc(100vh - 20px); }
+  body.compact .right-dock { top: auto; bottom: 52px; left: 50%; right: auto; gap: 5px; transform: translateX(-50%) scale(0.84); transform-origin: center bottom; max-width: calc(100vw - 12px); flex-wrap: nowrap; }
   body.compact .cam-hint { display: none !important; }
-  body.compact .chat-dock { top: auto; bottom: 8px; left: 8px; transform: none; width: calc(100vw - 138px); }
-  body.compact .agy-speech-card { top: 44px; left: 8px; right: 128px; width: auto; max-height: calc(100vh - 108px); font-size: 13px; padding: 10px 12px; }
+  body.compact .chat-dock { top: auto; bottom: 8px; left: 8px; transform: none; width: calc(100vw - 16px); }
+  body.compact .agy-speech-card { top: 44px; left: 8px; right: 8px; width: auto; max-height: calc(100vh - 150px); font-size: 13px; padding: 10px 12px; }
   .pill {
     background: var(--paper-card);
     color: var(--ink);
@@ -77,17 +77,18 @@
   .pill:hover { transform: translateY(-1.5px); border-color: var(--accent); box-shadow: 0 4.5px 0 var(--ui-shadow), 0 10px 22px rgba(76, 110, 245, 0.16); }
   .pill:active { transform: translateY(1.5px); box-shadow: 0 1px 0 var(--ui-shadow); }
 
-  /* Lower-Right Clear Arcade Dock (labeled buttons, never clips into speech card!) */
+  /* Bottom-Center Horizontal Arcade Dock */
   .right-dock {
-    position: fixed; bottom: 16px; right: 16px; top: auto; transform: none; z-index: 30;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
-    max-height: calc(100vh - 36px);
+    position: fixed; bottom: 42px; left: 50%; top: auto; right: auto; transform: translateX(-50%); z-index: 30;
+    display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 9px;
+    max-width: calc(100vw - 24px);
     pointer-events: auto;
   }
   .dock-pill {
     position: relative;
-    min-width: 124px;
-    padding: 8px 14px;
+    min-width: auto;
+    white-space: nowrap;
+    padding: 8px 15px;
     background: var(--paper-card);
     color: var(--ink);
     border: 1.8px solid var(--ui-border);
@@ -95,7 +96,7 @@
     box-shadow: 0 3.5px 0 var(--ui-shadow), 0 10px 22px rgba(15, 23, 42, 0.10);
     backdrop-filter: blur(8px);
     cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     font-family: inherit; font-size: 13px; font-weight: 700;
     transition: transform 0.1s ease, box-shadow 0.12s ease, border-color 0.14s ease, background 0.14s ease;
   }
@@ -110,9 +111,9 @@
   .dock-pill.dock-primary:hover { filter: brightness(1.07); border-color: rgba(255, 255, 255, 0.5); }
 
   .agy-speech-card {
-    position: fixed; top: 14px; right: 158px; z-index: 28;
-    width: min(440px, calc(100vw - 178px));
-    max-height: calc(100vh - 54px);
+    position: fixed; top: 14px; right: 16px; z-index: 28;
+    width: min(440px, calc(100vw - 32px));
+    max-height: calc(100vh - 115px);
     overflow-y: auto;
     background: var(--paper-card); color: var(--ink);
     border: 1.8px solid var(--ui-border); border-radius: 16px;
@@ -191,7 +192,7 @@
   }
 
   .cam-hint {
-    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 15;
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 15;
     font-size: 11.5px; font-weight: 600; color: var(--ink-soft); pointer-events: none;
     background: var(--paper-card); border: 1.5px solid var(--ui-border); border-radius: 999px;
     padding: 4px 13px; white-space: nowrap; opacity: 0.9; backdrop-filter: blur(6px);
@@ -460,7 +461,7 @@
     box-shadow: 0 3px 0 rgba(76, 110, 245, 0.25);
   }
   .toast {
-    position: fixed; bottom: 52px; right: 18px; z-index: 80;
+    position: fixed; bottom: 96px; right: 18px; z-index: 80;
     background: var(--ink); color: var(--paper); padding: 9px 15px;
     border: 1.5px solid var(--ui-border); box-shadow: 0 4px 14px rgba(0,0,0,0.22);
     border-radius: 12px; font-size: 12.5px; font-weight: 700; display: none;
@@ -689,10 +690,13 @@
   </button>
 </div>
 
-<!-- Lower-Right Clear Arcade Dock -->
+<!-- Bottom-Center Horizontal Arcade Dock -->
 <div class="right-dock">
-  <button class="dock-pill dock-primary" id="btnChannels" onclick="openChannelsModal()" title="Open All Mini-Games, Tools & World Settings">
-    <span>🎮</span><span>Apps &amp; Games</span>
+  <button class="dock-pill dock-primary" id="btnChannels" onclick="openChannelsModal('games')" title="Open Mini-Games & Multiplayer">
+    <span>🎮</span><span>Games</span>
+  </button>
+  <button class="dock-pill dock-primary" id="btnApps" onclick="openChannelsModal('apps')" title="Open Planet Apps, Journal, Mailbox & Mii Maker">
+    <span>📱</span><span>Apps</span>
   </button>
   <button class="dock-pill" id="btnFindAgy" title="Spin the camera straight to your chibi">
     <span>📍</span><span>Find Chibi</span>
@@ -1346,20 +1350,41 @@
   </div>
 </div>
 
-<!-- Nintendo-Style Games & Apps Channel Plaza -->
+<!-- Nintendo-Style Separate Games & Apps Channel Plaza -->
 <div class="modal-backdrop" id="modalChannels">
   <div class="modal" style="width:min(820px, calc(100% - 28px));">
-    <h3><span>🎮 Apps &amp; Mini-Games Plaza</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
-    <div style="font-size:13px; color:var(--ink-soft); margin-bottom:10px;">
-      Everything on your planet in one clean place — tap any channel card to jump right in!
+    <h3><span id="plazaModalHeading">🎮 Mini-Games Plaza</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <div class="mail-tabs" style="margin-bottom:8px;">
+      <button class="mail-tab active" id="tabPlazaGames" onclick="switchPlazaTab('games')">🎮 Games</button>
+      <button class="mail-tab" id="tabPlazaApps" onclick="switchPlazaTab('apps')">📱 Apps</button>
     </div>
-    <div class="channel-grid">
+    <div style="font-size:13px; color:var(--ink-soft); margin-bottom:10px;" id="plazaSubline">
+      Challenge your chibi or hang out with friends in 8-player shared globes!
+    </div>
+
+    <!-- Tab 1: Games -->
+    <div class="channel-grid" id="plazaGamesGrid">
       <button class="channel-tile" id="btnHL">
         <div class="channel-ico" style="background:rgba(50,184,109,0.16);">🎲</div>
         <div class="channel-title"><span>Higher or Lower</span><span class="channel-badge" id="chBestStreak">Best 0</span></div>
         <div class="channel-sub">124 cards: Spotify plays, IMDb ratings, Games, Countries &amp; Animals!</div>
       </button>
 
+      <button class="channel-tile" id="btnScore">
+        <div class="channel-ico" style="background:rgba(245,159,0,0.18);">⭕</div>
+        <div class="channel-title"><span>3D Tic-Tac-Toe</span><span class="channel-badge" id="scoreText">0 - 0</span></div>
+        <div class="channel-sub">Fly to the wooden globe board and challenge your chibi!</div>
+      </button>
+
+      <button class="channel-tile" id="btnMultiplayer" onclick="closeModals(); openRoomModal();">
+        <div class="channel-ico" style="background:rgba(47,168,110,0.16);">🌐</div>
+        <div class="channel-title"><span>8P Shared Worlds</span><span class="dot" id="roomDot" style="display:none;"></span></div>
+        <div class="channel-sub">Host a room or visit friends so up to 8 chibis hang out.</div>
+      </button>
+    </div>
+
+    <!-- Tab 2: Apps -->
+    <div class="channel-grid" id="plazaAppsGrid" style="display:none;">
       <button class="channel-tile" id="btnJournal">
         <div class="channel-ico" style="background:rgba(217,119,36,0.16);">📔</div>
         <div class="channel-title"><span>Field Journal</span></div>
@@ -1384,12 +1409,6 @@
         <div class="channel-sub">Equip unlockable cloaks, hats, glasses &amp; particle auras.</div>
       </button>
 
-      <button class="channel-tile" id="btnScore">
-        <div class="channel-ico" style="background:rgba(245,159,0,0.18);">⭕</div>
-        <div class="channel-title"><span>3D Tic-Tac-Toe</span><span class="channel-badge" id="scoreText">0 - 0</span></div>
-        <div class="channel-sub">Fly to the wooden globe board and challenge your chibi!</div>
-      </button>
-
       <button class="channel-tile" id="btnWeather">
         <div class="channel-ico" style="background:rgba(56,189,248,0.18);"><span id="weatherIconSpan">☀</span></div>
         <div class="channel-title"><span>Weather Control</span><span class="channel-badge" id="weatherHudText">Clear</span></div>
@@ -1403,13 +1422,8 @@
         <div class="channel-title"><span>Day / Night Sky</span></div>
         <div class="channel-sub">Toggle cozy pastel sunshine or twilight starlight sky.</div>
       </button>
-
-      <button class="channel-tile" id="btnMultiplayer" onclick="closeModals(); openRoomModal();">
-        <div class="channel-ico" style="background:rgba(47,168,110,0.16);">🌐</div>
-        <div class="channel-title"><span>8P Shared Worlds</span><span class="dot" id="roomDot" style="display:none;"></span></div>
-        <div class="channel-sub">Host a room or visit friends so up to 8 chibis hang out.</div>
-      </button>
     </div>
+
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:14px; padding-top:10px; border-top:1.5px solid var(--ui-border);">
       <button class="action-btn secondary" id="btnNewChibi">+ Create New Chibi</button>
       <button class="action-btn secondary" onclick="closeModals(); resetTicTacToe(false); openModal('modalHouse');">⌂ Peek Inside Cottage</button>
@@ -4616,10 +4630,29 @@ function toast(msg) {
 function openModal(id) { document.getElementById(id).classList.add('open'); }
 function closeModals() { document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open')); }
 
-function openChannelsModal() {
+function switchPlazaTab(tab = 'games') {
+  const isGames = tab !== 'apps';
+  const tg = document.getElementById('tabPlazaGames');
+  const ta = document.getElementById('tabPlazaApps');
+  const gg = document.getElementById('plazaGamesGrid');
+  const ag = document.getElementById('plazaAppsGrid');
+  const hd = document.getElementById('plazaModalHeading');
+  const sub = document.getElementById('plazaSubline');
+  if (tg) tg.classList.toggle('active', isGames);
+  if (ta) ta.classList.toggle('active', !isGames);
+  if (gg) gg.style.display = isGames ? 'grid' : 'none';
+  if (ag) ag.style.display = isGames ? 'none' : 'grid';
+  if (hd) hd.textContent = isGames ? '🎮 Mini-Games Plaza' : '📱 Planet Apps';
+  if (sub) sub.textContent = isGames
+    ? 'Challenge your chibi or hang out with friends in 8-player shared globes!'
+    : 'Journal, Mailbox, Mii Maker, Wardrobe, Weather, and Sky controls.';
+}
+
+function openChannelsModal(tab = 'games') {
   const sc = (state.memories && state.memories.score) || {};
   const bs = document.getElementById('chBestStreak');
   if (bs) bs.textContent = `Best ${sc.hlBest || 0}`;
+  switchPlazaTab(tab);
   if (typeof playMelodyArray === 'function') playMelodyArray([72, 76]);
   openModal('modalChannels');
 }
