@@ -24,6 +24,8 @@ namespace AntigravityWorld
     internal static partial class App
     {
         internal static readonly object FileLock = new object();
+        internal static readonly object RouteLock = new object();
+        internal static int ActiveRoutes = 0;
         internal static string RootDir;
         internal static string DataDir;
         internal static string ConfigPath;
@@ -987,83 +989,97 @@ namespace AntigravityWorld
             {
                 if (listener.Pending())
                 {
-                    TcpClient client = listener.AcceptTcpClient();
-                    try
+                    TcpClient acceptedClient = listener.AcceptTcpClient();
+                    System.Threading.ThreadPool.QueueUserWorkItem(delegate(object stateObj)
                     {
-                        client.ReceiveTimeout = 25000;
-                        client.SendTimeout = 25000;
-                        NetworkStream stream = client.GetStream();
-                        var hBytes = new List<byte>();
-                        int mState = 0;
-                        while (true)
-                        {
-                            int b = stream.ReadByte();
-                            if (b == -1) break;
-                            hBytes.Add((byte)b);
-                            if ((mState == 0 || mState == 2) && b == 13) mState++;
-                            else if ((mState == 1 || mState == 3) && b == 10) mState++;
-                            else mState = 0;
-                            if (mState == 4 || hBytes.Count > 65536) break;
-                        }
-                        if (hBytes.Count > 0)
-                        {
-                            string hText = Encoding.ASCII.GetString(hBytes.ToArray());
-                            string[] lines = hText.Split(new[] { "\r\n" }, StringSplitOptions.None);
-                            string[] parts = lines[0].Split(' ');
-                            string method = parts.Length > 0 ? parts[0].ToUpperInvariant() : "GET";
-                            string rawUrl = parts.Length > 1 ? parts[1] : "/";
-                            int cLen = 0;
-                            foreach (string ln in lines)
-                            {
-                                Match cm = Regex.Match(ln, @"^Content-Length:\s*(\d+)", RegexOptions.IgnoreCase);
-                                if (cm.Success) cLen = int.Parse(cm.Groups[1].Value);
-                            }
-                            string body = "";
-                            if (cLen > 0 && cLen < 2097152)
-                            {
-                                byte[] buf = new byte[cLen];
-                                int read = 0;
-                                while (read < cLen)
-                                {
-                                    int n = stream.Read(buf, read, cLen - read);
-                                    if (n <= 0) break;
-                                    read += n;
-                                }
-                                body = Encoding.UTF8.GetString(buf, 0, read);
-                            }
-                            string path = rawUrl;
-                            string qs = "";
-                            int qi = rawUrl.IndexOf('?');
-                            if (qi >= 0) { path = rawUrl.Substring(0, qi); qs = rawUrl.Substring(qi + 1); }
-                            var q = ParseQueryDict(qs);
-                            HadClient = true;
-                            LastBeatUtc = DateTime.UtcNow;
-
-                            if (method == "OPTIONS") SendHttpBytes(stream, 204, "text/plain", new byte[0]);
-                            else HandleRoute(stream, method, path, q, body);
-                            LastBeatUtc = DateTime.UtcNow;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
+                        TcpClient client = (TcpClient)stateObj;
+                        System.Threading.Interlocked.Increment(ref ActiveRoutes);
                         try
                         {
-                            SendJson(client.GetStream(), new Dictionary<string, object> {
-                                { "ok", false },
-                                { "reply", "tiny hiccup on server (" + ex.Message + ")—try again!" },
-                                { "error", ex.Message }
-                            });
+                            client.ReceiveTimeout = 25000;
+                            client.SendTimeout = 25000;
+                            NetworkStream stream = client.GetStream();
+                            var hBytes = new List<byte>();
+                            int mState = 0;
+                            while (true)
+                            {
+                                int b = stream.ReadByte();
+                                if (b == -1) break;
+                                hBytes.Add((byte)b);
+                                if ((mState == 0 || mState == 2) && b == 13) mState++;
+                                else if ((mState == 1 || mState == 3) && b == 10) mState++;
+                                else mState = 0;
+                                if (mState == 4 || hBytes.Count > 65536) break;
+                            }
+                            if (hBytes.Count > 0)
+                            {
+                                string hText = Encoding.ASCII.GetString(hBytes.ToArray());
+                                string[] lines = hText.Split(new[] { "\r\n" }, StringSplitOptions.None);
+                                string[] parts = lines[0].Split(' ');
+                                string method = parts.Length > 0 ? parts[0].ToUpperInvariant() : "GET";
+                                string rawUrl = parts.Length > 1 ? parts[1] : "/";
+                                int cLen = 0;
+                                foreach (string ln in lines)
+                                {
+                                    Match cm = Regex.Match(ln, @"^Content-Length:\s*(\d+)", RegexOptions.IgnoreCase);
+                                    if (cm.Success) cLen = int.Parse(cm.Groups[1].Value);
+                                }
+                                string body = "";
+                                if (cLen > 0 && cLen < 2097152)
+                                {
+                                    byte[] buf = new byte[cLen];
+                                    int read = 0;
+                                    while (read < cLen)
+                                    {
+                                        int n = stream.Read(buf, read, cLen - read);
+                                        if (n <= 0) break;
+                                        read += n;
+                                    }
+                                    body = Encoding.UTF8.GetString(buf, 0, read);
+                                }
+                                string path = rawUrl;
+                                string qs = "";
+                                int qi = rawUrl.IndexOf('?');
+                                if (qi >= 0) { path = rawUrl.Substring(0, qi); qs = rawUrl.Substring(qi + 1); }
+                                var q = ParseQueryDict(qs);
+                                HadClient = true;
+                                LastBeatUtc = DateTime.UtcNow;
+
+                                if (method == "OPTIONS") SendHttpBytes(stream, 204, "text/plain", new byte[0]);
+                                else if (path == "/api/ping") SendJson(stream, new Dictionary<string, object> { { "ok", true }, { "pong", true } });
+                                else if (path == "/api/heartbeat") { LastBeatUtc = DateTime.UtcNow; SendJson(stream, new Dictionary<string, object> { { "ok", true } }); }
+                                else if (path == "/" || path == "/index.html" || path == "/three.min.js") HandleRoute(stream, method, path, q, body);
+                                else { lock (RouteLock) { HandleRoute(stream, method, path, q, body); } }
+                                LastBeatUtc = DateTime.UtcNow;
+                            }
                         }
-                        catch { }
-                    }
-                    finally { try { client.Close(); } catch { } }
+                        catch (Exception ex)
+                        {
+                            try
+                            {
+                                SendJson(client.GetStream(), new Dictionary<string, object> {
+                                    { "ok", false },
+                                    { "reply", "Tiny hiccup on server (" + ex.Message + ")—try again!" },
+                                    { "error", ex.Message }
+                                });
+                            }
+                            catch { }
+                        }
+                        finally
+                        {
+                            System.Threading.Interlocked.Decrement(ref ActiveRoutes);
+                            try { client.Close(); } catch { }
+                        }
+                    }, acceptedClient);
                 }
                 else
                 {
                     System.Threading.Thread.Sleep(25);
+                    if (System.Threading.Thread.VolatileRead(ref ActiveRoutes) > 0)
+                        LastBeatUtc = DateTime.UtcNow;
                     double sinceStart = (DateTime.UtcNow - StartedUtc).TotalSeconds;
                     double sinceBeat = (DateTime.UtcNow - LastBeatUtc).TotalSeconds;
-                    if ((!HadClient && sinceStart > 45) || (HadClient && sinceBeat > 22))
+                    if ((!HadClient && sinceStart > 60) || (HadClient && sinceBeat > 45))
                         Running = false;
                 }
             }
