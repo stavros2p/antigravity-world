@@ -589,6 +589,57 @@
     width:100%; min-height:82px; padding:8px 10px; border:1.6px solid var(--ui-border); border-radius:10px;
     background:rgba(255,255,255,0.92); color:#1f2438; font-family:inherit; font-size:13px; user-select:text; resize:vertical;
   }
+
+  /* Twitter/X-style Interests Picker (click or type up to 5) */
+  .interest-box {
+    border: 1.8px solid var(--ui-border);
+    border-radius: 14px;
+    padding: 11px 13px;
+    margin: 12px 0;
+    background: rgba(128, 138, 175, 0.06);
+  }
+  .interest-hdr {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;
+  }
+  .interest-count {
+    font-size: 11.5px; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+    background: rgba(76, 110, 245, 0.14); color: var(--accent); border: 1.4px solid rgba(76, 110, 245, 0.35);
+  }
+  .interest-selected {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; min-height: 26px; align-items: center;
+  }
+  .interest-sel-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: linear-gradient(135deg, #4c6ef5 0%, #5c7cfa 100%);
+    color: #fff; border: none; border-radius: 999px;
+    padding: 4px 10px; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit;
+    box-shadow: 0 2px 0 rgba(43, 66, 168, 0.45);
+  }
+  .interest-sel-pill:hover { filter: brightness(1.08); }
+  .interest-custom-row {
+    display: flex; gap: 7px; margin-bottom: 10px;
+  }
+  .interest-custom-row input {
+    flex: 1; min-width: 0; padding: 7px 11px; border: 1.6px solid var(--ui-border); border-radius: 999px;
+    background: rgba(255,255,255,0.92); color: #1f2438; font-family: inherit; font-size: 13px; user-select: text;
+  }
+  .interest-grid {
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  .interest-pill {
+    background: var(--paper-card); color: var(--ink);
+    border: 1.6px solid var(--ui-border); border-radius: 999px;
+    padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+    transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+  }
+  .interest-pill:hover { transform: translateY(-1px); border-color: var(--accent); }
+  .interest-pill.picked {
+    background: rgba(76, 110, 245, 0.16); color: var(--accent);
+    border-color: var(--accent); box-shadow: 0 2px 0 rgba(76, 110, 245, 0.25);
+  }
+  body.night .interest-pill.picked {
+    background: rgba(116, 143, 252, 0.24); color: #dbe4ff; border-color: #748ffc;
+  }
 </style>
 <script src="/three.min.js"></script>
 <script>
@@ -1062,14 +1113,19 @@
       <button class="chip" type="button" onclick="syncLiveWeatherNow(document.getElementById('cfgWeatherCity').value)">sync</button>
     </div>
 
-    <div class="field-row">
-      <span style="font-size:12.4px; font-weight:800; min-width:130px;">hobby pack:</span>
-      <select id="cfgInterestPack">
-        <option value="gaming">gaming &amp; collectibles (TF2 / CS2 / Pokémon)</option>
-        <option value="cozy">cozy &amp; trivia (space, nature, books, chill)</option>
-        <option value="coding">coding &amp; tech (dev trivia, systems, study)</option>
-        <option value="music">music &amp; art (songs, instruments, design)</option>
-      </select>
+    <div class="interest-box">
+      <input type="hidden" id="cfgInterestPack" value="gaming" />
+      <div class="interest-hdr">
+        <span style="font-size:12.4px; font-weight:800;">your interests (click or type up to 5):</span>
+        <span class="interest-count" id="cfgInterestCount">1 / 5 picked</span>
+      </div>
+      <div class="interest-selected" id="cfgSelectedInterests"></div>
+      <div class="interest-custom-row">
+        <input id="cfgCustomInterestInput" type="text" maxlength="32" placeholder="type your own interest (e.g. speedrunning, Greek food)..."
+          onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomInterest('cfgCustomInterestInput','brain');}" />
+        <button class="chip" type="button" onclick="addCustomInterest('cfgCustomInterestInput','brain')">+ add</button>
+      </div>
+      <div class="interest-grid" id="cfgInterestGrid"></div>
     </div>
 
     <div class="field-row">
@@ -1091,6 +1147,33 @@
       <button class="action-btn" onclick="saveBrainConfig()">save</button>
     </div>
     <div id="cfgStatus" style="font-size:12px; color:var(--ink-soft); margin-top:8px;"></div>
+  </div>
+</div>
+
+<!-- Pick Interests Modal (opened from Mii Maker too!) -->
+<div class="modal-backdrop" id="modalInterests" style="z-index:65;">
+  <div class="modal" style="width:min(540px, calc(100% - 28px));">
+    <h3><span>✨ what are you into?</span> <button class="close-btn" onclick="saveInterestsModal(false)">✕</button></h3>
+    <div style="font-size:12.5px; color:var(--ink-soft); margin-bottom:8px;">
+      pick or type up to <b>5</b> things you enjoy — your chibi will talk about them, research rabbit holes, and chat with friends about them!
+    </div>
+    <div class="interest-box" style="margin-top:4px;">
+      <div class="interest-hdr">
+        <span style="font-size:12.4px; font-weight:800;">picked topics:</span>
+        <span class="interest-count" id="miiInterestCount">1 / 5 picked</span>
+      </div>
+      <div class="interest-selected" id="miiSelectedInterests"></div>
+      <div class="interest-custom-row">
+        <input id="miiCustomInterestInput" type="text" maxlength="32" placeholder="type any interest + press Enter..."
+          onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomInterest('miiCustomInterestInput','mii');}" />
+        <button class="chip" type="button" onclick="addCustomInterest('miiCustomInterestInput','mii')">+ add</button>
+      </div>
+      <div class="interest-grid" id="miiInterestGrid"></div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+      <button class="action-btn secondary" type="button" onclick="saveInterestsModal(false)">cancel</button>
+      <button class="action-btn" type="button" onclick="saveInterestsModal(true)">done ✓</button>
+    </div>
   </div>
 </div>
 
@@ -1211,14 +1294,11 @@
             style="flex:1; min-width:0; border:none; background:transparent; color:#13253a; font-family:inherit; font-size:14px; font-weight:900; outline:none; user-select:text;"
             oninput="setMiiNameLive(this.value)" />
         </div>
-        <div style="display:flex; align-items:center; gap:6px; width:100%; background:rgba(255,255,255,0.88); border:1.5px solid #16304b; border-radius:7px; padding:3px 8px;">
-          <span style="font-size:10px; font-weight:900; color:#125694; white-space:nowrap;">VIBE:</span>
-          <select id="miiStagePackSelect" style="flex:1; min-width:0; border:none; background:transparent; color:#13253a; font-family:inherit; font-size:11.5px; font-weight:800; outline:none;">
-            <option value="gaming">gaming &amp; collectibles</option>
-            <option value="cozy">cozy &amp; trivia</option>
-            <option value="coding">coding &amp; tech</option>
-            <option value="music">music &amp; art</option>
-          </select>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%; background:rgba(255,255,255,0.88); border:1.5px solid #16304b; border-radius:7px; padding:4px 8px;">
+          <input type="hidden" id="miiStagePackSelect" value="gaming" />
+          <span style="font-size:10px; font-weight:900; color:#125694; white-space:nowrap;">INTERESTS:</span>
+          <span id="miiStageInterestsLabel" style="flex:1; min-width:0; font-size:11px; font-weight:800; color:#13253a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">gaming</span>
+          <button type="button" class="mii-mini-btn active" onclick="openInterestsModal()" style="padding:2px 8px; flex-shrink:0;">pick</button>
         </div>
         <canvas id="miiPreviewCanvas" width="280" height="270" title="Drag left/right to rotate manually (double-click to face front)"></canvas>
         <div class="mii-pose-row">
@@ -4558,7 +4638,11 @@ document.getElementById('btnHL').onclick = () => { closeModals(); openModal('mod
 document.getElementById('btnMusic').onclick = () => openModal('modalMusic');
 document.getElementById('btnJournal').onclick = () => { closeModals(); renderJournalModal(); openModal('modalJournal'); };
 document.getElementById('btnMailbox').onclick = () => { closeModals(); openMailboxModal('email'); };
-document.getElementById('btnBrain').onclick = () => openModal('modalBrain');
+document.getElementById('btnBrain').onclick = () => {
+  brainDraftInterests = normalizeInterestsList(state.interests, state.interestPack);
+  renderInterestPicker('brain');
+  openModal('modalBrain');
+};
 
 document.getElementById('btnPinDesktop').onclick = async () => {
   const r = await fetch('/api/shortcut', { method: 'POST' }).then(x => x.json());
@@ -4893,6 +4977,171 @@ async function sendChatMessage(msg) {
   }
 }
 
+const INTEREST_MAX = 5;
+const INTEREST_SUGGESTIONS = [
+  { label: 'gaming', icon: '🎮' },
+  { label: 'TF2 / CS2', icon: '📦' },
+  { label: 'Pokémon TCG', icon: '🃏' },
+  { label: 'anime & manga', icon: '👾' },
+  { label: 'music & vinyl', icon: '🎧' },
+  { label: 'coding & tech', icon: '💻' },
+  { label: 'art & sketching', icon: '🎨' },
+  { label: 'space & science', icon: '🚀' },
+  { label: 'movies & tv', icon: '🎬' },
+  { label: 'cooking & coffee', icon: '☕' },
+  { label: 'books & history', icon: '📚' },
+  { label: 'photography', icon: '📸' },
+  { label: 'nature & pets', icon: '🌿' },
+  { label: 'sports & fitness', icon: '⚽' },
+  { label: 'travel & maps', icon: '✈️' },
+  { label: 'cars & bikes', icon: '🏎️' },
+  { label: 'philosophy', icon: '🧠' },
+  { label: 'memes & internet', icon: '😂' }
+];
+let brainDraftInterests = ['gaming'];
+let miiModalDraftInterests = ['gaming'];
+
+function normalizeInterestsList(raw, fallbackPack) {
+  const out = [];
+  const seen = new Set();
+  const pushItem = (v) => {
+    const clean = String(v || '').trim().slice(0, 32);
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key) || out.length >= INTEREST_MAX) return;
+    seen.add(key);
+    out.push(clean);
+  };
+  if (Array.isArray(raw)) raw.forEach(pushItem);
+  else if (typeof raw === 'string' && raw.trim()) raw.split(',').forEach(pushItem);
+  if (out.length === 0) {
+    const fb = String(fallbackPack || 'gaming').trim();
+    if (fb === 'cozy') { pushItem('space & science'); pushItem('books & history'); }
+    else if (fb === 'coding') { pushItem('coding & tech'); }
+    else if (fb === 'music') { pushItem('music & vinyl'); pushItem('art & sketching'); }
+    else fb.split(',').forEach(pushItem);
+  }
+  if (out.length === 0) out.push('gaming');
+  return out.slice(0, INTEREST_MAX);
+}
+
+function getInterestIcon(label) {
+  const low = String(label || '').toLowerCase();
+  const hit = INTEREST_SUGGESTIONS.find(s => s.label.toLowerCase() === low);
+  return hit ? hit.icon : '✨';
+}
+
+function syncMiiInterestsBadge(list) {
+  const lbl = document.getElementById('miiStageInterestsLabel');
+  if (lbl) lbl.textContent = (list && list.length) ? list.join(', ') : 'gaming';
+  const h1 = document.getElementById('miiStagePackSelect');
+  if (h1) h1.value = (list && list.length) ? list.join(', ') : 'gaming';
+}
+
+function renderInterestPicker(targetMode) {
+  const list = targetMode === 'mii' ? miiModalDraftInterests : brainDraftInterests;
+  const selEl = document.getElementById(targetMode === 'mii' ? 'miiSelectedInterests' : 'cfgSelectedInterests');
+  const gridEl = document.getElementById(targetMode === 'mii' ? 'miiInterestGrid' : 'cfgInterestGrid');
+  const cntEl = document.getElementById(targetMode === 'mii' ? 'miiInterestCount' : 'cfgInterestCount');
+  if (cntEl) cntEl.textContent = `${list.length} / ${INTEREST_MAX} picked`;
+  if (targetMode === 'brain') {
+    const hid = document.getElementById('cfgInterestPack');
+    if (hid) hid.value = list.join(', ') || 'gaming';
+  }
+  if (selEl) {
+    if (list.length === 0) {
+      selEl.innerHTML = `<span style="font-size:11.5px; color:var(--ink-soft);">click tags below or type your own (up to ${INTEREST_MAX})</span>`;
+    } else {
+      selEl.innerHTML = '';
+      list.forEach(item => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'interest-sel-pill';
+        b.title = 'Click to remove';
+        b.innerHTML = `<span>${getInterestIcon(item)} ${escapeHtml(item)}</span><span style="opacity:0.85;">×</span>`;
+        b.onclick = () => toggleInterestTag(item, targetMode);
+        selEl.appendChild(b);
+      });
+    }
+  }
+  if (gridEl) {
+    gridEl.innerHTML = '';
+    const pickedLow = new Set(list.map(x => x.toLowerCase()));
+    INTEREST_SUGGESTIONS.forEach(s => {
+      const isPicked = pickedLow.has(s.label.toLowerCase());
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'interest-pill' + (isPicked ? ' picked' : '');
+      b.textContent = `${s.icon} ${s.label}${isPicked ? ' ✓' : ''}`;
+      b.onclick = () => toggleInterestTag(s.label, targetMode);
+      gridEl.appendChild(b);
+    });
+  }
+}
+
+function toggleInterestTag(label, targetMode) {
+  const list = targetMode === 'mii' ? miiModalDraftInterests : brainDraftInterests;
+  const clean = String(label || '').trim().slice(0, 32);
+  if (!clean) return;
+  const idx = list.findIndex(x => x.toLowerCase() === clean.toLowerCase());
+  if (idx >= 0) {
+    list.splice(idx, 1);
+  } else {
+    if (list.length >= INTEREST_MAX) {
+      toast(`you can pick up to ${INTEREST_MAX} interests! remove one first.`);
+      return;
+    }
+    list.push(clean);
+  }
+  renderInterestPicker(targetMode);
+}
+
+function addCustomInterest(inputId, targetMode) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const clean = inp.value.trim().slice(0, 32);
+  if (!clean) return;
+  const list = targetMode === 'mii' ? miiModalDraftInterests : brainDraftInterests;
+  if (list.some(x => x.toLowerCase() === clean.toLowerCase())) {
+    inp.value = '';
+    toast('already in your interests!');
+    return;
+  }
+  if (list.length >= INTEREST_MAX) {
+    toast(`you can pick up to ${INTEREST_MAX} interests! remove one first.`);
+    return;
+  }
+  list.push(clean);
+  inp.value = '';
+  renderInterestPicker(targetMode);
+}
+
+function openInterestsModal() {
+  miiModalDraftInterests = normalizeInterestsList(state.interests, state.interestPack).slice();
+  renderInterestPicker('mii');
+  openModal('modalInterests');
+}
+
+async function saveInterestsModal(applyChanges) {
+  const modal = document.getElementById('modalInterests');
+  if (modal) modal.classList.remove('open');
+  if (!applyChanges) return;
+  const picked = normalizeInterestsList(miiModalDraftInterests, state.interestPack);
+  state.interests = picked;
+  state.interestPack = picked.join(', ');
+  brainDraftInterests = picked.slice();
+  renderInterestPicker('brain');
+  syncMiiInterestsBadge(picked);
+  try {
+    const st = await fetch('/api/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ interests: picked, interestPack: state.interestPack })
+    }).then(r => r.ok ? r.json() : null);
+    if (st) applyState(st);
+  } catch (e) {}
+  toast(`saved interests: ${picked.join(', ')}`);
+}
+
 async function saveBrainConfig() {
   const aiProvider = document.getElementById('cfgAiProvider').value || 'gemini';
   const apiKey = document.getElementById('cfgApiKey').value.trim();
@@ -4900,10 +5149,11 @@ async function saveBrainConfig() {
   const localBaseUrl = (document.getElementById('cfgLocalUrl').value || 'http://localhost:11434').trim();
   const localModel = (document.getElementById('cfgLocalModel').value || 'llama3.2').trim();
   const weatherCity = (document.getElementById('cfgWeatherCity').value || '').trim();
-  const interestPack = (document.getElementById('cfgInterestPack') && document.getElementById('cfgInterestPack').value) || 'gaming';
+  const interests = normalizeInterestsList(brainDraftInterests, state.interestPack);
+  const interestPack = interests.join(', ') || 'gaming';
   const autonomySeconds = parseInt(document.getElementById('cfgAutonomy').value, 10);
   const voiceBlips = !!document.getElementById('chkVoiceBlips').checked;
-  const payload = { aiProvider, model, localBaseUrl, localModel, weatherCity, interestPack, autonomySeconds, voiceBlips };
+  const payload = { aiProvider, model, localBaseUrl, localModel, weatherCity, interests, interestPack, autonomySeconds, voiceBlips };
   if (apiKey) payload.apiKey = apiKey;
   try {
     const st = await fetch('/api/config', {
@@ -5225,11 +5475,14 @@ function applyState(st) {
   if (typeof toggleAiProviderUI === 'function') toggleAiProviderUI();
   state.voiceBlips = st.voiceBlips !== false;
   state.crowdRoam = !!st.crowdRoam;
-  state.interestPack = st.interestPack || 'gaming';
-  const ipSel = document.getElementById('cfgInterestPack');
-  if (ipSel && document.activeElement !== ipSel) ipSel.value = state.interestPack;
-  const msPack = document.getElementById('miiStagePackSelect');
-  if (msPack && document.activeElement !== msPack) msPack.value = state.interestPack;
+  state.interests = normalizeInterestsList(st.interests, st.interestPack || 'gaming');
+  state.interestPack = state.interests.join(', ') || st.interestPack || 'gaming';
+  const brainModalEl = document.getElementById('modalBrain');
+  if (!brainModalEl || !brainModalEl.classList.contains('open')) {
+    brainDraftInterests = state.interests.slice();
+    renderInterestPicker('brain');
+  }
+  syncMiiInterestsBadge(state.interests);
   if (typeof renderTodoList === 'function') renderTodoList();
   if (typeof syncCrowdChibis === 'function') syncCrowdChibis();
   if (st.room && typeof syncRoomHud === 'function') syncRoomHud(st.room);
@@ -6303,12 +6556,12 @@ async function saveMiiProfile(forceNew = false) {
       });
       if (resp.ok) {
         const r = await resp.json();
-        const msPack = document.getElementById('miiStagePackSelect');
-        if (msPack && msPack.value && msPack.value !== state.interestPack) {
+        const pickedInts = normalizeInterestsList(state.interests, (document.getElementById('miiStagePackSelect') || {}).value || state.interestPack);
+        if (pickedInts.length && pickedInts.join(', ') !== state.interestPack) {
           try {
             const cfgR = await fetch('/api/config', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ interestPack: msPack.value })
+              body: JSON.stringify({ interests: pickedInts, interestPack: pickedInts.join(', ') })
             }).then(x => x.ok ? x.json() : null);
             if (cfgR) applyState(cfgR);
           } catch(e2) {}
@@ -7638,6 +7891,8 @@ try { if (localStorage.getItem('agy_compact') === '1') toggleCompactMode(true); 
 saveAndApplyMixer();
 initSequencerUI();
 setEaselItem(state.easelItem);
+renderInterestPicker('brain');
+syncMiiInterestsBadge(normalizeInterestsList(state.interests, state.interestPack));
 syncRealTimeTheme();
 setInterval(syncRealTimeTheme, 15000);
 refreshState().then(pollSpotify);

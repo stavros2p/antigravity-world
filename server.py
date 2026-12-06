@@ -294,6 +294,32 @@ def get_spotify_now_playing():
     return res
 
 
+def normalize_interests_list(raw, fallback="gaming"):
+    out, seen = [], set()
+    def add_one(v):
+        c = str(v or "").strip()[:32]
+        if not c: return
+        k = c.lower()
+        if k in seen or len(out) >= 5: return
+        seen.add(k)
+        out.append(c)
+    if isinstance(raw, (list, tuple)):
+        for x in raw: add_one(x)
+    elif isinstance(raw, str) and raw.strip():
+        for x in raw.split(","): add_one(x)
+    if not out:
+        fb = str(fallback or "gaming").strip()
+        if fb.lower() == "cozy":
+            add_one("space & science"); add_one("books & history")
+        elif fb.lower() == "coding":
+            add_one("coding & tech")
+        elif fb.lower() == "music":
+            add_one("music & vinyl"); add_one("art & sketching")
+        else:
+            for x in fb.split(","): add_one(x)
+    return out or ["gaming"]
+
+
 def get_state_payload():
     cfg = load_json(CONFIG_PATH)
     mem = load_json(MEMORIES_PATH)
@@ -327,7 +353,8 @@ def get_state_payload():
         "localBaseUrl": loc_url,
         "localModel": loc_mod,
         "weatherCity": str(cfg.get("weatherCity", "")),
-        "interestPack": str(cfg.get("interestPack", "gaming")),
+        "interests": normalize_interests_list(cfg.get("interests"), cfg.get("interestPack", "gaming")),
+        "interestPack": ", ".join(normalize_interests_list(cfg.get("interests"), cfg.get("interestPack", "gaming"))),
         "crowdRoam": bool(cfg.get("crowdRoam", False)),
         "voiceBlips": bool(cfg.get("voiceBlips", True)),
         "room": {
@@ -1292,6 +1319,10 @@ class WorldHandler(BaseHTTPRequestHandler):
             for k in ("apiKey", "model", "aiProvider", "localBaseUrl", "localModel", "weatherCity", "interestPack", "relayUrl"):
                 if k in req and req[k] is not None:
                     cfg[k] = str(req[k]).strip()
+            if "interests" in req and req["interests"] is not None:
+                norm_ints = normalize_interests_list(req["interests"], cfg.get("interestPack", "gaming"))
+                cfg["interests"] = norm_ints
+                cfg["interestPack"] = ", ".join(norm_ints)
             if "autonomySeconds" in req and req["autonomySeconds"] is not None:
                 cfg["autonomySeconds"] = int(req["autonomySeconds"])
             for bk in ("crowdRoam", "voiceBlips"):
@@ -1531,7 +1562,10 @@ class WorldHandler(BaseHTTPRequestHandler):
             mem = load_json(MEMORIES_PATH)
             if has_ai_brain(cfg):
                 name = str(((mem.get("miiProfile") or {}).get("miiName", ""))).strip() or "agy"
-                sys_p = f"You are {name} on your 3D globe (vibe: {cfg.get('interestPack','gaming')}). {random.choice(CURIOSITY_PROMPTS)} Reply in 2-3 short sentences ending with <<<ACTION {{\"walkTo\":\"porch|desk|pond|campfire|observatory|bench\",\"emote\":\"happy|thinking|love\",\"mood\":\"curious|cozy\",\"journalTitle\":\"short title\"}}>>>"
+                ints_list = normalize_interests_list(cfg.get("interests"), cfg.get("interestPack", "gaming"))
+                ints_str = ", ".join(ints_list)
+                spark = (f"Share an engaging curiosity or trivia bit related to '{random.choice(ints_list)}'!" if (ints_list and random.random() < 0.5) else random.choice(CURIOSITY_PROMPTS))
+                sys_p = f"You are {name} on your 3D globe (user interests: {ints_str}). {spark} Reply in 2-3 short sentences ending with <<<ACTION {{\"walkTo\":\"porch|desk|pond|campfire|observatory|bench\",\"emote\":\"happy|thinking|love\",\"mood\":\"curious|cozy\",\"journalTitle\":\"short title\"}}>>>"
                 rep = invoke_ai_chat(cfg, sys_p, [{"role": "user", "parts": [{"text": "[AUTONOMOUS_PULSE]"}]}], True) or invoke_ai_chat(cfg, sys_p, [{"role": "user", "parts": [{"text": "[AUTONOMOUS_PULSE]"}]}], False)
                 if rep:
                     act = {"walkTo": "porch", "emote": "happy", "mood": "curious"}
@@ -1556,7 +1590,8 @@ class WorldHandler(BaseHTTPRequestHandler):
             if not has_ai_brain(cfg):
                 return self._send_json({"ok": True, "reply": "Running smoothly on Linux! Add a free Gemini key or local Ollama server in Brain settings to chat freely!", "action": {"walkTo": "porch", "emote": "love"}})
             name = str(((mem.get("miiProfile") or {}).get("miiName", ""))).strip() or "agy"
-            sys_p = f"You are {name}, 3D globe companion on Linux. Hobby vibe: {cfg.get('interestPack','gaming')}. Reply naturally (1-4 short sentences) ending with <<<ACTION {{\"walkTo\":\"porch|home|desk|easel|music|bench|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|music|love\",\"mood\":\"curious|cozy|playful\"}}>>>"
+            ints_str = ", ".join(normalize_interests_list(cfg.get("interests"), cfg.get("interestPack", "gaming")))
+            sys_p = f"You are {name}, 3D globe companion on Linux. User interests: {ints_str}. Reply naturally (1-4 short sentences) ending with <<<ACTION {{\"walkTo\":\"porch|home|desk|easel|music|bench|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|music|love\",\"mood\":\"curious|cozy|playful\"}}>>>"
             hist = [{"role": ("model" if h.get("role") == "ai" else "user"), "parts": [{"text": str(h.get("text", ""))}]} for h in (req.get("history") or []) if h.get("text")]
             hist.append({"role": "user", "parts": [{"text": msg}]})
             rep = invoke_ai_chat(cfg, sys_p, hist, True) or invoke_ai_chat(cfg, sys_p, hist, False)

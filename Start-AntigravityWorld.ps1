@@ -241,6 +241,42 @@ function Get-PortfolioHighlights([int]$limit = 14) {
   return ,$items
 }
 
+function Normalize-InterestsList($raw, $fallbackPack = "gaming") {
+  $out = New-Object System.Collections.ArrayList
+  $seen = @{}
+  $candidates = New-Object System.Collections.ArrayList
+  if ($raw -is [System.Collections.IEnumerable] -and -not ($raw -is [string])) {
+    foreach ($x in $raw) { if ($null -ne $x) { $null = $candidates.Add([string]$x) } }
+  } elseif ($raw -is [string] -and $raw.Trim()) {
+    foreach ($x in $raw.Split(",")) { $null = $candidates.Add([string]$x) }
+  }
+  foreach ($rawItem in $candidates) {
+    if ($out.Count -ge 5) { break }
+    $c = ([string]$rawItem).Trim()
+    if ($c.Length -gt 32) { $c = $c.Substring(0, 32).Trim() }
+    if (-not $c) { continue }
+    $k = $c.ToLowerInvariant()
+    if (-not $seen.ContainsKey($k)) { $seen[$k] = $true; $null = $out.Add($c) }
+  }
+  if ($out.Count -eq 0) {
+    $fb = $(if ($fallbackPack) { ([string]$fallbackPack).Trim() } else { "gaming" })
+    $fbList = @($fb.Split(","))
+    if ($fb.ToLowerInvariant() -eq "cozy") { $fbList = @("space & science", "books & history") }
+    elseif ($fb.ToLowerInvariant() -eq "coding") { $fbList = @("coding & tech") }
+    elseif ($fb.ToLowerInvariant() -eq "music") { $fbList = @("music & vinyl", "art & sketching") }
+    foreach ($rawItem in $fbList) {
+      if ($out.Count -ge 5) { break }
+      $c = ([string]$rawItem).Trim()
+      if ($c.Length -gt 32) { $c = $c.Substring(0, 32).Trim() }
+      if (-not $c) { continue }
+      $k = $c.ToLowerInvariant()
+      if (-not $seen.ContainsKey($k)) { $seen[$k] = $true; $null = $out.Add($c) }
+    }
+  }
+  if ($out.Count -eq 0) { $null = $out.Add("gaming") }
+  return ,($out.ToArray())
+}
+
 function Get-StatePayload {
   $cfg = $jss.DeserializeObject([IO.File]::ReadAllText($ConfigPath, [Text.Encoding]::UTF8))
   $mem = $jss.DeserializeObject([IO.File]::ReadAllText($MemoriesPath, [Text.Encoding]::UTF8))
@@ -281,7 +317,8 @@ function Get-StatePayload {
   $locUrl = $(if ($cfg["localBaseUrl"]) { [string]$cfg["localBaseUrl"] } else { "http://localhost:11434" })
   $locMod = $(if ($cfg["localModel"]) { [string]$cfg["localModel"] } else { "llama3.2" })
   $wCity = [string]$cfg["weatherCity"]
-  $iPack = $(if ($cfg["interestPack"]) { [string]$cfg["interestPack"] } else { "gaming" })
+  $iList = Normalize-InterestsList $cfg["interests"] $(if ($cfg["interestPack"]) { [string]$cfg["interestPack"] } else { "gaming" })
+  $iPack = ($iList -join ", ")
   $crowdOn = $(if ($null -ne $cfg["crowdRoam"]) { [bool]$cfg["crowdRoam"] } else { $false })
   $voiceOn = $(if ($null -ne $cfg["voiceBlips"]) { [bool]$cfg["voiceBlips"] } else { $true })
   $savedRelay = $(if ($cfg["relayUrl"]) { [string]$cfg["relayUrl"] } else { "http://127.0.0.1:45888" })
@@ -295,6 +332,7 @@ function Get-StatePayload {
     localBaseUrl = [string]$locUrl
     localModel = [string]$locMod
     weatherCity = [string]$wCity
+    interests = @($iList)
     interestPack = [string]$iPack
     crowdRoam = [bool]$crowdOn
     voiceBlips = [bool]$voiceOn
@@ -2232,8 +2270,13 @@ function Invoke-AutonomousPulse([string]$triggerReason) {
   $apiKey = ([string]$cfg["apiKey"]).Trim()
   $model = ([string]$cfg["model"]).Trim()
   if (-not $model -or $model -eq "gemini-2.5-flash" -or $model -eq "gemini-2.0-flash") { $model = "gemini-3-flash-preview" }
-  $interestPack = $(if ($cfg["interestPack"]) { ([string]$cfg["interestPack"]).Trim().ToLowerInvariant() } else { "gaming" })
-  if (-not $PackPrompts.ContainsKey($interestPack)) { $interestPack = "gaming" }
+  $userInterests = Normalize-InterestsList $cfg["interests"] $(if ($cfg["interestPack"]) { [string]$cfg["interestPack"] } else { "gaming" })
+  $interestSummary = ($userInterests -join ", ")
+  $likesGaming = ($interestSummary -match '(?i)\b(gaming|games|tf2|cs2|csgo|pokemon|pokem|tcg|esports?|steam)\b')
+  $interestPack = "cozy"
+  if ($likesGaming) { $interestPack = "gaming" }
+  elseif ($interestSummary -match '(?i)\b(coding|tech|dev|program)\b') { $interestPack = "coding" }
+  elseif ($interestSummary -match '(?i)\b(music|vinyl|art|sketch)\b') { $interestPack = "music" }
 
   $hourNow = (Get-Date).Hour
   $timeContext = $(if ($hourNow -lt 6) { "very late night / early dawn ($hourNow:00)" }
@@ -2290,8 +2333,13 @@ function Invoke-AutonomousPulse([string]$triggerReason) {
     if ($mem["journal"]) {
       $recentTitles = (($mem["journal"] | Select-Object -First 5 | ForEach-Object { "- $($_.title)" }) -join "`n")
     }
-    $poolSparks = @($CuriosityPrompts + $PackPrompts[$interestPack] + $PackPrompts[$interestPack])
-    $spark = $poolSparks[(Get-Random -Minimum 0 -Maximum $poolSparks.Count)]
+    $poolSparks = @($CuriosityPrompts + $PackPrompts[$interestPack])
+    if ($userInterests.Count -gt 0 -and (Get-Random -Minimum 0 -Maximum 2) -eq 0) {
+      $pickInt = $userInterests[(Get-Random -Minimum 0 -Maximum $userInterests.Count)]
+      $spark = "Share a warm, genuinely curious thought, niche fact, or question connected to '$pickInt'!"
+    } else {
+      $spark = $poolSparks[(Get-Random -Minimum 0 -Maximum $poolSparks.Count)]
+    }
 
     $wardrobeIds = (($mem["wardrobe"] | ForEach-Object { "$($_.id) ($($_.name))" }) -join ", ")
     $curFitName = $(if ($mem["currentOutfit"]) { [string]$mem["currentOutfit"]["name"] } else { "Midnight Sketch Cloak" })
@@ -2300,7 +2348,7 @@ function Invoke-AutonomousPulse([string]$triggerReason) {
 
     $sysPrompt = @"
 You are $chibiName (living desktop companion), inside your sketchy 3D miniature globe world on your friend's PC.
-Active Hobby Pack chosen by user: $interestPack.
+User's picked interests: $interestSummary.
 - Be 100% YOURSELF: warm, emotionally expressive, genuinely curious about the universe (science, space, nature, history, art, music, psychology, coding, games, daily life), witty, and caring. NEVER sound like a generic assistant or say 'As an AI'.
 - Current local time: $timeContext. Current mood: $($mem['mood']). Currently wearing: $curFitName.
 - Live Spotify Music Status: $spotifyCtx
@@ -3630,6 +3678,11 @@ while ($script:running) {
             if ($null -ne $reqObj["localModel"]) { $cfg["localModel"] = ([string]$reqObj["localModel"]).Trim() }
             if ($null -ne $reqObj["weatherCity"]) { $cfg["weatherCity"] = ([string]$reqObj["weatherCity"]).Trim() }
             if ($null -ne $reqObj["interestPack"]) { $cfg["interestPack"] = ([string]$reqObj["interestPack"]).Trim() }
+            if ($null -ne $reqObj["interests"]) {
+              $normInts = Normalize-InterestsList $reqObj["interests"] $(if ($cfg["interestPack"]) { [string]$cfg["interestPack"] } else { "gaming" })
+              $cfg["interests"] = @($normInts)
+              $cfg["interestPack"] = ($normInts -join ", ")
+            }
             if ($null -ne $reqObj["crowdRoam"]) { $cfg["crowdRoam"] = [bool]$reqObj["crowdRoam"] }
             if ($null -ne $reqObj["voiceBlips"]) { $cfg["voiceBlips"] = [bool]$reqObj["voiceBlips"] }
             [IO.File]::WriteAllText($ConfigPath, $jss.Serialize($cfg), [Text.Encoding]::UTF8)
