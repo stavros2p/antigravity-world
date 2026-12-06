@@ -1,0 +1,11 @@
+# User local secrets, memories, API keys, and caches (NEVER commit)
+data/
+dist/
+
+# Logs, binaries, backups, OS junk
+*.exe
+*.log
+*.bak
+.DS_Store
+Thumbs.db
+desktop.ini
