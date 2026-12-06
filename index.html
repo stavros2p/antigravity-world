@@ -662,19 +662,19 @@
 <div class="top-left-hud">
   <button class="pill" id="btnCustomizeMii" title="Open Chibi Mii Studio & View Current Mood">
     <span>☺</span>
-    <span id="hudChibiName">agy</span>
+    <span id="hudChibiName">Agy</span>
     <span style="opacity:0.4;">•</span>
     <span id="moodIcon">·</span>
-    <span id="moodLabel">curious</span>
+    <span id="moodLabel">Curious</span>
   </button>
   <button class="pill" id="btnRoom" onclick="openRoomModal()" title="8-Player Shared Worlds">
-    🌐 <span id="roomHudText">solo</span>
+    🌐 <span id="roomHudText">Solo</span>
   </button>
   <button class="pill" id="btnFocus" title="Pomodoro Focus Timer & To-Do Checklist">
-    ⏱ <span id="focusHudText">focus</span>
+    ⏱ <span id="focusHudText">Focus</span>
   </button>
   <button class="pill" id="btnCompact" onclick="toggleCompactMode()" title="Toggle Compact Desktop Widget Mode">
-    ◱ compact
+    ◱ Compact
   </button>
   <button class="pill" id="btnNowPlaying" style="display:none;" title="Click to open Spotify & Music Machine">
     ♪ <span id="nowPlayingText"></span>
@@ -684,31 +684,31 @@
 <!-- Lower-Right Clear Arcade Dock -->
 <div class="right-dock">
   <button class="dock-pill dock-primary" id="btnChannels" onclick="openChannelsModal()" title="Open All Mini-Games, Tools & World Settings">
-    <span>🎮</span><span>apps &amp; games</span>
+    <span>🎮</span><span>Apps &amp; Games</span>
   </button>
   <button class="dock-pill" id="btnFindAgy" title="Spin the camera straight to your chibi">
-    <span>📍</span><span>find chibi</span>
+    <span>📍</span><span>Find Chibi</span>
   </button>
   <button class="dock-pill" id="btnBrain" title="AI Brain, Ollama / Gemini API Key & Settings">
-    <span>🧠</span><span>ai brain</span>
+    <span>🧠</span><span>AI Brain</span>
     <span class="dot" id="brainDot"></span>
   </button>
   <button class="dock-pill" id="btnMusic" title="Spotify & 3D Music Machine">
-    <span>🎶</span><span>music</span>
+    <span>🎶</span><span>Music</span>
   </button>
 </div>
 
-<div class="cam-hint">left-drag / Q E = move camera • right-drag / WASD = move planet • scroll / +/- = zoom</div>
+<div class="cam-hint">Left-drag / Q E = Rotate • Right-drag / WASD = Move • Scroll / +/- = Zoom</div>
 <div class="toast" id="toast"></div>
 <div class="agy-speech-card" id="agySpeechCard">
-  <div class="sp-head"><span id="agySpeechWho">agy</span><button class="sp-x" onclick="dismissSpeechCard()" title="Dismiss">✕</button></div>
+  <div class="sp-head"><span id="agySpeechWho">Agy</span><button class="sp-x" onclick="dismissSpeechCard()" title="Dismiss">✕</button></div>
   <div id="agySpeechText"></div>
 </div>
 
 <!-- Minimal Chat Box -->
 <div class="chat-dock">
   <form class="chat-bar" id="chatForm" style="padding: 8px 12px;">
-    <input id="chatInput" type="text" autocomplete="off" placeholder="say something to agy... (press Enter)" />
+    <input id="chatInput" type="text" autocomplete="off" placeholder="Say something to Agy... (press Enter)" />
   </form>
 </div>
 
@@ -1049,30 +1049,30 @@
 <!-- Brain Settings Modal -->
 <div class="modal-backdrop" id="modalBrain">
   <div class="modal">
-    <h3><span style="display:inline-flex;align-items:center;gap:7px;"><svg style="width:18px;height:18px;color:#d95d7a;" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-5.4-1.5A3.2 3.2 0 0 0 4 6.7a3.5 3.5 0 0 0-.5 6A3.4 3.4 0 0 0 5.6 19a3.1 3.1 0 0 0 6.4 0V5z"/><path d="M12 5a3 3 0 0 1 5.4-1.5A3.2 3.2 0 0 1 20 6.7a3.5 3.5 0 0 1 .5 6A3.4 3.4 0 0 1 18.4 19a3.1 3.1 0 0 1-6.4 0V5z"/></svg> ai brain, local llm &amp; world settings</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <h3><span style="display:inline-flex;align-items:center;gap:7px;"><svg style="width:18px;height:18px;color:#d95d7a;" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-5.4-1.5A3.2 3.2 0 0 0 4 6.7a3.5 3.5 0 0 0-.5 6A3.4 3.4 0 0 0 5.6 19a3.1 3.1 0 0 0 6.4 0V5z"/><path d="M12 5a3 3 0 0 1 5.4-1.5A3.2 3.2 0 0 1 20 6.7a3.5 3.5 0 0 1 .5 6A3.4 3.4 0 0 1 18.4 19a3.1 3.1 0 0 1-6.4 0V5z"/></svg> AI Brain, Local LLM &amp; World Settings</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
     <p style="font-size:12.4px; line-height:1.42; margin-top:0;">
       Use a free <b>Gemini API Key</b> (with Google Search) OR run <b>100% offline with Local Ollama / LM Studio</b> (no API key needed)!
     </p>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; align-items:center;">
-      <button class="action-btn secondary" onclick="openExternal('https://aistudio.google.com/apikey')">get free key (aistudio.google.com)</button>
-      <button class="action-btn secondary" id="btnPinDesktop">refresh desktop icon</button>
-      <button class="action-btn secondary" onclick="closeModals(); openMiiMaker(false);">customize wii mii</button>
-      <button class="action-btn secondary" onclick="resetFirstTimeMii()">↺ replay first-time setup</button>
+      <button class="action-btn secondary" onclick="openExternal('https://aistudio.google.com/apikey')">Get Free Key (aistudio.google.com)</button>
+      <button class="action-btn secondary" id="btnPinDesktop">Refresh Desktop Icon</button>
+      <button class="action-btn secondary" onclick="closeModals(); openMiiMaker(false);">Customize Wii Mii</button>
+      <button class="action-btn secondary" onclick="resetFirstTimeMii()">↺ Replay First-Time Setup</button>
     </div>
     <div style="display:flex; gap:14px; flex-wrap:wrap; margin:6px 0 8px 0;">
       <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.4px; font-weight:700; cursor:pointer;">
         <input type="checkbox" id="chkStartup" onchange="toggleStartup(this.checked)" style="width:15px; height:15px;" />
-        launch on pc startup
+        Launch on PC startup
       </label>
       <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.4px; font-weight:700; cursor:pointer;">
         <input type="checkbox" id="chkVoiceBlips" checked style="width:15px; height:15px;" />
-        tomodachi voice blips
+        Tomodachi voice blips
       </label>
     </div>
 
     <!-- AI Provider Selector -->
     <div class="field-row">
-      <span style="font-size:12.4px; font-weight:800; min-width:130px;">ai provider:</span>
+      <span style="font-size:12.4px; font-weight:800; min-width:130px;">AI Provider:</span>
       <select id="cfgAiProvider" onchange="toggleAiProviderUI()">
         <option value="gemini">Google Gemini (Cloud + Search)</option>
         <option value="ollama">Local Ollama (Offline / No Key)</option>
@@ -1082,15 +1082,15 @@
 
     <div id="cfgGeminiGroup">
       <div class="field-row">
-        <input id="cfgApiKey" type="password" placeholder="paste AIza... or AQ.... key from aistudio.google.com" />
+        <input id="cfgApiKey" type="password" placeholder="Paste AIza... or AQ.... key from aistudio.google.com" />
       </div>
       <div class="field-row">
         <select id="cfgModel">
-          <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (fastest + high free quota)</option>
-          <option value="gemini-3.1-flash-lite-preview">gemini-3.1-flash-lite-preview (fast + expressive)</option>
-          <option value="gemini-3-flash-preview">gemini-3-flash-preview (20/day free cap + search)</option>
-          <option value="gemini-flash-latest">gemini-flash-latest (fast fallback)</option>
-          <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (deepest soul)</option>
+          <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (Fastest + High Free Quota)</option>
+          <option value="gemini-3.1-flash-lite-preview">gemini-3.1-flash-lite-preview (Fast + Expressive)</option>
+          <option value="gemini-3-flash-preview">gemini-3-flash-preview (20/day free cap + Search)</option>
+          <option value="gemini-flash-latest">gemini-flash-latest (Fast Fallback)</option>
+          <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (Deepest Soul)</option>
         </select>
       </div>
     </div>
@@ -1098,53 +1098,53 @@
     <div id="cfgLocalGroup" style="display:none; border:1.5px dashed var(--ink); border-radius:6px; padding:9px 10px; margin:8px 0;">
       <div class="field-row" style="margin:4px 0;">
         <input id="cfgLocalUrl" type="text" value="http://localhost:11434" placeholder="http://localhost:11434" />
-        <button class="chip" type="button" onclick="detectLocalModels()">detect models</button>
+        <button class="chip" type="button" onclick="detectLocalModels()">Detect Models</button>
       </div>
       <div class="field-row" style="margin:4px 0;">
-        <input id="cfgLocalModel" type="text" value="llama3.2" placeholder="model name (e.g. llama3.2, qwen2.5, mistral)" />
+        <input id="cfgLocalModel" type="text" value="llama3.2" placeholder="Model name (e.g. llama3.2, qwen2.5, mistral)" />
         <select id="cfgLocalModelPick" style="display:none; max-width:200px;" onchange="if(this.value)document.getElementById('cfgLocalModel').value=this.value;"></select>
       </div>
     </div>
 
     <!-- Real-Time Globe Weather City -->
     <div class="field-row">
-      <span style="font-size:12.4px; font-weight:800; min-width:130px;">live weather city:</span>
+      <span style="font-size:12.4px; font-weight:800; min-width:130px;">Live Weather City:</span>
       <input id="cfgWeatherCity" type="text" placeholder="e.g. Athens, London, Tokyo (optional)" />
-      <button class="chip" type="button" onclick="syncLiveWeatherNow(document.getElementById('cfgWeatherCity').value)">sync</button>
+      <button class="chip" type="button" onclick="syncLiveWeatherNow(document.getElementById('cfgWeatherCity').value)">Sync</button>
     </div>
 
     <div class="interest-box">
-      <input type="hidden" id="cfgInterestPack" value="gaming" />
+      <input type="hidden" id="cfgInterestPack" value="Gaming" />
       <div class="interest-hdr">
-        <span style="font-size:12.4px; font-weight:800;">your interests (click or type up to 5):</span>
-        <span class="interest-count" id="cfgInterestCount">1 / 5 picked</span>
+        <span style="font-size:12.4px; font-weight:800;">Your Interests (click or type up to 5):</span>
+        <span class="interest-count" id="cfgInterestCount">1 / 5 Picked</span>
       </div>
       <div class="interest-selected" id="cfgSelectedInterests"></div>
       <div class="interest-custom-row">
-        <input id="cfgCustomInterestInput" type="text" maxlength="32" placeholder="type your own interest (e.g. speedrunning, Greek food)..."
+        <input id="cfgCustomInterestInput" type="text" maxlength="32" placeholder="Type your own interest (e.g. Speedrunning, Greek Food)..."
           onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomInterest('cfgCustomInterestInput','brain');}" />
-        <button class="chip" type="button" onclick="addCustomInterest('cfgCustomInterestInput','brain')">+ add</button>
+        <button class="chip" type="button" onclick="addCustomInterest('cfgCustomInterestInput','brain')">+ Add</button>
       </div>
       <div class="interest-grid" id="cfgInterestGrid"></div>
     </div>
 
     <div class="field-row">
-      <span style="font-size:12.5px; font-weight:700; min-width:155px;">curiosity pace:</span>
+      <span style="font-size:12.5px; font-weight:700; min-width:155px;">Curiosity Pace:</span>
       <select id="cfgAutonomy">
-        <option value="90">every ~1.5 min</option>
-        <option value="150" selected>every ~2.5 min</option>
-        <option value="360">every ~6 min</option>
-        <option value="0">manual only</option>
+        <option value="90">Every ~1.5 min</option>
+        <option value="150" selected>Every ~2.5 min</option>
+        <option value="360">Every ~6 min</option>
+        <option value="0">Manual only</option>
       </select>
     </div>
     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
-      <span style="font-size:12.5px;">tic-tac-toe:
+      <span style="font-size:12.5px;">Tic-Tac-Toe:
         <select id="tttDiff" onchange="window.tttHard = (this.value==='hard')" style="padding:4px 8px; border-radius:4px; border:1.4px solid var(--ink);">
-          <option value="hard" selected>smart (optimal)</option>
-          <option value="playful">chill (occasional slip)</option>
+          <option value="hard" selected>Smart (Optimal)</option>
+          <option value="playful">Chill (Occasional Slip)</option>
         </select>
       </span>
-      <button class="action-btn" onclick="saveBrainConfig()">save</button>
+      <button class="action-btn" onclick="saveBrainConfig()">Save</button>
     </div>
     <div id="cfgStatus" style="font-size:12px; color:var(--ink-soft); margin-top:8px;"></div>
   </div>
@@ -1153,26 +1153,26 @@
 <!-- Pick Interests Modal (opened from Mii Maker too!) -->
 <div class="modal-backdrop" id="modalInterests" style="z-index:65;">
   <div class="modal" style="width:min(540px, calc(100% - 28px));">
-    <h3><span>✨ what are you into?</span> <button class="close-btn" onclick="saveInterestsModal(false)">✕</button></h3>
+    <h3><span>✨ What are you into?</span> <button class="close-btn" onclick="saveInterestsModal(false)">✕</button></h3>
     <div style="font-size:12.5px; color:var(--ink-soft); margin-bottom:8px;">
-      pick or type up to <b>5</b> things you enjoy — your chibi will talk about them, research rabbit holes, and chat with friends about them!
+      Pick or type up to <b>5</b> things you enjoy — your chibi will talk about them, research rabbit holes, and chat with friends about them!
     </div>
     <div class="interest-box" style="margin-top:4px;">
       <div class="interest-hdr">
-        <span style="font-size:12.4px; font-weight:800;">picked topics:</span>
-        <span class="interest-count" id="miiInterestCount">1 / 5 picked</span>
+        <span style="font-size:12.4px; font-weight:800;">Picked Topics:</span>
+        <span class="interest-count" id="miiInterestCount">1 / 5 Picked</span>
       </div>
       <div class="interest-selected" id="miiSelectedInterests"></div>
       <div class="interest-custom-row">
-        <input id="miiCustomInterestInput" type="text" maxlength="32" placeholder="type any interest + press Enter..."
+        <input id="miiCustomInterestInput" type="text" maxlength="32" placeholder="Type any interest + press Enter..."
           onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomInterest('miiCustomInterestInput','mii');}" />
-        <button class="chip" type="button" onclick="addCustomInterest('miiCustomInterestInput','mii')">+ add</button>
+        <button class="chip" type="button" onclick="addCustomInterest('miiCustomInterestInput','mii')">+ Add</button>
       </div>
       <div class="interest-grid" id="miiInterestGrid"></div>
     </div>
     <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
-      <button class="action-btn secondary" type="button" onclick="saveInterestsModal(false)">cancel</button>
-      <button class="action-btn" type="button" onclick="saveInterestsModal(true)">done ✓</button>
+      <button class="action-btn secondary" type="button" onclick="saveInterestsModal(false)">Cancel</button>
+      <button class="action-btn" type="button" onclick="saveInterestsModal(true)">Done ✓</button>
     </div>
   </div>
 </div>
@@ -1180,25 +1180,25 @@
 <!-- Focus Timer (Pomodoro) & To-Do List Modal -->
 <div class="modal-backdrop" id="modalFocus">
   <div class="modal" style="width:min(540px, calc(100% - 28px));">
-    <h3><span>⏱ focus study buddy &amp; tasks</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <h3><span>⏱ Focus Study Buddy &amp; Tasks</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
     <div style="border:2px solid var(--ink); border-radius:8px; padding:14px; text-align:center; background:rgba(0,0,0,0.03); margin-bottom:12px;">
       <div id="focusTimerDisplay" style="font-size:38px; font-weight:900; letter-spacing:2px; font-variant-numeric:tabular-nums;">25:00</div>
-      <div id="focusModeLabel" style="font-size:12px; color:var(--ink-soft); margin:4px 0 10px 0;">ready to lock in together at the 3d desk</div>
+      <div id="focusModeLabel" style="font-size:12px; color:var(--ink-soft); margin:4px 0 10px 0;">Ready to lock in together at the 3D desk</div>
       <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:9px;">
-        <button class="chip" onclick="setFocusPreset(25, 'focus')">25m focus</button>
-        <button class="chip" onclick="setFocusPreset(50, 'deep work')">50m deep</button>
-        <button class="chip" onclick="setFocusPreset(5, 'short break')">5m break</button>
-        <button class="chip" onclick="setFocusPreset(15, 'long break')">15m break</button>
+        <button class="chip" onclick="setFocusPreset(25, 'Focus')">25m Focus</button>
+        <button class="chip" onclick="setFocusPreset(50, 'Deep Work')">50m Deep</button>
+        <button class="chip" onclick="setFocusPreset(5, 'Short Break')">5m Break</button>
+        <button class="chip" onclick="setFocusPreset(15, 'Long Break')">15m Break</button>
       </div>
       <div style="display:flex; gap:8px; justify-content:center;">
-        <button class="action-btn" id="btnFocusToggle" onclick="toggleFocusTimer()">start session</button>
-        <button class="action-btn secondary" onclick="resetFocusTimer()">reset</button>
+        <button class="action-btn" id="btnFocusToggle" onclick="toggleFocusTimer()">Start Session</button>
+        <button class="action-btn secondary" onclick="resetFocusTimer()">Reset</button>
       </div>
     </div>
-    <div style="font-size:12.5px; font-weight:900; margin-bottom:5px;">tasks &amp; study checklist:</div>
+    <div style="font-size:12.5px; font-weight:900; margin-bottom:5px;">Tasks &amp; Study Checklist:</div>
     <div class="field-row" style="margin:6px 0;">
-      <input id="todoInput" type="text" placeholder="add a task (or tell your chibi in chat)..." onkeydown="if(event.key==='Enter')addTodoFromUI()" />
-      <button class="action-btn" onclick="addTodoFromUI()">add</button>
+      <input id="todoInput" type="text" placeholder="Add a task (or tell your chibi in chat)..." onkeydown="if(event.key==='Enter')addTodoFromUI()" />
+      <button class="action-btn" onclick="addTodoFromUI()">Add</button>
     </div>
     <div id="todoList" style="display:flex; flex-direction:column; gap:6px; max-height:210px; overflow-y:auto;"></div>
   </div>
@@ -1207,58 +1207,58 @@
 <!-- Shared Multi-World Room Modal (Literally Built-In Create / Join Lobby) -->
 <div class="modal-backdrop" id="modalRoom">
   <div class="modal" style="width:min(620px, calc(100% - 28px));">
-    <h3><span>🌐 multiplayer lobby (up to 8 chibis)</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <h3><span>🌐 Multiplayer Lobby (Up to 8 Chibis)</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
     <div id="roomStatusBanner" style="border:1.8px solid var(--ui-border); border-radius:14px; padding:10px 14px; margin-bottom:12px; font-size:13px; font-weight:700; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(47,168,110,0.09);">
-      <span id="roomStatusText">solo mode — create a lobby or enter a friend's 5-character code!</span>
+      <span id="roomStatusText">Solo mode — Create a Lobby or enter a friend's 5-character code!</span>
       <div style="display:flex; gap:6px; align-items:center;">
-        <button class="chip" id="btnCopyRoomCode" style="display:none; font-size:13px; padding:5px 12px;" onclick="copyActiveRoomCode()">📋 copy code</button>
-        <button class="chip" id="btnLeaveRoom" style="display:none;" onclick="leaveMultiRoom()">leave</button>
+        <button class="chip" id="btnCopyRoomCode" style="display:none; font-size:13px; padding:5px 12px;" onclick="copyActiveRoomCode()">📋 Copy Code</button>
+        <button class="chip" id="btnLeaveRoom" style="display:none;" onclick="leaveMultiRoom()">Leave</button>
       </div>
     </div>
 
     <div id="roomLobbyActions" style="display:grid; grid-template-columns:1fr 1.35fr; gap:10px; margin-bottom:10px; align-items:stretch;">
       <button class="action-btn" onclick="createLobby()" style="padding:12px 14px; font-size:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;">
-        <span>＋ create lobby</span>
-        <span style="font-size:11px; font-weight:600; opacity:0.86;">get a 5-char code</span>
+        <span>＋ Create Lobby</span>
+        <span style="font-size:11px; font-weight:600; opacity:0.86;">Get a 5-char code</span>
       </button>
       <div style="border:1.8px solid var(--ui-border); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; justify-content:center; gap:6px; background:rgba(128,138,175,0.05);">
-        <div style="font-size:11.5px; font-weight:800; color:var(--ink-soft);">have a friend's lobby code?</div>
+        <div style="font-size:11.5px; font-weight:800; color:var(--ink-soft);">Have a friend's lobby code?</div>
         <div style="display:flex; gap:7px; align-items:center;">
           <input id="roomCodeInput" type="text" maxlength="16" placeholder="e.g. K7M2P"
             style="flex:1; min-width:0; padding:8px 10px; border:1.8px solid var(--ui-border); border-radius:10px; font-family:inherit; font-size:15px; font-weight:900; letter-spacing:2px; text-transform:uppercase; text-align:center; background:rgba(255,255,255,0.92); color:#1f2438; user-select:text;"
             onkeydown="if(event.key==='Enter')joinLobbyByCode()" />
-          <button class="action-btn secondary" onclick="joinLobbyByCode()">join lobby</button>
+          <button class="action-btn secondary" onclick="joinLobbyByCode()">Join Lobby</button>
         </div>
       </div>
     </div>
 
     <div style="font-size:11.8px; color:var(--ink-soft); margin-bottom:8px;">
-      built-in lobby hosting &amp; Wi-Fi auto-discovery run right inside the app — zero extra downloads or terminals!
+      Built-in lobby hosting &amp; Wi-Fi auto-discovery run right inside the app — zero extra downloads or terminals!
     </div>
 
     <details style="margin-bottom:8px;">
-      <summary style="font-size:11.5px; font-weight:700; color:var(--ink-soft); cursor:pointer;">⚙ playing across different houses? (optional custom/internet relay url)</summary>
+      <summary style="font-size:11.5px; font-weight:700; color:var(--ink-soft); cursor:pointer;">⚙ Playing across different houses? (Optional custom/internet relay URL)</summary>
       <div class="field-row" style="margin:6px 0 2px 0;">
-        <input id="roomRelayInput" type="text" value="" placeholder="leave blank for built-in hosting, or paste https://your-worker.workers.dev" />
+        <input id="roomRelayInput" type="text" value="" placeholder="Leave blank for built-in hosting, or paste https://your-worker.workers.dev" />
       </div>
     </details>
 
     <div class="field-row" style="margin-top:6px;">
       <label style="display:flex; align-items:center; gap:7px; font-size:12.2px; cursor:pointer;">
         <input type="checkbox" id="chkAutoChibiChat" checked onchange="toggleRoomAutoChat(this.checked)" />
-        <span>let my chibi naturally chat &amp; share curiosities with visiting chibis</span>
+        <span>Let my chibi naturally chat &amp; share curiosities with visiting chibis</span>
       </label>
     </div>
 
     <hr style="border:none; border-top:1px dashed var(--ink-soft); margin:10px 0;" />
-    <div style="font-size:12.2px; font-weight:900; margin-bottom:5px;">chibis in lobby (<span id="roomCountLabel">0/8</span>):</div>
+    <div style="font-size:12.2px; font-weight:900; margin-bottom:5px;">Chibis in Lobby (<span id="roomCountLabel">0/8</span>):</div>
     <div id="roomPeerRoster" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
 
-    <div style="font-size:12.2px; font-weight:900; margin-bottom:4px;">shared world conversation:</div>
+    <div style="font-size:12.2px; font-weight:900; margin-bottom:4px;">Shared World Conversation:</div>
     <div id="roomChatFeed" style="border:1.5px solid var(--ui-border); border-radius:10px; padding:8px; height:138px; overflow-y:auto; font-size:12px; line-height:1.45; background:rgba(0,0,0,0.03); margin-bottom:7px;"></div>
     <div class="field-row" style="margin:0;">
-      <input id="roomSayInput" type="text" placeholder="say something to everyone's chibis in this lobby..." onkeydown="if(event.key==='Enter')sendRoomMessage()" />
-      <button class="action-btn" onclick="sendRoomMessage()">send</button>
+      <input id="roomSayInput" type="text" placeholder="Say something to everyone's chibis in this lobby..." onkeydown="if(event.key==='Enter')sendRoomMessage()" />
+      <button class="action-btn" onclick="sendRoomMessage()">Send</button>
     </div>
   </div>
 </div>
@@ -1266,12 +1266,12 @@
 <!-- Wardrobe Modal -->
 <div class="modal-backdrop" id="modalWardrobe">
   <div class="modal">
-    <h3><span id="wardrobeModalHeading">agy's 3d wardrobe</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <h3><span id="wardrobeModalHeading">Agy's 3D Wardrobe</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
-      <div style="font-size:12.5px; color:var(--ink-soft);">i dress myself by mood & stitch new 3D outfits whenever i'm inspired.</div>
+      <div style="font-size:12.5px; color:var(--ink-soft);">I dress myself by mood &amp; stitch new 3D outfits whenever I'm inspired.</div>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button class="action-btn secondary" onclick="closeModals(); openMiiMaker(false);">wii mii maker</button>
-        <button class="action-btn" onclick="closeModals(); triggerAutonomy('style_self')">style / invent outfit</button>
+        <button class="action-btn secondary" onclick="closeModals(); openMiiMaker(false);">Wii Mii Maker</button>
+        <button class="action-btn" onclick="closeModals(); triggerAutonomy('style_self')">Style / Invent Outfit</button>
       </div>
     </div>
     <div id="wardrobeList" style="display:flex; flex-direction:column; gap:8px; max-height:52vh; overflow-y:auto;"></div>
@@ -1282,7 +1282,7 @@
 <div class="modal-backdrop" id="modalMii">
   <div class="modal mii-modal">
     <h3>
-      <span id="miiModalHeading">wii mii channel • create your chibi</span>
+      <span id="miiModalHeading">Wii Mii Channel • Create Your Chibi</span>
       <button class="close-btn" onclick="closeMiiMaker()">✕</button>
     </h3>
     <div class="mii-studio">
@@ -1295,49 +1295,49 @@
             oninput="setMiiNameLive(this.value)" />
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%; background:rgba(255,255,255,0.88); border:1.5px solid #16304b; border-radius:7px; padding:4px 8px;">
-          <input type="hidden" id="miiStagePackSelect" value="gaming" />
+          <input type="hidden" id="miiStagePackSelect" value="Gaming" />
           <span style="font-size:10px; font-weight:900; color:#125694; white-space:nowrap;">INTERESTS:</span>
-          <span id="miiStageInterestsLabel" style="flex:1; min-width:0; font-size:11px; font-weight:800; color:#13253a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">gaming</span>
-          <button type="button" class="mii-mini-btn active" onclick="openInterestsModal()" style="padding:2px 8px; flex-shrink:0;">pick</button>
+          <span id="miiStageInterestsLabel" style="flex:1; min-width:0; font-size:11px; font-weight:800; color:#13253a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Gaming</span>
+          <button type="button" class="mii-mini-btn active" onclick="openInterestsModal()" style="padding:2px 8px; flex-shrink:0;">Pick</button>
         </div>
         <canvas id="miiPreviewCanvas" width="280" height="270" title="Drag left/right to rotate manually (double-click to face front)"></canvas>
         <div class="mii-pose-row">
-          <button class="mii-mini-btn active" onclick="setMiiPreviewEmote('curious', this)">custom</button>
-          <button class="mii-mini-btn" onclick="setMiiPreviewEmote('smug', this)">smug</button>
-          <button class="mii-mini-btn" onclick="setMiiPreviewEmote('happy', this)">happy</button>
-          <button class="mii-mini-btn" onclick="setMiiPreviewEmote('shocked', this)">shock</button>
-          <button class="mii-mini-btn" onclick="if(miiStudio && miiStudio.resetYaw)miiStudio.resetYaw()" title="Snap camera back to front face">↺ front</button>
+          <button class="mii-mini-btn active" onclick="setMiiPreviewEmote('curious', this)">Custom</button>
+          <button class="mii-mini-btn" onclick="setMiiPreviewEmote('smug', this)">Smug</button>
+          <button class="mii-mini-btn" onclick="setMiiPreviewEmote('happy', this)">Happy</button>
+          <button class="mii-mini-btn" onclick="setMiiPreviewEmote('shocked', this)">Shock</button>
+          <button class="mii-mini-btn" onclick="if(miiStudio && miiStudio.resetYaw)miiStudio.resetYaw()" title="Snap camera back to front face">↺ Front</button>
         </div>
-        <div class="mii-sec-label" style="margin:2px 0 0 0;">quick presets &amp; memes</div>
+        <div class="mii-sec-label" style="margin:2px 0 0 0;">Quick Presets &amp; Memes</div>
         <div class="mii-preset-row">
-          <button class="mii-mini-btn" onclick="applyMiiPreset('cozy')">agy default</button>
-          <button class="mii-mini-btn" onclick="applyMiiPreset('matt')">wii boss</button>
-          <button class="mii-mini-btn" onclick="applyMiiPreset('tinyface')">tiny face</button>
-          <button class="mii-mini-btn" onclick="applyMiiPreset('sloth')">sloth meme</button>
-          <button class="mii-mini-btn" onclick="randomizeMiiDraft()">random 🎲</button>
+          <button class="mii-mini-btn" onclick="applyMiiPreset('cozy')">Agy Default</button>
+          <button class="mii-mini-btn" onclick="applyMiiPreset('matt')">Wii Boss</button>
+          <button class="mii-mini-btn" onclick="applyMiiPreset('tinyface')">Tiny Face</button>
+          <button class="mii-mini-btn" onclick="applyMiiPreset('sloth')">Sloth Meme</button>
+          <button class="mii-mini-btn" onclick="randomizeMiiDraft()">Random 🎲</button>
         </div>
       </div>
 
       <!-- Right: Authentic Wii Mii Maker Category Tabs & Controls -->
       <div class="mii-controls-card">
         <div class="mii-tabs" id="miiTabBar">
-          <button class="mii-tab active" data-tab="body" onclick="selectMiiTab('body')">👕 body</button>
-          <button class="mii-tab" data-tab="head" onclick="selectMiiTab('head')">🙂 head</button>
-          <button class="mii-tab" data-tab="hair" onclick="selectMiiTab('hair')">💇 hair</button>
-          <button class="mii-tab" data-tab="brows" onclick="selectMiiTab('brows')">🤨 brows</button>
-          <button class="mii-tab" data-tab="eyes" onclick="selectMiiTab('eyes')">👀 eyes</button>
-          <button class="mii-tab" data-tab="nose" onclick="selectMiiTab('nose')">👃 nose</button>
-          <button class="mii-tab" data-tab="mouth" onclick="selectMiiTab('mouth')">👄 mouth</button>
-          <button class="mii-tab" data-tab="extras" onclick="selectMiiTab('extras')">🕶️ extras</button>
-          <button class="mii-tab" data-tab="chibis" onclick="selectMiiTab('chibis')">👥 chibis</button>
+          <button class="mii-tab active" data-tab="body" onclick="selectMiiTab('body')">👕 Body</button>
+          <button class="mii-tab" data-tab="head" onclick="selectMiiTab('head')">🙂 Head</button>
+          <button class="mii-tab" data-tab="hair" onclick="selectMiiTab('hair')">💇 Hair</button>
+          <button class="mii-tab" data-tab="brows" onclick="selectMiiTab('brows')">🤨 Brows</button>
+          <button class="mii-tab" data-tab="eyes" onclick="selectMiiTab('eyes')">👀 Eyes</button>
+          <button class="mii-tab" data-tab="nose" onclick="selectMiiTab('nose')">👃 Nose</button>
+          <button class="mii-tab" data-tab="mouth" onclick="selectMiiTab('mouth')">👄 Mouth</button>
+          <button class="mii-tab" data-tab="extras" onclick="selectMiiTab('extras')">🕶️ Extras</button>
+          <button class="mii-tab" data-tab="chibis" onclick="selectMiiTab('chibis')">👥 Chibis</button>
         </div>
         <div class="mii-panel-body" id="miiPanelBody"></div>
         <div class="mii-footer">
           <div style="display:flex; gap:7px; flex-wrap:wrap;">
-            <button class="action-btn secondary" onclick="resetMiiDraft()">reset</button>
+            <button class="action-btn secondary" onclick="resetMiiDraft()">Reset</button>
           </div>
           <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center;">
-            <button class="action-btn secondary" id="btnSaveNewMii" onclick="saveMiiProfile(true)" title="Save as a separate chibi and replace the current one">+ create new &amp; replace</button>
+            <button class="action-btn secondary" id="btnSaveNewMii" onclick="saveMiiProfile(true)" title="Save as a separate chibi and replace the current one">+ Create New &amp; Replace</button>
             <button class="mii-save-btn" id="btnSaveMii" onclick="saveMiiProfile(false)">OK! Save Mii &amp; Enter World</button>
           </div>
         </div>
@@ -1349,14 +1349,14 @@
 <!-- Nintendo-Style Games & Apps Channel Plaza -->
 <div class="modal-backdrop" id="modalChannels">
   <div class="modal" style="width:min(820px, calc(100% - 28px));">
-    <h3><span>🎮 apps &amp; mini-games plaza</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <h3><span>🎮 Apps &amp; Mini-Games Plaza</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
     <div style="font-size:13px; color:var(--ink-soft); margin-bottom:10px;">
-      everything on your planet in one clean place — tap any channel card to jump right in!
+      Everything on your planet in one clean place — tap any channel card to jump right in!
     </div>
     <div class="channel-grid">
       <button class="channel-tile" id="btnHL">
         <div class="channel-ico" style="background:rgba(50,184,109,0.16);">🎲</div>
-        <div class="channel-title"><span>Higher or Lower</span><span class="channel-badge" id="chBestStreak">best 0</span></div>
+        <div class="channel-title"><span>Higher or Lower</span><span class="channel-badge" id="chBestStreak">Best 0</span></div>
         <div class="channel-sub">124 cards: Spotify plays, IMDb ratings, Games, Countries &amp; Animals!</div>
       </button>
 
@@ -1375,7 +1375,7 @@
       <button class="channel-tile" id="btnMiiMaker">
         <div class="channel-ico" style="background:rgba(76,110,245,0.16);">👤</div>
         <div class="channel-title"><span>Mii Maker Studio</span></div>
-        <div class="channel-sub">Customize face, hair, vibe or switch between saved chibis.</div>
+        <div class="channel-sub">Customize face, hair, interests or switch between saved chibis.</div>
       </button>
 
       <button class="channel-tile" id="btnChannelsWardrobe" onclick="closeModals(); renderWardrobeModal(); openModal('modalWardrobe');">
@@ -1392,7 +1392,7 @@
 
       <button class="channel-tile" id="btnWeather">
         <div class="channel-ico" style="background:rgba(56,189,248,0.18);"><span id="weatherIconSpan">☀</span></div>
-        <div class="channel-title"><span>Weather Control</span><span class="channel-badge" id="weatherHudText">clear</span></div>
+        <div class="channel-title"><span>Weather Control</span><span class="channel-badge" id="weatherHudText">Clear</span></div>
         <div class="channel-sub">Cycle 3D sunshine, clouds, rain, snow &amp; storms.</div>
       </button>
 
@@ -1411,8 +1411,8 @@
       </button>
     </div>
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:14px; padding-top:10px; border-top:1.5px solid var(--ui-border);">
-      <button class="action-btn secondary" id="btnNewChibi">+ create new chibi</button>
-      <button class="action-btn secondary" onclick="closeModals(); resetTicTacToe(false); openModal('modalHouse');">⌂ peek inside cottage</button>
+      <button class="action-btn secondary" id="btnNewChibi">+ Create New Chibi</button>
+      <button class="action-btn secondary" onclick="closeModals(); resetTicTacToe(false); openModal('modalHouse');">⌂ Peek Inside Cottage</button>
     </div>
   </div>
 </div>
@@ -4615,7 +4615,7 @@ function closeModals() { document.querySelectorAll('.modal-backdrop').forEach(m 
 function openChannelsModal() {
   const sc = (state.memories && state.memories.score) || {};
   const bs = document.getElementById('chBestStreak');
-  if (bs) bs.textContent = `best ${sc.hlBest || 0}`;
+  if (bs) bs.textContent = `Best ${sc.hlBest || 0}`;
   if (typeof playMelodyArray === 'function') playMelodyArray([72, 76]);
   openModal('modalChannels');
 }
@@ -4682,9 +4682,9 @@ function updateMoodUI(mood, reason) {
   const mi = document.getElementById('moodIcon');
   const ml = document.getElementById('moodLabel');
   if (mi) mi.textContent = MOOD_ICONS[m] || '·';
-  if (ml) ml.textContent = m;
+  if (ml) ml.textContent = m.charAt(0).toUpperCase() + m.slice(1);
   const mb = document.getElementById('btnMood');
-  if (mb) mb.title = reason ? `${m}: ${reason}` : 'curiosity journal';
+  if (mb) mb.title = reason ? `${m}: ${reason}` : 'Curiosity Journal';
   syncOutfitTo3D();
 }
 
@@ -4979,27 +4979,27 @@ async function sendChatMessage(msg) {
 
 const INTEREST_MAX = 5;
 const INTEREST_SUGGESTIONS = [
-  { label: 'gaming', icon: '🎮' },
+  { label: 'Gaming', icon: '🎮' },
   { label: 'TF2 / CS2', icon: '📦' },
   { label: 'Pokémon TCG', icon: '🃏' },
-  { label: 'anime & manga', icon: '👾' },
-  { label: 'music & vinyl', icon: '🎧' },
-  { label: 'coding & tech', icon: '💻' },
-  { label: 'art & sketching', icon: '🎨' },
-  { label: 'space & science', icon: '🚀' },
-  { label: 'movies & tv', icon: '🎬' },
-  { label: 'cooking & coffee', icon: '☕' },
-  { label: 'books & history', icon: '📚' },
-  { label: 'photography', icon: '📸' },
-  { label: 'nature & pets', icon: '🌿' },
-  { label: 'sports & fitness', icon: '⚽' },
-  { label: 'travel & maps', icon: '✈️' },
-  { label: 'cars & bikes', icon: '🏎️' },
-  { label: 'philosophy', icon: '🧠' },
-  { label: 'memes & internet', icon: '😂' }
+  { label: 'Anime & Manga', icon: '👾' },
+  { label: 'Music & Vinyl', icon: '🎧' },
+  { label: 'Coding & Tech', icon: '💻' },
+  { label: 'Art & Sketching', icon: '🎨' },
+  { label: 'Space & Science', icon: '🚀' },
+  { label: 'Movies & TV', icon: '🎬' },
+  { label: 'Cooking & Coffee', icon: '☕' },
+  { label: 'Books & History', icon: '📚' },
+  { label: 'Photography', icon: '📸' },
+  { label: 'Nature & Pets', icon: '🌿' },
+  { label: 'Sports & Fitness', icon: '⚽' },
+  { label: 'Travel & Maps', icon: '✈️' },
+  { label: 'Cars & Bikes', icon: '🏎️' },
+  { label: 'Philosophy', icon: '🧠' },
+  { label: 'Memes & Internet', icon: '😂' }
 ];
-let brainDraftInterests = ['gaming'];
-let miiModalDraftInterests = ['gaming'];
+let brainDraftInterests = ['Gaming'];
+let miiModalDraftInterests = ['Gaming'];
 
 function normalizeInterestsList(raw, fallbackPack) {
   const out = [];
@@ -5015,13 +5015,13 @@ function normalizeInterestsList(raw, fallbackPack) {
   if (Array.isArray(raw)) raw.forEach(pushItem);
   else if (typeof raw === 'string' && raw.trim()) raw.split(',').forEach(pushItem);
   if (out.length === 0) {
-    const fb = String(fallbackPack || 'gaming').trim();
-    if (fb === 'cozy') { pushItem('space & science'); pushItem('books & history'); }
-    else if (fb === 'coding') { pushItem('coding & tech'); }
-    else if (fb === 'music') { pushItem('music & vinyl'); pushItem('art & sketching'); }
+    const fb = String(fallbackPack || 'Gaming').trim();
+    if (fb === 'cozy') { pushItem('Space & Science'); pushItem('Books & History'); }
+    else if (fb === 'coding') { pushItem('Coding & Tech'); }
+    else if (fb === 'music') { pushItem('Music & Vinyl'); pushItem('Art & Sketching'); }
     else fb.split(',').forEach(pushItem);
   }
-  if (out.length === 0) out.push('gaming');
+  if (out.length === 0) out.push('Gaming');
   return out.slice(0, INTEREST_MAX);
 }
 
@@ -5043,14 +5043,14 @@ function renderInterestPicker(targetMode) {
   const selEl = document.getElementById(targetMode === 'mii' ? 'miiSelectedInterests' : 'cfgSelectedInterests');
   const gridEl = document.getElementById(targetMode === 'mii' ? 'miiInterestGrid' : 'cfgInterestGrid');
   const cntEl = document.getElementById(targetMode === 'mii' ? 'miiInterestCount' : 'cfgInterestCount');
-  if (cntEl) cntEl.textContent = `${list.length} / ${INTEREST_MAX} picked`;
+  if (cntEl) cntEl.textContent = `${list.length} / ${INTEREST_MAX} Picked`;
   if (targetMode === 'brain') {
     const hid = document.getElementById('cfgInterestPack');
-    if (hid) hid.value = list.join(', ') || 'gaming';
+    if (hid) hid.value = list.join(', ') || 'Gaming';
   }
   if (selEl) {
     if (list.length === 0) {
-      selEl.innerHTML = `<span style="font-size:11.5px; color:var(--ink-soft);">click tags below or type your own (up to ${INTEREST_MAX})</span>`;
+      selEl.innerHTML = `<span style="font-size:11.5px; color:var(--ink-soft);">Click tags below or type your own (up to ${INTEREST_MAX})</span>`;
     } else {
       selEl.innerHTML = '';
       list.forEach(item => {
@@ -5231,7 +5231,7 @@ function updateScoreUI() {
   const cb = document.getElementById('chBestStreak');
   if (hs) hs.textContent = sc.hlStreak || 0;
   if (hb) hb.textContent = sc.hlBest || 0;
-  if (cb) cb.textContent = `best ${sc.hlBest || 0}`;
+  if (cb) cb.textContent = `Best ${sc.hlBest || 0}`;
 }
 
 let activeJournalChapter = 'all';
@@ -6389,13 +6389,13 @@ function getChibiName() {
 function syncChibiNameUI(explicitName = null) {
   const nm = (explicitName !== null ? String(explicitName).trim() : getChibiName()) || 'agy';
   const ci = document.getElementById('chatInput');
-  if (ci && !state.isChatting) ci.placeholder = `say something to ${nm}... (press Enter)`;
+  if (ci && !state.isChatting) ci.placeholder = `Say something to ${nm}... (press Enter)`;
   const hh = document.getElementById('houseModalHeading');
-  if (hh) hh.textContent = `⌂ ${nm}'s cottage & personal stuff`;
+  if (hh) hh.textContent = `⌂ ${nm}'s Cottage & Personal Stuff`;
   const jh = document.getElementById('journalModalHeading');
-  if (jh) jh.textContent = `${nm}'s field journal`;
+  if (jh) jh.textContent = `${nm}'s Field Journal`;
   const wh = document.getElementById('wardrobeModalHeading');
-  if (wh) wh.textContent = `${nm}'s 3d wardrobe`;
+  if (wh) wh.textContent = `${nm}'s 3D Wardrobe`;
   const bf = document.getElementById('btnFindAgy');
   if (bf) bf.setAttribute('data-tip', `find ${nm}`);
   const hn = document.getElementById('hudChibiName');
@@ -7011,7 +7011,7 @@ function applyWeatherVisuals(cond, labelTxt = '') {
   const wIco = document.getElementById('weatherIconSpan');
   if (wIco) wIco.textContent = icons[weatherState.condition] || '☀';
   else if (wBtn && wBtn.firstChild && wBtn.firstChild.nodeType === 3) wBtn.firstChild.textContent = (icons[weatherState.condition] || '☀') + ' ';
-  if (wTxt) wTxt.textContent = pillTxt;
+  if (wTxt) wTxt.textContent = pillTxt ? (pillTxt.charAt(0).toUpperCase() + pillTxt.slice(1)) : 'Clear';
   const showClouds = ['cloudy', 'rain', 'storm', 'snow'].includes(weatherState.condition);
   cloudMat3D.color.setHex(weatherState.condition === 'storm' ? 0x6f7588 : (weatherState.condition === 'rain' ? 0xbfc7d6 : 0xf7f8fc));
   weatherClouds.forEach(c => { c.mesh.visible = showClouds; });
@@ -7097,8 +7097,8 @@ function syncFocusUI() {
   const txt = formatFocusClock(focusState.remainSec);
   if (d) d.textContent = txt;
   if (l) l.textContent = focusState.running ? `${focusState.modeLabel} running — ${getChibiName()} is studying at the desk!` : `${focusState.modeLabel} (${Math.round(focusState.totalSec/60)}m)`;
-  if (b) b.textContent = focusState.running ? 'pause' : 'start session';
-  if (h) h.textContent = focusState.running ? txt : 'focus';
+  if (b) b.textContent = focusState.running ? 'Pause' : 'Start Session';
+  if (h) h.textContent = focusState.running ? txt : 'Focus';
 }
 
 function setFocusPreset(mins, label) {
@@ -7476,11 +7476,11 @@ function syncRoomHud(rm) {
     if (bLeave) bLeave.style.display = '';
     if (!wasConn && !roomSyncTimer) startRoomSyncLoop();
   } else {
-    if (txtEl) txtEl.textContent = 'solo';
+    if (txtEl) txtEl.textContent = 'Solo';
     if (dot) dot.style.display = 'none';
     if (stEl) stEl.textContent = roomState.lastError
       ? `⚠ ${roomState.lastError}`
-      : 'solo mode — click Create Lobby or enter a 5-character code!';
+      : 'Solo mode — click Create Lobby or enter a 5-character code!';
     if (bCopy) bCopy.style.display = 'none';
     if (bLeave) bLeave.style.display = 'none';
     clearRemotePeerMeshes();
@@ -7876,7 +7876,7 @@ function toggleCompactMode(forceVal) {
   document.body.classList.toggle('compact', next);
   try { localStorage.setItem('agy_compact', next ? '1' : '0'); } catch(e) {}
   const btn = document.getElementById('btnCompact');
-  if (btn) btn.textContent = next ? '◱ full' : '◱ compact';
+  if (btn) btn.textContent = next ? '◱ Full' : '◱ Compact';
   try {
     if (next) {
       if (!window._preCompactSize) window._preCompactSize = { w: window.outerWidth || 1100, h: window.outerHeight || 760 };
