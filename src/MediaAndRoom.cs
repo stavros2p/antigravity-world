@@ -791,7 +791,7 @@ namespace AntigravityWorld
         {
             var outList = new List<object>();
             var en = arr as IEnumerable;
-            if (en != null) foreach (object x in en) outList.Add(x);
+            if (en != null) foreach (object x in en) if (x != null) outList.Add(x);
             return outList;
         }
 
