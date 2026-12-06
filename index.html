@@ -3533,7 +3533,7 @@ function syncOutfitTo3D() {
   const napping = agy.currentPlace === 'picnic' && agy.emote === 'smug';
   const effHat = (fit.hat && fit.hat !== 'none') ? fit.hat : (musicActive ? 'headphones' : (napping ? 'sleepcap' : 'none'));
   const prof = getActiveMiiProfile();
-  const useOutfitColors = !!(fit.id && fit.id !== 'classic_midnight');
+  const useOutfitColors = !!(fit && fit.id && fit.id !== 'classic_midnight');
   syncMiiRig(agyRig, prof, Object.assign({}, fit, { effHat, useOutfitColors }), {
     emote: agy.emote,
     isBlinking: agy.isBlinking,
@@ -5408,9 +5408,10 @@ function renderWardrobeModal() {
   if (!box) return;
   box.innerHTML = '';
   const curId = (state.memories.currentOutfit && state.memories.currentOutfit.id) || '';
-  const list = state.memories.wardrobe || [];
+  const list = (state.memories.wardrobe || []).filter(Boolean);
   list.forEach(o => {
-    const active = o.id === curId;
+    const oid = o.id || '';
+    const active = oid && oid === curId;
     const row = document.createElement('div');
     row.style.cssText = `display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 11px; border:1.6px solid var(--ink); border-radius:6px; background:${active ? 'rgba(0,0,0,0.06)' : 'transparent'};`;
     const tags = [o.hat !== 'none' ? `hat: ${o.hat}` : null, o.accessory !== 'none' ? `acc: ${o.accessory}` : null, o.unusual && o.unusual !== 'none' ? `unusual: ${o.unusual}` : null].filter(Boolean).join(' • ');
@@ -5425,8 +5426,8 @@ function renderWardrobeModal() {
       </div>`;
     const btn = document.createElement('button');
     btn.className = 'action-btn' + (active ? ' secondary' : '');
-    btn.textContent = active ? 'on' : 'wear';
-    btn.onclick = () => equipOutfitById(o.id, true);
+    btn.textContent = active ? 'On' : 'Wear';
+    btn.onclick = () => { if (o && o.id) equipOutfitById(o.id, true); };
     row.appendChild(btn);
     box.appendChild(row);
   });
@@ -6140,12 +6141,13 @@ function renderMiiPanel() {
   const p = miiDraft;
 
   if (miiActiveTab === 'chibis') {
-    const saved = (state.memories && Array.isArray(state.memories.savedMiis)) ? state.memories.savedMiis : [];
+    const saved = (state.memories && Array.isArray(state.memories.savedMiis)) ? state.memories.savedMiis.filter(Boolean) : [];
     const curId = (state.memories && state.memories.miiProfile && state.memories.miiProfile.id) || '';
     const cardsHtml = saved.length
       ? saved.map(m => {
-          const isCur = m.id && m.id === curId;
-          const nm = escapeHtml(m.miiName || 'agy');
+          const mid = m.id || '';
+          const isCur = !!(mid && mid === curId);
+          const nm = escapeHtml(m.miiName || 'Agy');
           const sh = escapeHtml(m.shirtColor || '#292346');
           const sk = escapeHtml(m.skinColor || '#fbe0c4');
           const desc = [m.hairStyle || 'swoop', m.headShape || 'round', m.glasses && m.glasses !== 'none' ? m.glasses : null].filter(Boolean).join(' • ');
@@ -6158,9 +6160,9 @@ function renderMiiPanel() {
               </div>
             </div>
             <div style="display:flex; gap:5px; flex-shrink:0;">
-              ${isCur ? '' : `<button type="button" class="mii-mini-btn active" onclick="activateSavedMii('${escapeHtml(m.id)}')">Replace</button>`}
-              <button type="button" class="mii-mini-btn" onclick="editSavedMii('${escapeHtml(m.id)}')">Edit</button>
-              ${saved.length > 1 && !isCur ? `<button type="button" class="mii-mini-btn" onclick="deleteSavedMii('${escapeHtml(m.id)}')" title="Delete">✕</button>` : ''}
+              ${isCur ? '' : `<button type="button" class="mii-mini-btn active" onclick="activateSavedMii('${escapeHtml(mid)}')">Replace</button>`}
+              <button type="button" class="mii-mini-btn" onclick="editSavedMii('${escapeHtml(mid)}')">Edit</button>
+              ${saved.length > 1 && !isCur ? `<button type="button" class="mii-mini-btn" onclick="deleteSavedMii('${escapeHtml(mid)}')" title="Delete">✕</button>` : ''}
             </div>
           </div>`;
         }).join('')
@@ -6505,7 +6507,7 @@ async function activateSavedMii(id) {
 
 function editSavedMii(id) {
   const saved = (state.memories && Array.isArray(state.memories.savedMiis)) ? state.memories.savedMiis : [];
-  const found = saved.find(m => m.id === id);
+  const found = saved.find(m => m && m.id === id);
   if (!found) return;
   miiCreateNewMode = false;
   miiDraft = normalizeMiiProfile(found);
@@ -7168,7 +7170,7 @@ function resetFocusTimer() {
 function renderTodoList() {
   const box = document.getElementById('todoList');
   if (!box) return;
-  const list = (state.memories && Array.isArray(state.memories.todos)) ? state.memories.todos : [];
+  const list = (state.memories && Array.isArray(state.memories.todos)) ? state.memories.todos.filter(Boolean) : [];
   if (list.length === 0) {
     box.innerHTML = `<div style="font-size:12px; opacity:0.7; padding:6px;">No tasks yet — add one above or tell ${escapeHtml(getChibiName())} in chat!</div>`;
     return;
@@ -7176,10 +7178,10 @@ function renderTodoList() {
   box.innerHTML = list.map(t => `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 9px; border:1.5px solid var(--ink); border-radius:6px; background:${t.done ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.5)'};">
       <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; font-size:12.6px; text-decoration:${t.done ? 'line-through' : 'none'}; opacity:${t.done ? 0.65 : 1};">
-        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="todoCmd('toggle','','${escapeHtml(t.id)}')" style="width:15px;height:15px;" />
-        <span>${escapeHtml(t.text)}</span>
+        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="todoCmd('toggle','','${escapeHtml(t.id || '')}')" style="width:15px;height:15px;" />
+        <span>${escapeHtml(t.text || '')}</span>
       </label>
-      <button class="close-btn" style="padding:1px 7px; font-size:11px;" onclick="todoCmd('delete','','${escapeHtml(t.id)}')">✕</button>
+      <button class="close-btn" style="padding:1px 7px; font-size:11px;" onclick="todoCmd('delete','','${escapeHtml(t.id || '')}')">✕</button>
     </div>
   `).join('');
 }
@@ -7562,9 +7564,9 @@ async function joinMultiRoom(randomFlag = false, mode = '') {
       syncRoomHud({ connected: false, lastError: (res && res.error) || 'Lobby not found' });
       return;
     }
-    roomSeenClientMsgIds = new Set((res.messages || []).map(m => m.id));
-    roomState.peers = res.peers || [];
-    roomState.messages = res.messages || [];
+    roomSeenClientMsgIds = new Set((res.messages || []).filter(m => m && m.id).map(m => m.id));
+    roomState.peers = (res.peers || []).filter(Boolean);
+    roomState.messages = (res.messages || []).filter(Boolean);
     syncRemotePeers(roomState.peers);
     renderRoomModalLists();
     toast(`Lobby ready: ${res.roomCode} (${res.playerCount}/${res.maxPlayers})!`);
@@ -7671,7 +7673,8 @@ function handleRoomSyncResult(res) {
   const stEl = document.getElementById('roomStatusText');
   if (stEl && roomState.connected) stEl.innerHTML = `✓ Lobby Live • Code: <span style="font-size:17px;letter-spacing:2px;font-weight:900;background:rgba(76,110,245,0.16);padding:2px 9px;border-radius:8px;">${escapeHtml(roomState.roomCode)}</span> • ${roomState.playerCount}/${roomState.maxPlayers} Chibis`;
 
-  for (const m of roomState.messages) {
+  for (const m of (roomState.messages || [])) {
+    if (!m || !m.id) continue;
     if (!roomSeenClientMsgIds.has(m.id)) {
       roomSeenClientMsgIds.add(m.id);
       if (m.peerId !== roomState.peerId) {
