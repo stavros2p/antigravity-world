@@ -5162,27 +5162,32 @@ async function saveBrainConfig() {
   const localModel = (document.getElementById('cfgLocalModel').value || 'llama3.2').trim();
   const weatherCity = (document.getElementById('cfgWeatherCity').value || '').trim();
   const interests = normalizeInterestsList(brainDraftInterests, state.interestPack);
-  const interestPack = interests.join(', ') || 'gaming';
+  const interestPack = interests.join(', ') || 'Gaming';
   const autonomySeconds = parseInt(document.getElementById('cfgAutonomy').value, 10);
   const voiceBlips = !!document.getElementById('chkVoiceBlips').checked;
   const payload = { aiProvider, model, localBaseUrl, localModel, weatherCity, interests, interestPack, autonomySeconds, voiceBlips };
   if (apiKey) payload.apiKey = apiKey;
+  state.interests = interests;
+  state.interestPack = interestPack;
+  syncMiiInterestsBadge(interests);
   try {
-    const st = await fetch('/api/config', {
+    const resp = await fetch('/api/config', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-    }).then(r => r.json());
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const st = await resp.json();
     applyState(st);
     document.getElementById('cfgApiKey').value = '';
     if (weatherCity && typeof syncLiveWeatherNow === 'function') syncLiveWeatherNow(weatherCity);
     toast(aiProvider === 'gemini'
-      ? (st.hasCloudKey ? `brain key saved (${st.maskedKey})!` : 'brain settings saved.')
-      : `connected ${aiProvider} (${localModel})!`);
+      ? (st.hasCloudKey ? `Brain key & interests saved (${st.maskedKey})!` : 'Brain settings & interests saved.')
+      : `Connected ${aiProvider} (${localModel})!`);
     closeModals();
     setBubble(aiProvider === 'gemini'
-      ? "full brain & search connected. let's hang out on my globe!"
-      : `switched to offline ${aiProvider} (${localModel})! zero api keys needed~`, 'love', 9);
+      ? "Full brain & search connected. Let's hang out on my globe!"
+      : `Switched to offline ${aiProvider} (${localModel})! Zero API keys needed~`, 'love', 9);
   } catch (err) {
-    toast('could not save settings—try restarting the app.');
+    toast('Could not save settings (' + ((err && err.message) || 'connection lost') + ') — reopen AntigravityWorld.exe if closed.');
   }
 }
 
