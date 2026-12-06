@@ -221,18 +221,53 @@ namespace AntigravityWorld
                 catch { }
             }
 
-            string searchPhrase = (!string.IsNullOrEmpty(artist) && track != q) ? (artist + " " + track + " audio") : (q + " audio");
-            var ytIds = new List<string>();
-            try
+            string baseQ = (!string.IsNullOrEmpty(artist) && track != q) ? (artist + " " + track) : q;
+            var rawIds = new List<string>();
+            foreach (string suffix in new[] { " lyrics", " audio" })
             {
-                string ytHtml = Http.GetStringAsync("https://www.youtube.com/results?search_query=" + Uri.EscapeDataString(searchPhrase)).GetAwaiter().GetResult();
-                foreach (Match m in Regex.Matches(ytHtml, "\"videoId\":\"([A-Za-z0-9_-]{11})\""))
+                try
                 {
-                    string vid = m.Groups[1].Value;
-                    if (!ytIds.Contains(vid)) { ytIds.Add(vid); if (ytIds.Count >= 8) break; }
+                    using (var cts = new CancellationTokenSource(5500))
+                    {
+                        var yr = Http.GetAsync("https://www.youtube.com/results?search_query=" + Uri.EscapeDataString(baseQ + suffix), cts.Token).GetAwaiter().GetResult();
+                        if (yr.IsSuccessStatusCode)
+                        {
+                            string ytHtml = yr.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                            foreach (Match m in Regex.Matches(ytHtml, "\"videoId\":\"([A-Za-z0-9_-]{11})\""))
+                            {
+                                string vid = m.Groups[1].Value;
+                                if (!rawIds.Contains(vid)) { rawIds.Add(vid); if (rawIds.Count >= 12) break; }
+                            }
+                        }
+                    }
                 }
+                catch { }
+                if (rawIds.Count >= 10) break;
             }
-            catch { }
+
+            var embedIds = new List<string>();
+            var restIds = new List<string>();
+            int checkedCnt = 0;
+            foreach (string vid in rawIds)
+            {
+                if (checkedCnt < 5 && embedIds.Count < 3)
+                {
+                    checkedCnt++;
+                    try
+                    {
+                        using (var oCts = new CancellationTokenSource(1400))
+                        {
+                            var oe = Http.GetAsync("https://www.youtube.com/oembed?url=" + Uri.EscapeDataString("https://www.youtube.com/watch?v=" + vid) + "&format=json", oCts.Token).GetAwaiter().GetResult();
+                            if (oe.IsSuccessStatusCode) { embedIds.Add(vid); continue; }
+                        }
+                    }
+                    catch { }
+                }
+                restIds.Add(vid);
+            }
+            var ytIds = new List<string>();
+            ytIds.AddRange(embedIds);
+            ytIds.AddRange(restIds);
 
             if (ytIds.Count == 0 && string.IsNullOrEmpty(fallbackUrl))
                 return new Dictionary<string, object> { { "ok", false }, { "error", "Could not find an audio stream for '" + q + "' right now." } };
@@ -241,7 +276,9 @@ namespace AntigravityWorld
             return new Dictionary<string, object>
             {
                 { "ok", true }, { "source", "world_player" }, { "display", display }, { "track", track },
-                { "artist", artist }, { "albumArt", albumArt }, { "videoIds", ytIds.ToArray() }, { "previewUrl", fallbackUrl }
+                { "artist", artist }, { "albumArt", albumArt },
+                { "ytIds", ytIds.ToArray() }, { "videoIds", ytIds.ToArray() },
+                { "fallbackAudioUrl", fallbackUrl }, { "previewUrl", fallbackUrl }
             };
         }
 
