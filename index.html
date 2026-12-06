@@ -54,7 +54,7 @@
   body.compact .top-left-hud .pill:not(#btnCompact):not(#btnFocus):not(#btnCustomizeMii) { display: none !important; }
   body.compact .top-left-hud { top: 8px; left: 8px; gap: 5px; }
   body.compact .pill { padding: 5px 10px; font-size: 11.5px; }
-  body.compact .right-dock { top: auto; bottom: 52px; left: 50%; right: auto; gap: 5px; transform: translateX(-50%) scale(0.84); transform-origin: center bottom; max-width: calc(100vw - 12px); flex-wrap: nowrap; }
+  body.compact .right-dock { top: auto; bottom: 52px; left: 50%; right: auto; gap: 4px; transform: translateX(-50%) scale(0.78); transform-origin: center bottom; max-width: calc(100vw - 12px); flex-wrap: nowrap; }
   body.compact .cam-hint { display: none !important; }
   body.compact .chat-dock { top: auto; bottom: 8px; left: 8px; transform: none; width: calc(100vw - 16px); }
   body.compact .agy-speech-card { top: 44px; left: 8px; right: 8px; width: auto; max-height: calc(100vh - 150px); font-size: 13px; padding: 10px 12px; }
@@ -745,6 +745,41 @@
     font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
   }
   .chess-side-btns { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+
+  /* Floating On-Screen To-Do Checklist Widget */
+  .todo-float-widget {
+    position: fixed; right: 16px; bottom: 96px; width: min(275px, calc(100vw - 24px));
+    background: var(--paper-card); color: var(--ink);
+    border: 1.8px solid var(--ui-border); border-radius: 16px;
+    box-shadow: 0 5px 0 var(--ui-shadow), 0 14px 32px rgba(10, 15, 32, 0.24);
+    backdrop-filter: blur(10px);
+    padding: 10px 12px; z-index: 22; pointer-events: auto;
+    display: none; flex-direction: column; gap: 8px;
+  }
+  .todo-float-widget.open { display: flex; }
+  .todo-float-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 900;
+  }
+  .todo-float-body { display: flex; flex-direction: column; gap: 7px; }
+  .todo-float-widget.collapsed .todo-float-body { display: none; }
+  .todo-float-list {
+    display: flex; flex-direction: column; gap: 5px; max-height: 185px; overflow-y: auto;
+  }
+  .todo-float-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 5px 8px; border-radius: 9px;
+    border: 1.4px solid var(--ui-border); background: rgba(128, 138, 175, 0.08);
+    font-size: 12px; font-weight: 700;
+  }
+  .todo-float-item.done { opacity: 0.6; text-decoration: line-through; }
+  .todo-float-add { display: flex; gap: 5px; }
+  .todo-float-add input {
+    flex: 1; min-width: 0; padding: 5px 9px; border-radius: 9px;
+    border: 1.5px solid var(--ui-border); background: rgba(255,255,255,0.92);
+    color: #1f2438; font-family: inherit; font-size: 12px; font-weight: 600; user-select: text;
+  }
+  body.compact .todo-float-widget { bottom: 92px; right: 8px; width: 235px; padding: 8px 10px; }
 </style>
 <script src="/three.min.js"></script>
 <script>
@@ -788,20 +823,24 @@
 
 <!-- Bottom-Center Horizontal Arcade Dock -->
 <div class="right-dock">
-  <button class="dock-pill dock-primary" id="btnChannels" onclick="openChannelsModal('games')" title="Open Mini-Games & Multiplayer">
+  <button class="dock-pill dock-primary" id="btnChannels" onclick="openChannelsModal('games')" title="Open Mini-Games">
     <span>🎮</span><span>Games</span>
   </button>
-  <button class="dock-pill dock-primary" id="btnApps" onclick="openChannelsModal('apps')" title="Open Planet Apps, Journal, Mailbox & Mii Maker">
+  <button class="dock-pill dock-primary" id="btnApps" onclick="openChannelsModal('apps')" title="Open Planet Apps, Journal, Email, Notes, To-Do, Mii Maker, Wardrobe, Weather &amp; Day/Night">
     <span>📱</span><span>Apps</span>
+  </button>
+  <button class="dock-pill dock-primary" id="btnMultiWorld" onclick="openRoomModal()" title="Host or join an 8-player shared globe">
+    <span>🌐</span><span>Multi World</span>
+    <span class="dot" id="roomDot" style="display:none;"></span>
   </button>
   <button class="dock-pill" id="btnFindAgy" title="Spin the camera straight to your chibi">
     <span>📍</span><span>Find Chibi</span>
   </button>
-  <button class="dock-pill" id="btnBrain" title="AI Brain, Ollama / Gemini API Key & Settings">
+  <button class="dock-pill" id="btnBrain" title="AI Brain, Ollama / Gemini API Key &amp; Settings">
     <span>🧠</span><span>AI Brain</span>
     <span class="dot" id="brainDot"></span>
   </button>
-  <button class="dock-pill" id="btnMusic" title="Spotify & 3D Music Machine">
+  <button class="dock-pill" id="btnMusic" title="Spotify &amp; 3D Music Machine">
     <span>🎶</span><span>Music</span>
   </button>
 </div>
@@ -811,6 +850,22 @@
 <div class="agy-speech-card" id="agySpeechCard">
   <div class="sp-head"><span id="agySpeechWho">Agy</span><button class="sp-x" onclick="dismissSpeechCard()" title="Dismiss">✕</button></div>
   <div id="agySpeechText"></div>
+</div>
+<div class="todo-float-widget" id="todoFloatWidget">
+  <div class="todo-float-head">
+    <span>✅ To-Do List <span class="channel-badge" id="todoFloatCount" style="margin-left:3px;">0</span></span>
+    <span style="display:flex; gap:4px; align-items:center;">
+      <button class="sp-x" id="btnTodoFloatMin" onclick="toggleTodoFloatMin()" title="Minimize / Expand">—</button>
+      <button class="sp-x" onclick="showTodoWidget(false)" title="Hide panel">✕</button>
+    </span>
+  </div>
+  <div class="todo-float-body">
+    <div class="todo-float-add">
+      <input id="todoWidgetInput" type="text" placeholder="Type something to do..." onkeydown="if(event.key==='Enter')addTodoFromWidget()" />
+      <button class="btn-send" style="padding:5px 10px;" onclick="addTodoFromWidget()">Add</button>
+    </div>
+    <div class="todo-float-list" id="todoWidgetList"></div>
+  </div>
 </div>
 
 <!-- Minimal Chat Box -->
@@ -1037,7 +1092,7 @@
           <path d="M21.2 6.2c-2.8-1.4-6.2-1.4-9.2 0v13.2c3-1.4 6.4-1.4 9.2 0z" fill="#ece7db"/>
           <polygon points="15.5,5.4 18,5.4 18,10.5 16.75,9.3 15.5,10.5" fill="#d94e67"/>
         </svg>
-        <span id="journalModalHeading">Agy's Field Journal</span>
+        <span id="journalModalHeading">Agy's Curiosity Journal</span>
       </span>
       <span style="display:flex;gap:6px;align-items:center;">
         <button class="chip" onclick="closeModals(); triggerAutonomy('journal_btn')">+ Explore New Topic</button>
@@ -1078,16 +1133,11 @@
   </div>
 </div>
 
-<!-- Mailbox & Personal Email Modal -->
+<!-- Personal Email Modal -->
 <div class="modal-backdrop" id="modalMailbox">
   <div class="modal" style="width:min(780px, calc(100% - 28px));">
-    <h3><span>Mailbox &amp; Personal Email</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
-    <div class="mail-tabs">
-      <button class="mail-tab active" id="tabMailEmail" onclick="switchMailboxTab('email')">📧 Gmail / Outlook / Yahoo</button>
-      <button class="mail-tab" id="tabMailNotes" onclick="switchMailboxTab('notes')">📝 Notes &amp; Portfolio</button>
-    </div>
+    <h3><span>📧 Personal Email</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
 
-    <!-- Tab 1: Personal Email Hub -->
     <div id="mailboxEmailPane">
       <!-- Open-Source Privacy Banner -->
       <div style="border:1.6px solid #1e6240; border-radius:7px; padding:7px 10px; margin-bottom:9px; background:rgba(30,98,64,0.10); font-size:11.6px; line-height:1.4;">
@@ -1191,19 +1241,24 @@
         </div>
       </div>
     </div>
+  </div>
+</div>
 
-    <!-- Tab 2: Memories & Portfolio -->
-    <div id="mailboxNotesPane" style="display:none;">
-      <div style="font-size:12.5px; font-weight:800; margin-bottom:5px;">Memories About You:</div>
-      <ul id="memoryList" style="padding-left:18px; font-size:12.5px; line-height:1.42; margin-top:4px; max-height:190px; overflow-y:auto;"></ul>
-      <div class="field-row">
-        <input id="newMemInput" type="text" placeholder="Leave a note in my mailbox..." />
-        <button class="action-btn" onclick="addManualMemory()">Save</button>
-      </div>
-      <hr style="border:none; border-top:1px dashed var(--ink-soft); margin:10px 0;" />
-      <div style="font-size:12.5px; font-weight:800; margin-bottom:6px;">Your Local Portfolio Hits:</div>
-      <div id="portfolioChips" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+<!-- Dedicated Notes Modal -->
+<div class="modal-backdrop" id="modalNotes">
+  <div class="modal" style="width:min(620px, calc(100% - 28px));">
+    <h3><span>📝 Notes</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <div style="font-size:12.5px; color:var(--ink-soft); margin-bottom:8px;">
+      Jot down notes, reminders, or memories for you &amp; your chibi:
     </div>
+    <div class="field-row" style="margin:6px 0 12px 0;">
+      <input id="newMemInput" type="text" placeholder="Write a new note..." onkeydown="if(event.key==='Enter')addManualMemory()" />
+      <button class="action-btn" onclick="addManualMemory()">Add Note</button>
+    </div>
+    <ul id="memoryList" style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto;"></ul>
+    <hr style="border:none; border-top:1px dashed var(--ink-soft); margin:12px 0;" />
+    <div style="font-size:12.5px; font-weight:800; margin-bottom:6px;">Local Portfolio Highlights:</div>
+    <div id="portfolioChips" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
   </div>
 </div>
 
@@ -1530,26 +1585,32 @@
         <div class="channel-title"><span>Chess • 10 Elo Bots</span><span class="channel-badge" id="chChessRecord">250–2400+</span></div>
         <div class="channel-sub">Play full chess across 10 Chess.com Elo ratings from beginner to GM!</div>
       </button>
-
-      <button class="channel-tile" id="btnMultiplayer" onclick="closeModals(); openRoomModal();">
-        <div class="channel-ico" style="background:rgba(47,168,110,0.16);">🌐</div>
-        <div class="channel-title"><span>8P Shared Worlds</span><span class="dot" id="roomDot" style="display:none;"></span></div>
-        <div class="channel-sub">Host a room or visit friends so up to 8 chibis hang out.</div>
-      </button>
     </div>
 
     <!-- Tab 2: Apps -->
     <div class="channel-grid" id="plazaAppsGrid" style="display:none;">
       <button class="channel-tile" id="btnJournal">
         <div class="channel-ico" style="background:rgba(217,119,36,0.16);">📔</div>
-        <div class="channel-title"><span>Field Journal</span></div>
+        <div class="channel-title"><span>Curiosity Journal</span></div>
         <div class="channel-sub">Read chapters, explore curiosity notes &amp; chat with your chibi.</div>
       </button>
 
       <button class="channel-tile" id="btnMailbox">
-        <div class="channel-ico" style="background:rgba(224,108,133,0.16);">📬</div>
-        <div class="channel-title"><span>Mailbox &amp; Notes</span></div>
-        <div class="channel-sub">Check saved Gmail/Outlook inbox, draft replies &amp; sticky notes.</div>
+        <div class="channel-ico" style="background:rgba(224,108,133,0.16);">📧</div>
+        <div class="channel-title"><span>Email</span></div>
+        <div class="channel-sub">Check saved Gmail, Outlook or Yahoo inbox &amp; draft replies.</div>
+      </button>
+
+      <button class="channel-tile" id="btnNotes" onclick="closeModals(); openNotesModal();">
+        <div class="channel-ico" style="background:rgba(245,159,0,0.16);">📝</div>
+        <div class="channel-title"><span>Notes</span></div>
+        <div class="channel-sub">Add personal notes, ideas &amp; memories in one clean place.</div>
+      </button>
+
+      <button class="channel-tile" id="btnTodo" onclick="closeModals(); openTodoWidget();">
+        <div class="channel-ico" style="background:rgba(47,168,110,0.16);">✅</div>
+        <div class="channel-title"><span>To-Do List</span></div>
+        <div class="channel-sub">Pop up your on-screen checklist to add &amp; tick tasks right away.</div>
       </button>
 
       <button class="channel-tile" id="btnMiiMaker">
@@ -1560,22 +1621,22 @@
 
       <button class="channel-tile" id="btnChannelsWardrobe" onclick="closeModals(); renderWardrobeModal(); openModal('modalWardrobe');">
         <div class="channel-ico" style="background:rgba(168,85,247,0.16);">👕</div>
-        <div class="channel-title"><span>3D Wardrobe</span></div>
+        <div class="channel-title"><span>Wardrobe</span></div>
         <div class="channel-sub">Equip unlockable cloaks, hats, glasses &amp; particle auras.</div>
       </button>
 
       <button class="channel-tile" id="btnWeather">
         <div class="channel-ico" style="background:rgba(56,189,248,0.18);"><span id="weatherIconSpan">☀</span></div>
-        <div class="channel-title"><span>Weather Control</span><span class="channel-badge" id="weatherHudText">Clear</span></div>
-        <div class="channel-sub">Cycle 3D sunshine, clouds, rain, snow &amp; storms.</div>
+        <div class="channel-title"><span>Weather</span><span class="channel-badge" id="weatherHudText">Auto Sync</span></div>
+        <div class="channel-sub">Matches your real-world local sky — clear, clouds, rain or snow!</div>
       </button>
 
       <button class="channel-tile" id="btnTheme">
         <div class="channel-ico" style="background:rgba(149,134,219,0.20);">
           <span class="ico-sun">☀️</span><span class="ico-moon">🌙</span>
         </div>
-        <div class="channel-title"><span>Day / Night Sky</span></div>
-        <div class="channel-sub">Toggle cozy pastel sunshine or twilight starlight sky.</div>
+        <div class="channel-title"><span>Day / Night</span></div>
+        <div class="channel-sub">Click to switch the world between Day and Night anytime.</div>
       </button>
     </div>
 
@@ -4825,8 +4886,8 @@ function switchPlazaTab(tab = 'games') {
   if (ag) ag.style.display = isGames ? 'none' : 'grid';
   if (hd) hd.textContent = isGames ? '🎮 Mini-Games Plaza' : '📱 Planet Apps';
   if (sub) sub.textContent = isGames
-    ? 'Challenge your chibi or hang out with friends in 8-player shared globes!'
-    : 'Journal, Mailbox, Mii Maker, Wardrobe, Weather, and Sky controls.';
+    ? 'Challenge your chibi at Higher or Lower, 3D Tic-Tac-Toe, or 10-tier Chess!'
+    : 'Curiosity Journal, Email, Notes, To-Do List, Mii Maker, Wardrobe, Weather & Day / Night.';
 }
 
 function openChannelsModal(tab = 'games') {
@@ -4839,14 +4900,10 @@ function openChannelsModal(tab = 'games') {
 }
 
 document.getElementById('btnTheme').onclick = () => {
-  if (!state.themeOverride) {
-    state.themeOverride = state.night ? 'day' : 'night';
-    toast(`manual ${state.themeOverride} mode (click again to return to real-time sky)`);
-  } else {
-    state.themeOverride = null;
-    toast('synced back to your real local time!');
-  }
+  const nextMode = state.night ? 'day' : 'night';
+  state.themeOverride = nextMode;
   syncRealTimeTheme();
+  toast(nextMode === 'night' ? 'Switched to Night mode' : 'Switched to Day mode');
 };
 const _btnMoodEl = document.getElementById('btnMood');
 if (_btnMoodEl) _btnMoodEl.onclick = () => { renderJournalModal(); openModal('modalJournal'); };
@@ -5448,14 +5505,31 @@ async function detectLocalModels() {
 
 async function addManualMemory() {
   const inp = document.getElementById('newMemInput');
-  const v = inp.value.trim();
+  const v = (inp ? inp.value : '').trim();
   if (!v) return;
-  inp.value = '';
+  if (inp) inp.value = '';
   state.memories.notes = state.memories.notes || [];
-  state.memories.notes.push(v);
+  state.memories.notes.unshift(v);
   await persistMemories();
   renderMemoriesModal();
-  toast('saved to mailbox.');
+  toast('Saved to Notes!');
+}
+
+async function deleteManualNote(idx) {
+  state.memories.notes = state.memories.notes || [];
+  if (idx < 0 || idx >= state.memories.notes.length) return;
+  state.memories.notes.splice(idx, 1);
+  await persistMemories();
+  renderMemoriesModal();
+}
+
+function openNotesModal() {
+  renderMemoriesModal();
+  openModal('modalNotes');
+  setTimeout(() => {
+    const inp = document.getElementById('newMemInput');
+    if (inp) inp.focus();
+  }, 60);
 }
 
 async function persistMemories() {
@@ -5634,7 +5708,29 @@ function renderMemoriesModal() {
   const ul = document.getElementById('memoryList');
   if (ul) {
     ul.innerHTML = '';
-    (state.memories.notes || []).forEach(n => { const li = document.createElement('li'); li.textContent = n; ul.appendChild(li); });
+    const notes = state.memories.notes || [];
+    if (notes.length === 0) {
+      const li = document.createElement('li');
+      li.style.cssText = 'font-size:12.5px; color:var(--ink-soft); padding:6px 0;';
+      li.textContent = 'No notes yet — write one above!';
+      ul.appendChild(li);
+    } else {
+      notes.forEach((n, idx) => {
+        const li = document.createElement('li');
+        li.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border:1.5px solid var(--ui-border); border-radius:10px; background:rgba(128,138,175,0.08); font-size:13px;';
+        const sp = document.createElement('span');
+        sp.textContent = n;
+        const del = document.createElement('button');
+        del.className = 'close-btn';
+        del.style.cssText = 'padding:1px 7px; font-size:11px;';
+        del.textContent = '✕';
+        del.title = 'Delete note';
+        del.onclick = () => deleteManualNote(idx);
+        li.appendChild(sp);
+        li.appendChild(del);
+        ul.appendChild(li);
+      });
+    }
   }
   renderJournalModal();
 }
@@ -5735,9 +5831,12 @@ function applyState(st) {
   if (typeof renderTodoList === 'function') renderTodoList();
   if (typeof syncCrowdChibis === 'function') syncCrowdChibis();
   if (st.room && typeof syncRoomHud === 'function') syncRoomHud(st.room);
-  if (st.weatherCity && !window._weatherBooted) {
+  if (!window._weatherBooted) {
     window._weatherBooted = true;
-    if (typeof syncLiveWeatherNow === 'function') syncLiveWeatherNow(st.weatherCity, true);
+    if (typeof syncLiveWeatherNow === 'function') syncLiveWeatherNow(st.weatherCity || '', true);
+    setInterval(() => {
+      if (typeof syncLiveWeatherNow === 'function') syncLiveWeatherNow(state.weatherCity || '', true);
+    }, 900000);
   }
   document.getElementById('cfgStatus').textContent = (st.aiProvider && st.aiProvider !== 'gemini')
     ? `✓ Active offline ${st.aiProvider} (${st.localModel}) — zero API keys needed`
@@ -6643,7 +6742,7 @@ function syncChibiNameUI(explicitName = null) {
   const hh = document.getElementById('houseModalHeading');
   if (hh) hh.textContent = `⌂ ${nm}'s Cottage & Personal Stuff`;
   const jh = document.getElementById('journalModalHeading');
-  if (jh) jh.textContent = `${nm}'s Field Journal`;
+  if (jh) jh.textContent = `${nm}'s Curiosity Journal`;
   const wh = document.getElementById('wardrobeModalHeading');
   if (wh) wh.textContent = `${nm}'s 3D Wardrobe`;
   const bf = document.getElementById('btnFindAgy');
@@ -6849,21 +6948,16 @@ let emailCachedMsgs = [];
 let emailCurrentDraftMeta = { uid: '', inReplyTo: '' };
 
 function switchMailboxTab(tab) {
-  const isEm = tab !== 'notes';
-  document.getElementById('tabMailEmail').classList.toggle('active', isEm);
-  document.getElementById('tabMailNotes').classList.toggle('active', !isEm);
-  document.getElementById('mailboxEmailPane').style.display = isEm ? 'block' : 'none';
-  document.getElementById('mailboxNotesPane').style.display = isEm ? 'none' : 'block';
-  if (!isEm) renderMemoriesModal();
+  if (tab === 'notes') { closeModals(); openNotesModal(); }
 }
 
 function openMailboxModal(tab = 'email') {
+  if (tab === 'notes') { openNotesModal(); return; }
   renderMemoriesModal();
   syncEmailAccountUI();
   selectEmailProvider(emailProviderSel);
-  switchMailboxTab(tab);
   openModal('modalMailbox');
-  if (tab === 'email' && state.email && state.email.connected && emailCachedMsgs.length === 0) {
+  if (state.email && state.email.connected && emailCachedMsgs.length === 0) {
     refreshEmailInbox();
   }
 }
@@ -7313,26 +7407,23 @@ function updateWeather3D(dt, nowMs) {
 
 async function syncLiveWeatherNow(city, silent = false) {
   const c = (city || '').trim();
-  if (!c) { if (!silent) toast('enter a city in Brain settings first!'); return; }
   try {
-    const r = await fetch('/api/weather?city=' + encodeURIComponent(c)).then(x => x.json());
+    const url = c ? ('/api/weather?city=' + encodeURIComponent(c)) : '/api/weather';
+    const r = await fetch(url).then(x => x.json());
     if (r && r.ok) {
       weatherState.tempC = r.tempC;
       weatherState.city = r.city;
       applyWeatherVisuals(r.condition, `${r.city} ${r.tempC}°C`);
-      if (!silent) toast(`weather synced: ${r.city} (${r.label})`);
+      if (!silent) toast(`Weather synced: ${r.city} (${r.label})`);
     } else if (!silent) {
-      toast((r && r.error) || 'could not fetch weather.');
+      toast((r && r.error) || 'Could not detect local weather.');
     }
-  } catch (e) { if (!silent) toast('weather lookup failed.'); }
+  } catch (e) { if (!silent) toast('Weather lookup failed.'); }
 }
 
-document.getElementById('btnWeather').onclick = () => {
-  const idx = WEATHER_CYCLE.indexOf(weatherState.condition);
-  const next = WEATHER_CYCLE[(idx + 1) % WEATHER_CYCLE.length];
-  weatherState.tempC = null;
-  applyWeatherVisuals(next, next);
-  toast(`3D weather: ${next} (set your city in Brain settings for real-time sync)`);
+document.getElementById('btnWeather').onclick = async () => {
+  toast('Syncing weather for your location...');
+  await syncLiveWeatherNow(state.weatherCity || '', false);
 };
 
 // ==================== POMODORO FOCUS TIMER & TO-DO CHECKLIST ====================
@@ -7403,23 +7494,86 @@ function resetFocusTimer() {
   setFocusPreset(Math.round(focusState.totalSec / 60), focusState.modeLabel);
 }
 
-function renderTodoList() {
-  const box = document.getElementById('todoList');
-  if (!box) return;
-  const list = (state.memories && Array.isArray(state.memories.todos)) ? state.memories.todos.filter(Boolean) : [];
-  if (list.length === 0) {
-    box.innerHTML = `<div style="font-size:12px; opacity:0.7; padding:6px;">No tasks yet — add one above or tell ${escapeHtml(getChibiName())} in chat!</div>`;
-    return;
+let todoWidgetDismissed = false;
+function showTodoWidget(open, expand = false) {
+  const w = document.getElementById('todoFloatWidget');
+  if (!w) return;
+  todoWidgetDismissed = !open;
+  w.classList.toggle('open', !!open);
+  if (open && expand) {
+    w.classList.remove('collapsed');
+    const b = document.getElementById('btnTodoFloatMin');
+    if (b) b.textContent = '—';
   }
-  box.innerHTML = list.map(t => `
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 9px; border:1.5px solid var(--ink); border-radius:6px; background:${t.done ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.5)'};">
-      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; font-size:12.6px; text-decoration:${t.done ? 'line-through' : 'none'}; opacity:${t.done ? 0.65 : 1};">
-        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="todoCmd('toggle','','${escapeHtml(t.id || '')}')" style="width:15px;height:15px;" />
-        <span>${escapeHtml(t.text || '')}</span>
-      </label>
-      <button class="close-btn" style="padding:1px 7px; font-size:11px;" onclick="todoCmd('delete','','${escapeHtml(t.id || '')}')">✕</button>
-    </div>
-  `).join('');
+}
+
+function toggleTodoFloatMin() {
+  const w = document.getElementById('todoFloatWidget');
+  const b = document.getElementById('btnTodoFloatMin');
+  if (!w) return;
+  const col = w.classList.toggle('collapsed');
+  if (b) b.textContent = col ? '＋' : '—';
+}
+
+function openTodoWidget() {
+  renderTodoList();
+  showTodoWidget(true, true);
+  setTimeout(() => {
+    const inp = document.getElementById('todoWidgetInput');
+    if (inp) inp.focus();
+  }, 60);
+}
+
+async function addTodoFromWidget() {
+  const inp = document.getElementById('todoWidgetInput');
+  const txt = (inp ? inp.value : '').trim();
+  if (!txt) return;
+  if (inp) inp.value = '';
+  todoWidgetDismissed = false;
+  await todoCmd('add', txt, '');
+}
+
+function renderTodoList() {
+  const list = (state.memories && Array.isArray(state.memories.todos)) ? state.memories.todos.filter(Boolean) : [];
+  const box = document.getElementById('todoList');
+  if (box) {
+    if (list.length === 0) {
+      box.innerHTML = `<div style="font-size:12px; opacity:0.7; padding:6px;">No tasks yet — add one above or tell ${escapeHtml(getChibiName())} in chat!</div>`;
+    } else {
+      box.innerHTML = list.map(t => `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 9px; border:1.5px solid var(--ink); border-radius:6px; background:${t.done ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.5)'};">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; font-size:12.6px; text-decoration:${t.done ? 'line-through' : 'none'}; opacity:${t.done ? 0.65 : 1};">
+            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="todoCmd('toggle','','${escapeHtml(t.id || '')}')" style="width:15px;height:15px;" />
+            <span>${escapeHtml(t.text || '')}</span>
+          </label>
+          <button class="close-btn" style="padding:1px 7px; font-size:11px;" onclick="todoCmd('delete','','${escapeHtml(t.id || '')}')">✕</button>
+        </div>
+      `).join('');
+    }
+  }
+  const wBox = document.getElementById('todoWidgetList');
+  const wCnt = document.getElementById('todoFloatCount');
+  const pending = list.filter(t => !t.done).length;
+  if (wCnt) wCnt.textContent = `${pending} left`;
+  if (wBox) {
+    if (list.length === 0) {
+      wBox.innerHTML = '<div style="font-size:11.8px; color:var(--ink-soft); padding:4px 2px;">No tasks yet — type one above!</div>';
+    } else {
+      wBox.innerHTML = list.map(t => `
+        <div class="todo-float-item ${t.done ? 'done' : ''}">
+          <label style="display:flex; align-items:center; gap:7px; cursor:pointer; flex:1; min-width:0;">
+            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="todoCmd('toggle','','${escapeHtml(t.id || '')}')" style="width:14px;height:14px; flex-shrink:0;" />
+            <span style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(t.text || '')}</span>
+          </label>
+          <button class="sp-x" onclick="todoCmd('delete','','${escapeHtml(t.id || '')}')" title="Delete task">✕</button>
+        </div>
+      `).join('');
+    }
+  }
+  const fw = document.getElementById('todoFloatWidget');
+  if (fw && list.length > 0 && !todoWidgetDismissed && !fw.classList.contains('open')) {
+    fw.classList.add('open');
+  }
 }
 
 async function todoCmd(cmd, text = '', id = '') {

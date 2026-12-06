@@ -559,17 +559,29 @@ def invoke_ai_chat(cfg, sys_prompt, contents, with_search):
 
 def get_live_weather(city):
     c = (city or "").strip()
-    if not c:
-        return {"ok": False, "condition": "clear", "tempC": None, "label": "No city set"}
-    key = c.lower()
+    key = c.lower() if c else "__auto__"
     if key in WEATHER_CACHE and (time.time() - WEATHER_CACHE[key][0]) < 900:
         return WEATHER_CACHE[key][1]
-    ok, _, g, _ = http_req_json("GET", "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=" + urllib.parse.quote(c), timeout=8)
-    results = g.get("results") or []
-    if not ok or not results:
-        return {"ok": False, "error": f"City '{c}' not found", "condition": "clear"}
-    hit = results[0]
-    ok2, _, f, _ = http_req_json("GET", f"https://api.open-meteo.com/v1/forecast?latitude={hit['latitude']}&longitude={hit['longitude']}&current=temperature_2m,weather_code,is_day", timeout=8)
+    lat, lon, disp, is_auto = None, None, c, False
+    if not c:
+        is_auto = True
+        ok_ip, _, ipo, _ = http_req_json("GET", "https://ipwho.is/", timeout=6)
+        if ok_ip and ipo.get("success") and ipo.get("latitude") is not None:
+            lat, lon, disp = ipo["latitude"], ipo["longitude"], ipo.get("city") or "Local Area"
+        if lat is None:
+            ok_ip2, _, ip2, _ = http_req_json("GET", "http://ip-api.com/json/?fields=status,city,lat,lon", timeout=6)
+            if ok_ip2 and ip2.get("status") == "success" and ip2.get("lat") is not None:
+                lat, lon, disp = ip2["lat"], ip2["lon"], ip2.get("city") or "Local Area"
+        if lat is None:
+            return {"ok": False, "error": "Could not detect your location", "condition": "clear", "label": "Location unavailable"}
+    else:
+        ok, _, g, _ = http_req_json("GET", "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=" + urllib.parse.quote(c), timeout=8)
+        results = g.get("results") or []
+        if not ok or not results:
+            return {"ok": False, "error": f"City '{c}' not found", "condition": "clear"}
+        hit = results[0]
+        lat, lon, disp = hit["latitude"], hit["longitude"], hit.get("name", c)
+    ok2, _, f, _ = http_req_json("GET", f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code,is_day", timeout=8)
     if not ok2 or not isinstance(f.get("current"), dict):
         return {"ok": False, "error": "Weather lookup failed", "condition": "clear"}
     cur = f["current"]
@@ -586,7 +598,7 @@ def get_live_weather(city):
         cond, desc = "cloudy", "Cloudy"
     elif wc == 1:
         cond, desc = "clear", "Mainly clear"
-    out = {"ok": True, "city": hit.get("name", c), "tempC": temp, "code": wc, "condition": cond, "label": f"{desc} • {temp}°C"}
+    out = {"ok": True, "city": disp, "auto": is_auto, "tempC": temp, "code": wc, "condition": cond, "label": f"{desc} • {temp}°C"}
     WEATHER_CACHE[key] = (time.time(), out)
     return out
 
@@ -1412,13 +1424,15 @@ class WorldHandler(BaseHTTPRequestHandler):
 
         if path == "/api/memory":
             mem = load_json(MEMORIES_PATH)
+            if "notes" in req and req["notes"] is not None:
+                mem["notes"] = req["notes"]
             if "score" in req and req["score"] is not None:
                 mem["score"] = req["score"]
             if req.get("mood"):
                 mem["mood"] = req["mood"]
             if req.get("addNote"):
                 save_memory_fact(str(req["addNote"]))
-            if "score" in req or req.get("mood"):
+            if "notes" in req or "score" in req or req.get("mood"):
                 save_json(MEMORIES_PATH, mem)
             return self._send_json(get_state_payload())
         if path in ("/api/shortcut", "/api/startup"):

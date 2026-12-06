@@ -2161,22 +2161,47 @@ function Invoke-AiChat($cfg, [string]$sysPrompt, $contents, [bool]$withSearch) {
 $script:weatherCache = @{}
 function Get-LiveWeather([string]$cityName) {
   $c = ($cityName + "").Trim()
-  if (-not $c) { return @{ ok = $false; condition = "clear"; tempC = $null; label = "No city set" } }
-  $key = $c.ToLowerInvariant()
+  $key = $(if ($c) { $c.ToLowerInvariant() } else { "__auto__" })
   if ($script:weatherCache.ContainsKey($key)) {
     $entry = $script:weatherCache[$key]
     if (([DateTime]::UtcNow - $entry.utc).TotalMinutes -lt 15) { return $entry.data }
   }
   try {
-    $gRaw = $Http.GetStringAsync("https://geocoding-api.open-meteo.com/v1/search?name=$([Uri]::EscapeDataString($c))&count=1&language=en&format=json").GetAwaiter().GetResult()
-    $gObj = $jss.DeserializeObject($gRaw)
-    if (-not $gObj["results"] -or $gObj["results"].Count -eq 0) {
-      return @{ ok = $false; error = "City '$c' not found"; condition = "clear" }
+    $lat = ""; $lon = ""; $disp = $c; $isAuto = $false
+    if (-not $c) {
+      $isAuto = $true
+      try {
+        $ipRaw = $Http.GetStringAsync("https://ipwho.is/").GetAwaiter().GetResult()
+        $ipObj = $jss.DeserializeObject($ipRaw)
+        if ($ipObj["success"] -and $null -ne $ipObj["latitude"] -and $null -ne $ipObj["longitude"]) {
+          $lat = [Convert]::ToString($ipObj["latitude"], [Globalization.CultureInfo]::InvariantCulture)
+          $lon = [Convert]::ToString($ipObj["longitude"], [Globalization.CultureInfo]::InvariantCulture)
+          $disp = [string]$ipObj["city"]
+        }
+      } catch {}
+      if (-not $lat) {
+        try {
+          $ip2Raw = $Http.GetStringAsync("http://ip-api.com/json/?fields=status,city,lat,lon").GetAwaiter().GetResult()
+          $ip2Obj = $jss.DeserializeObject($ip2Raw)
+          if ($ip2Obj["status"] -eq "success" -and $null -ne $ip2Obj["lat"]) {
+            $lat = [Convert]::ToString($ip2Obj["lat"], [Globalization.CultureInfo]::InvariantCulture)
+            $lon = [Convert]::ToString($ip2Obj["lon"], [Globalization.CultureInfo]::InvariantCulture)
+            $disp = [string]$ip2Obj["city"]
+          }
+        } catch {}
+      }
+      if (-not $lat) { return @{ ok = $false; error = "Could not detect your location"; condition = "clear"; label = "Location unavailable" } }
+    } else {
+      $gRaw = $Http.GetStringAsync("https://geocoding-api.open-meteo.com/v1/search?name=$([Uri]::EscapeDataString($c))&count=1&language=en&format=json").GetAwaiter().GetResult()
+      $gObj = $jss.DeserializeObject($gRaw)
+      if (-not $gObj["results"] -or $gObj["results"].Count -eq 0) {
+        return @{ ok = $false; error = "City '$c' not found"; condition = "clear" }
+      }
+      $hit = $gObj["results"][0]
+      $lat = [Convert]::ToString($hit["latitude"], [Globalization.CultureInfo]::InvariantCulture)
+      $lon = [Convert]::ToString($hit["longitude"], [Globalization.CultureInfo]::InvariantCulture)
+      $disp = [string]$hit["name"]
     }
-    $hit = $gObj["results"][0]
-    $lat = [string]$hit["latitude"]
-    $lon = [string]$hit["longitude"]
-    $disp = [string]$hit["name"]
     $fRaw = $Http.GetStringAsync("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,is_day").GetAwaiter().GetResult()
     $fObj = $jss.DeserializeObject($fRaw)
     $cur = $fObj["current"]
@@ -2189,7 +2214,7 @@ function Get-LiveWeather([string]$cityName) {
     elseif (($wc -ge 51 -and $wc -le 67) -or ($wc -ge 80 -and $wc -le 82)) { $cond = "rain"; $desc = "Rainy" }
     elseif ($wc -eq 45 -or $wc -eq 48 -or ($wc -ge 2 -and $wc -le 3)) { $cond = "cloudy"; $desc = "Cloudy" }
     elseif ($wc -eq 1) { $cond = "clear"; $desc = "Mainly clear" }
-    $out = @{ ok = $true; city = $disp; tempC = $temp; code = $wc; condition = $cond; label = "$desc • ${temp}°C" }
+    $out = @{ ok = $true; city = $(if ($disp) { $disp } else { "Local Area" }); auto = $isAuto; tempC = $temp; code = $wc; condition = $cond; label = "$desc • ${temp}°C" }
     $script:weatherCache[$key] = @{ utc = [DateTime]::UtcNow; data = $out }
     return $out
   } catch {
