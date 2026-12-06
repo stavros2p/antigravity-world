@@ -243,6 +243,15 @@ namespace AntigravityWorld
 
         private static string QuoteImap(string s) { return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
 
+        private static string NormalizeAppPassword(string pw, string provider)
+        {
+            string raw = pw ?? "";
+            string p = (provider ?? "").Trim().ToLowerInvariant();
+            if (p == "gmail" || p == "yahoo" || p == "outlook" || Regex.IsMatch(raw.Trim(), @"^([A-Za-z0-9]{4}\s+){3}[A-Za-z0-9]{4}$"))
+                return Regex.Replace(raw, @"\s+", "");
+            return raw;
+        }
+
         private static ImapSession OpenImapSession(string host, int port, string email, string password)
         {
             var tcp = new TcpClient { ReceiveTimeout = 16000, SendTimeout = 16000 };
@@ -250,11 +259,12 @@ namespace AntigravityWorld
             if (!iar.AsyncWaitHandle.WaitOne(12000, false)) { tcp.Close(); throw new Exception("Timed out connecting to " + host + ":" + port); }
             tcp.EndConnect(iar);
             var ssl = new SslStream(tcp.GetStream(), false) { ReadTimeout = 16000, WriteTimeout = 16000 };
-            ssl.AuthenticateAsClient(host);
+            try { ssl.AuthenticateAsClient(host, null, System.Security.Authentication.SslProtocols.Tls12, false); }
+            catch { ssl.AuthenticateAsClient(host); }
             var sess = new ImapSession { Tcp = tcp, Ssl = ssl };
             ReadImapLine(ssl, sess.Buf);
             var lr = InvokeImapCmd(sess, "LOGIN " + QuoteImap(email) + " " + QuoteImap(password));
-            if (!lr.Ok) { CloseImapSession(sess); throw new Exception("Authentication failed: " + lr.StatusLine); }
+            if (!lr.Ok) { CloseImapSession(sess); throw new Exception("Authentication failed (double-check your 16-letter App Password): " + lr.StatusLine); }
             return sess;
         }
 
@@ -367,7 +377,7 @@ namespace AntigravityWorld
             catch { return ""; }
         }
 
-        private static Dictionary<string, object> FetchEmailSummary(string wantedEmail = "", int limit = 12)
+        private static Dictionary<string, object> FetchEmailSummary(string wantedEmail = "", int limit = 12, ImapSession reuseSess = null)
         {
             var acct = GetActiveEmailAccount(wantedEmail);
             if (acct == null) return new Dictionary<string, object> { { "ok", false }, { "error", "No email account connected yet." } };
@@ -411,31 +421,28 @@ namespace AntigravityWorld
 
             string pass = UnprotectSecretString(Str(acct, "encPass"));
             if (string.IsNullOrEmpty(pass)) return new Dictionary<string, object> { { "ok", false }, { "error", "Password unavailable." } };
-            ImapSession sess = null;
+            ImapSession sess = reuseSess;
             try
             {
-                sess = OpenImapSession(Str(acct, "imapHost"), IntVal(acct, "imapPort", 993), Str(acct, "email"), pass);
+                if (sess == null)
+                    sess = OpenImapSession(Str(acct, "imapHost"), IntVal(acct, "imapPort", 993), Str(acct, "email"), pass);
                 var folders = FindImapSpecialFolders(sess);
-                if (!InvokeImapCmd(sess, "SELECT INBOX").Ok) throw new Exception("Could not open INBOX");
-                var srch = InvokeImapCmd(sess, "UID SEARCH ALL");
-                var uids = new List<string>();
-                foreach (string l in srch.Lines)
+                var selRes = InvokeImapCmd(sess, "SELECT INBOX");
+                if (!selRes.Ok) throw new Exception("Could not open INBOX");
+
+                int existsCount = 0;
+                foreach (string l in selRes.Lines)
                 {
-                    Match m = Regex.Match(l, @"^\*\s+SEARCH\s+(.+)$");
-                    if (m.Success)
-                    {
-                        foreach (string tok in Regex.Split(m.Groups[1].Value.Trim(), @"\s+"))
-                            if (Regex.IsMatch(tok, @"^\d+$")) uids.Add(tok);
-                        break;
-                    }
+                    Match emEx = Regex.Match(l, @"^\*\s+(\d+)\s+EXISTS\b", RegexOptions.IgnoreCase);
+                    if (emEx.Success) existsCount = int.Parse(emEx.Groups[1].Value);
                 }
+
                 var msgs = new List<object>();
                 int unreadCount = 0;
-                if (uids.Count > 0)
+                if (existsCount > 0)
                 {
-                    int take = Math.Min(limit, uids.Count);
-                    var slice = uids.GetRange(uids.Count - take, take);
-                    var fRes = InvokeImapCmd(sess, "UID FETCH " + string.Join(",", slice.ToArray()) + " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)] BODY.PEEK[TEXT]<0.1200>)");
+                    int startSeq = Math.Max(1, existsCount - limit + 1);
+                    var fRes = InvokeImapCmd(sess, "FETCH " + startSeq + ":" + existsCount + " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)] BODY.PEEK[TEXT]<0.1200>)");
                     fRes.Fetches.Reverse();
                     foreach (var f in fRes.Fetches)
                     {
@@ -462,19 +469,18 @@ namespace AntigravityWorld
                     }
                 }
                 int spamCount = 0;
-                if (!string.IsNullOrEmpty(folders.Item1) && InvokeImapCmd(sess, "SELECT " + folders.Item1).Ok)
+                if (!string.IsNullOrEmpty(folders.Item1))
                 {
-                    var spS = InvokeImapCmd(sess, "UID SEARCH ALL");
-                    foreach (string l in spS.Lines)
+                    try
                     {
-                        Match m = Regex.Match(l, @"^\*\s+SEARCH\s*(.*)$");
-                        if (m.Success)
+                        var spStat = InvokeImapCmd(sess, "STATUS " + folders.Item1 + " (MESSAGES)");
+                        foreach (string l in spStat.Lines)
                         {
-                            foreach (string tk in Regex.Split(m.Groups[1].Value.Trim(), @"\s+"))
-                                if (Regex.IsMatch(tk, @"^\d+$")) spamCount++;
-                            break;
+                            Match m = Regex.Match(l, @"MESSAGES\s+(\d+)", RegexOptions.IgnoreCase);
+                            if (m.Success) { spamCount = int.Parse(m.Groups[1].Value); break; }
                         }
                     }
+                    catch { }
                 }
                 return new Dictionary<string, object> { { "ok", true }, { "email", Str(acct, "email") }, { "provider", Str(acct, "provider") }, { "spamCount", spamCount }, { "spamFolder", folders.Item1.Trim('"') }, { "unreadCount", unreadCount }, { "messages", msgs.ToArray() } };
             }
@@ -609,19 +615,22 @@ namespace AntigravityWorld
                 string em = Str(reqObj, "email").Trim(), pw = Str(reqObj, "password"), prv = Str(reqObj, "provider").Trim().ToLowerInvariant();
                 if (string.IsNullOrEmpty(em) || string.IsNullOrEmpty(pw)) { SendJson(stream, new Dictionary<string, object> { { "ok", false }, { "error", "Enter both email and App Password!" } }); return true; }
                 var pre = GetEmailProviderPreset(prv, em);
+                pw = NormalizeAppPassword(pw, Str(pre, "provider"));
                 string ih = !string.IsNullOrEmpty(Str(reqObj, "imapHost")) ? Str(reqObj, "imapHost").Trim() : Str(pre, "imapHost");
                 int ip = IntVal(reqObj, "imapPort") > 0 ? IntVal(reqObj, "imapPort") : IntVal(pre, "imapPort", 993);
                 string sh = !string.IsNullOrEmpty(Str(reqObj, "smtpHost")) ? Str(reqObj, "smtpHost").Trim() : Str(pre, "smtpHost");
                 int sp = IntVal(reqObj, "smtpPort") > 0 ? IntVal(reqObj, "smtpPort") : IntVal(pre, "smtpPort", 587);
+                if (string.IsNullOrEmpty(ih) || string.IsNullOrEmpty(sh)) { SendJson(stream, new Dictionary<string, object> { { "ok", false }, { "error", "Enter IMAP and SMTP hostnames." } }); return true; }
+                ImapSession test = null;
                 try
                 {
-                    var test = OpenImapSession(ih, ip, em, pw);
-                    InvokeImapCmd(test, "SELECT INBOX");
-                    CloseImapSession(test);
+                    test = OpenImapSession(ih, ip, em, pw);
                     SetRamEmailAccount(new Dictionary<string, object> { { "email", em }, { "provider", Str(pre, "provider") }, { "authType", "password" }, { "imapHost", ih }, { "imapPort", ip }, { "smtpHost", sh }, { "smtpPort", sp }, { "encPass", ProtectSecretString(pw) } });
-                    SendJson(stream, new Dictionary<string, object> { { "ok", true }, { "state", GetStatePayload() }, { "inbox", FetchEmailSummary(em, 12) } });
+                    var inbox = FetchEmailSummary(em, 12, test);
+                    test = null;
+                    SendJson(stream, new Dictionary<string, object> { { "ok", true }, { "state", GetStatePayload() }, { "inbox", inbox } });
                 }
-                catch (Exception ex) { SendJson(stream, new Dictionary<string, object> { { "ok", false }, { "error", ex.Message } }); }
+                catch (Exception ex) { CloseImapSession(test); SendJson(stream, new Dictionary<string, object> { { "ok", false }, { "error", ex.Message } }); }
                 return true;
             }
             if (path == "/api/email/oauth-url")

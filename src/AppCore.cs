@@ -990,8 +990,8 @@ namespace AntigravityWorld
                     TcpClient client = listener.AcceptTcpClient();
                     try
                     {
-                        client.ReceiveTimeout = 8000;
-                        client.SendTimeout = 12000;
+                        client.ReceiveTimeout = 25000;
+                        client.SendTimeout = 25000;
                         NetworkStream stream = client.GetStream();
                         var hBytes = new List<byte>();
                         int mState = 0;
@@ -1041,6 +1041,7 @@ namespace AntigravityWorld
 
                             if (method == "OPTIONS") SendHttpBytes(stream, 204, "text/plain", new byte[0]);
                             else HandleRoute(stream, method, path, q, body);
+                            LastBeatUtc = DateTime.UtcNow;
                         }
                     }
                     catch (Exception ex)
