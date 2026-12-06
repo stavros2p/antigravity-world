@@ -3646,6 +3646,11 @@ while ($script:running) {
             Send-HttpBytes $stream 200 "application/json" ([Text.Encoding]::UTF8.GetBytes('{"ok":true}'))
             break
           }
+          "/api/events" {
+            $script:lastBeatUtc = [DateTime]::UtcNow
+            Send-HttpBytes $stream 200 "text/event-stream; charset=utf-8" ([Text.Encoding]::UTF8.GetBytes("retry: 15000`n: ok`n`n"))
+            break
+          }
           "/api/close" {
             Send-HttpBytes $stream 200 "application/json" ([Text.Encoding]::UTF8.GetBytes('{"ok":true}'))
             $script:running = $false
@@ -4091,7 +4096,7 @@ while ($script:running) {
     Start-Sleep -Milliseconds 30
     $sinceStart = ([DateTime]::UtcNow - $script:startedUtc).TotalSeconds
     $sinceBeat = ([DateTime]::UtcNow - $script:lastBeatUtc).TotalSeconds
-    if ((-not $script:hadClient -and $sinceStart -gt 35) -or ($script:hadClient -and $sinceBeat -gt 18)) {
+    if ((-not $script:hadClient -and $sinceStart -gt 120) -or ($script:hadClient -and $sinceBeat -gt 300)) {
       $script:running = $false
     }
   }

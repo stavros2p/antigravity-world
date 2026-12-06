@@ -1433,7 +1433,33 @@
 
 <script>
 // ==================== LIFECYCLE HEARTBEAT ====================
-setInterval(() => { fetch('/api/heartbeat', { method: 'POST' }).catch(()=>{}); }, 3000);
+let _lastBeatMs = 0;
+let _keepaliveSrc = null;
+function sendHeartbeat(force) {
+  const now = Date.now();
+  if (!force && now - _lastBeatMs < 1500) return;
+  _lastBeatMs = now;
+  fetch('/api/heartbeat', { method: 'POST', cache: 'no-store' }).catch(()=>{});
+}
+function ensureKeepaliveStream() {
+  if (typeof EventSource !== 'function') return;
+  if (_keepaliveSrc && _keepaliveSrc.readyState !== 2) return;
+  try {
+    _keepaliveSrc = new EventSource('/api/events');
+    _keepaliveSrc.onerror = () => {
+      try { _keepaliveSrc.close(); } catch {}
+      _keepaliveSrc = null;
+      setTimeout(() => { if (!document.hidden) ensureKeepaliveStream(); }, 4000);
+    };
+  } catch {}
+}
+ensureKeepaliveStream();
+setInterval(() => { sendHeartbeat(true); ensureKeepaliveStream(); }, 3000);
+window.addEventListener('focus', () => { sendHeartbeat(true); ensureKeepaliveStream(); });
+window.addEventListener('pageshow', () => { sendHeartbeat(true); ensureKeepaliveStream(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { sendHeartbeat(true); ensureKeepaliveStream(); } });
+document.addEventListener('keydown', () => sendHeartbeat(false), { passive: true });
+document.addEventListener('pointerdown', () => sendHeartbeat(false), { passive: true });
 
 const MOOD_ICONS = {
   curious: '?', cozy: '~', excited: '!', playful: '*',
@@ -4931,13 +4957,16 @@ async function sendChatMessage(msg) {
   setBubble('...', 'thinking', 20);
   agy.autonomyTimer = Math.max(agy.autonomyTimer, 95);
 
+  sendHeartbeat(true);
+  ensureKeepaliveStream();
   const ac = new AbortController();
-  const chatTimeout = setTimeout(() => ac.abort(), 22000);
+  const chatTimeout = setTimeout(() => ac.abort(), 35000);
   try {
     const pl = PLACES[agy.currentPlace];
-    const res = await fetch('/api/chat', {
+    const rawRes = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
       signal: ac.signal,
       body: JSON.stringify({
         message: msg,
@@ -4952,7 +4981,13 @@ async function sendChatMessage(msg) {
           score: state.memories.score
         }
       })
-    }).then(r => r.json());
+    });
+    const rawText = await rawRes.text();
+    let res = null;
+    try { res = JSON.parse(rawText); } catch {}
+    if (!rawRes.ok || !res) {
+      throw new Error(`HTTP ${rawRes.status || 500}`);
+    }
 
     state.chatHistory.push({ role: 'user', text: msg });
     state.chatHistory.push({ role: 'ai', text: res.reply || '' });
@@ -5001,9 +5036,20 @@ async function sendChatMessage(msg) {
     }
     if (act.remember || act.journalTitle) refreshState();
   } catch (err) {
-    const errTxt = (err && err.name === 'AbortError')
-      ? 'took too long—try asking again!'
-      : 'server unreachable—close & reopen Antigravity World!';
+    let errTxt = 'Took too long—try asking again!';
+    if (!err || err.name !== 'AbortError') {
+      let alive = false;
+      try {
+        const pAc = new AbortController();
+        const pT = setTimeout(() => pAc.abort(), 2500);
+        const pr = await fetch('/api/ping', { cache: 'no-store', signal: pAc.signal });
+        clearTimeout(pT);
+        alive = !!(pr && pr.ok);
+      } catch {}
+      errTxt = alive
+        ? 'Connection hiccup—try sending that again!'
+        : 'Server unreachable—close & reopen Antigravity World!';
+    }
     setBubble(errTxt, 'shocked', 7);
     toast(errTxt);
   } finally {

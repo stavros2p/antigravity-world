@@ -1320,6 +1320,26 @@ class WorldHandler(BaseHTTPRequestHandler):
             return self._send_json({"ok": True, "pong": True})
         if path == "/api/heartbeat":
             return self._send_json({"ok": True})
+        if path == "/api/events":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            try:
+                self.wfile.write(b": ok\n\n")
+                self.wfile.flush()
+                while RUNNING:
+                    for _ in range(10):
+                        if not RUNNING:
+                            return
+                        time.sleep(0.5)
+                    LAST_BEAT_AT = time.time()
+                    self.wfile.write(b": ping\n\n")
+                    self.wfile.flush()
+            except Exception:
+                pass
+            return
         if path == "/api/close":
             RUNNING = False
             return self._send_json({"ok": True})
@@ -1729,7 +1749,7 @@ def main():
     open_app_window(f"http://127.0.0.1:{BOUND_PORT}")
     while RUNNING:
         srv.handle_request()
-        if (not HAD_CLIENT and time.time() - STARTED_AT > 45) or (HAD_CLIENT and time.time() - LAST_BEAT_AT > 25):
+        if (not HAD_CLIENT and time.time() - STARTED_AT > 120) or (HAD_CLIENT and time.time() - LAST_BEAT_AT > 300):
             RUNNING = False
     try:
         room_leave()
