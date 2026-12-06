@@ -3846,9 +3846,13 @@ function pivotCamera(dYaw, dPitch) {
 window.addEventListener('keydown', e => {
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-  keysHeld[e.key.toLowerCase()] = true;
+  if (e.key) keysHeld[e.key.toLowerCase()] = true;
+  if (e.code) keysHeld[e.code] = true;
 });
-window.addEventListener('keyup', e => { keysHeld[e.key.toLowerCase()] = false; });
+window.addEventListener('keyup', e => {
+  if (e.key) keysHeld[e.key.toLowerCase()] = false;
+  if (e.code) keysHeld[e.code] = false;
+});
 window.addEventListener('blur', () => { Object.keys(keysHeld).forEach(k => keysHeld[k] = false); });
 
 function resizeAll() {
@@ -4160,12 +4164,12 @@ function jitter(idx) {
 }
 
 function update(dt, nowMs) {
-  // 0. Keyboard: WASD / arrows = move, Q/E = pivot left/right, R/F = tilt
-  const kF = (keysHeld['w'] || keysHeld['arrowup'] ? 1 : 0) - (keysHeld['s'] || keysHeld['arrowdown'] ? 1 : 0);
-  const kS = (keysHeld['d'] || keysHeld['arrowright'] ? 1 : 0) - (keysHeld['a'] || keysHeld['arrowleft'] ? 1 : 0);
-  const kYaw = (keysHeld['e'] ? 1 : 0) - (keysHeld['q'] ? 1 : 0);
-  const kTilt = (keysHeld['r'] ? 1 : 0) - (keysHeld['f'] ? 1 : 0);
-  const kZoom = (keysHeld['-'] || keysHeld['_'] ? 1 : 0) - (keysHeld['='] || keysHeld['+'] ? 1 : 0);
+  // 0. Keyboard: physical Key codes + chars so WASD / Q/E / R/F work in Greek and all layouts!
+  const kF = (keysHeld['KeyW'] || keysHeld['w'] || keysHeld['ArrowUp'] || keysHeld['arrowup'] ? 1 : 0) - (keysHeld['KeyS'] || keysHeld['s'] || keysHeld['ArrowDown'] || keysHeld['arrowdown'] ? 1 : 0);
+  const kS = (keysHeld['KeyD'] || keysHeld['d'] || keysHeld['ArrowRight'] || keysHeld['arrowright'] ? 1 : 0) - (keysHeld['KeyA'] || keysHeld['a'] || keysHeld['ArrowLeft'] || keysHeld['arrowleft'] ? 1 : 0);
+  const kYaw = (keysHeld['KeyE'] || keysHeld['e'] ? 1 : 0) - (keysHeld['KeyQ'] || keysHeld['q'] ? 1 : 0);
+  const kTilt = (keysHeld['KeyR'] || keysHeld['r'] ? 1 : 0) - (keysHeld['KeyF'] || keysHeld['f'] ? 1 : 0);
+  const kZoom = (keysHeld['-'] || keysHeld['_'] || keysHeld['Minus'] || keysHeld['NumpadSubtract'] ? 1 : 0) - (keysHeld['='] || keysHeld['+'] || keysHeld['Equal'] || keysHeld['NumpadAdd'] ? 1 : 0);
   const keyMoveSpd = 1.25 * Math.max(0.75, Math.min(1.5, camZoom.dist / 5.2));
   if (kF || kS) travelCamera(kF * dt * keyMoveSpd, kS * dt * keyMoveSpd);
   if (kYaw || kTilt) pivotCamera(kYaw * dt * 1.6, kTilt * dt * 0.8);
