@@ -4962,6 +4962,8 @@ function updateMoodUI(mood, reason) {
   if (ml) ml.textContent = m.charAt(0).toUpperCase() + m.slice(1);
   const mb = document.getElementById('btnMood');
   if (mb) mb.title = reason ? `${m}: ${reason}` : 'Curiosity Journal';
+  const ytVisible = (inWorldNow.mode === 'youtube' && (inWorldNow.isPlaying || inWorldNow.paused));
+  if (worldYtHost) worldYtHost.style.display = ytVisible ? 'block' : 'none';
   syncOutfitTo3D();
 }
 
@@ -5932,7 +5934,7 @@ document.body.appendChild(worldAudioEl);
 
 const worldYtHost = document.createElement('div');
 worldYtHost.id = 'worldYtHost';
-worldYtHost.style.cssText = 'position:fixed;bottom:4px;left:4px;width:220px;height:200px;opacity:0.004;pointer-events:none;overflow:hidden;z-index:0;';
+worldYtHost.style.cssText = 'position:fixed;bottom:14px;left:14px;width:210px;height:200px;opacity:1;pointer-events:auto;overflow:hidden;z-index:24;border-radius:12px;border:1.8px solid var(--ui-border);box-shadow:0 4px 18px rgba(0,0,0,0.32);background:#0b0f1c;display:none;';
 document.body.appendChild(worldYtHost);
 
 window.onYouTubeIframeAPIReady = function() {
@@ -6036,6 +6038,8 @@ function updateMusicOverlayUI() {
       recEl.appendChild(b);
     });
   }
+  const ytVisible = (inWorldNow.mode === 'youtube' && (inWorldNow.isPlaying || inWorldNow.paused));
+  if (worldYtHost) worldYtHost.style.display = ytVisible ? 'block' : 'none';
   syncOutfitTo3D();
 }
 
@@ -6076,11 +6080,13 @@ function tryAltFullStream() {
 function launchYtCandidate(idx) {
   clearYtWatchdog();
   if (!inWorldNow.ytIds || idx >= inWorldNow.ytIds.length) {
+    if (worldYtHost) worldYtHost.style.display = 'none';
     playFallbackAudio();
     return;
   }
   inWorldNow.ytIdx = idx;
   inWorldNow.mode = 'youtube';
+  if (worldYtHost) worldYtHost.style.display = 'block';
   const vid = inWorldNow.ytIds[idx];
   if (!window.YT || !window.YT.Player || !ytApiReady) {
     pendingYtStart = true;
@@ -6109,8 +6115,8 @@ function launchYtCandidate(idx) {
     }
     worldYtHost.innerHTML = '<div id="worldYtInner"></div>';
     ytPlayer = new YT.Player('worldYtInner', {
-      width: '220', height: '200', videoId: vid,
-      playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, enablejsapi: 1, origin: window.location.origin },
+      width: '210', height: '200', videoId: vid,
+      playerVars: { autoplay: 1, controls: 1, playsinline: 1, rel: 0, enablejsapi: 1, origin: window.location.origin },
       events: {
         onReady: (ev) => {
           saveAndApplyMixer();
