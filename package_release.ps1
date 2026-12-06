@@ -39,6 +39,22 @@ if (Test-Path $WinZip) { Remove-Item $WinZip -Force }
 [System.IO.Compression.ZipFile]::CreateFromDirectory($StageWin, $WinZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
 Remove-Item -Recurse -Force $StageWin
 
+# Build clean Linux / macOS bundle (zero external dependencies, requires python3)
+$StageLin = Join-Path $DistDir "_stage_linux"
+if (Test-Path $StageLin) { Remove-Item -Recurse -Force $StageLin }
+New-Item -ItemType Directory -Force -Path $StageLin | Out-Null
+foreach ($f in @("server.py", "Launch-Linux.sh", "Launch-Linux-Relay.sh", "index.html", "world.ico", "README.md", "LICENSE", "SECURITY.md")) {
+  $src = Join-Path $Root $f
+  if (Test-Path $src) { Copy-Item $src (Join-Path $StageLin $f) -Force }
+}
+if (Test-Path (Join-Path $Root "relay")) {
+  Copy-Item (Join-Path $Root "relay") (Join-Path $StageLin "relay") -Recurse -Force
+}
+$LinZip = Join-Path $DistDir "AntigravityWorld-Linux.zip"
+if (Test-Path $LinZip) { Remove-Item $LinZip -Force }
+[System.IO.Compression.ZipFile]::CreateFromDirectory($StageLin, $LinZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+Remove-Item -Recurse -Force $StageLin
+
 # Build clean GitHub-ready source archive (excludes data/, dist/, *.exe)
 $StageSrc = Join-Path $DistDir "_stage_src"
 if (Test-Path $StageSrc) { Remove-Item -Recurse -Force $StageSrc }
@@ -46,6 +62,9 @@ New-Item -ItemType Directory -Force -Path $StageSrc | Out-Null
 
 $srcFiles = @(
   "Start-AntigravityWorld.ps1",
+  "server.py",
+  "Launch-Linux.sh",
+  "Launch-Linux-Relay.sh",
   "index.html",
   "relay-server.ps1",
   "build_exe.ps1",
@@ -78,4 +97,4 @@ if (Test-Path $SrcZip) { Remove-Item $SrcZip -Force }
 [System.IO.Compression.ZipFile]::CreateFromDirectory($StageSrc, $SrcZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
 Remove-Item -Recurse -Force $StageSrc
 
-Write-Host "PACK_OK exe=$StandaloneExe winZip=$WinZip srcZip=$SrcZip"
+Write-Host "PACK_OK exe=$StandaloneExe winZip=$WinZip linZip=$LinZip srcZip=$SrcZip"

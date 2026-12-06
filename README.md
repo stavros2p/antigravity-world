@@ -31,6 +31,17 @@ Create your own custom **Wii-style Mii Chibi**, pick their personality vibe, wat
    - `dist/AntigravityWorld-Win.zip`: clean full bundle for friends (includes `Launch Antigravity World.bat` and `Launch Relay Server.bat`)
 3. On your first launch, the **Wii Mii Studio** opens automatically so you can design, name, and choose a hobby vibe for your chibi.
 
+## 🐧 Quick Start (Linux / macOS — Zero Extra Installs)
+
+Requires only standard **Python 3** (`python3`, no `pip install` needed):
+1. Download **`AntigravityWorld-Linux.zip`** from [Releases](../../releases) (or clone the repo).
+2. Extract and run:
+   ```bash
+   chmod +x Launch-Linux.sh Launch-Linux-Relay.sh
+   ./Launch-Linux.sh
+   ```
+   *(Or run `python3 server.py` directly! Use `./Launch-Linux-Relay.sh` or `python3 server.py --relay` to host an 8-player room relay on port `45888`.)*
+
 ## 🌐 Testing Multiple Worlds with Friends
 
 1. **Host a Relay** (pick either option):
@@ -46,8 +57,9 @@ Push this repository (never includes `data/`) and trigger `.github/workflows/rel
 
 | File | Role |
 | --- | --- |
-| `src/*.cs` | Pure native C# backend compiled into `AntigravityWorld.exe` (HTTP server, AI router, weather, RAM-only IMAP/SMTP/Graph mail, 8-player room sync + native `-Relay`, Spotify & market tools) — embeds `index.html` + `world.ico` directly with zero PowerShell child scripts |
-| `Start-AntigravityWorld.ps1` | Standalone script alternative used by `Launch Antigravity World.bat` |
+| `src/*.cs` | Pure native C# backend compiled into `AntigravityWorld.exe` (Windows HTTP server, AI router, weather, RAM-only mail, 8-player room sync + `-Relay`) |
+| `server.py` / `Launch-Linux.sh` | Cross-platform Python 3 stdlib backend & launcher for **Linux / macOS** (supports 8-player rooms, `--relay`, AI, weather, focus, IMAP/SMTP) |
+| `Start-AntigravityWorld.ps1` | Standalone Windows PowerShell script alternative used by `Launch Antigravity World.bat` |
 | `index.html` | Three.js 3D comic planet, Wii Mii procedural rig & studio, 8-player remote Mii renderer, weather particles, synth/music sequencer, Pomodoro timer, and HUD |
 | `relay-server.ps1` | Lightweight self-hosted 8-player RAM-only HTTP room relay (or use `AntigravityWorld.exe -Relay`) |
 | `relay/cloudflare-worker.js` | Free-tier Cloudflare Workers + Durable Objects room relay (`npx wrangler deploy`) |
