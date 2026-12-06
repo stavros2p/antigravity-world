@@ -7519,6 +7519,8 @@ async function joinLobbyByCode() {
 }
 
 async function joinMultiRoom(randomFlag = false, mode = '') {
+  if (window._roomJoinBusy) return;
+  window._roomJoinBusy = true;
   const rInp = document.getElementById('roomRelayInput');
   const cInp = document.getElementById('roomCodeInput');
   const chk = document.getElementById('chkAutoChibiChat');
@@ -7526,15 +7528,21 @@ async function joinMultiRoom(randomFlag = false, mode = '') {
   const roomCode = (randomFlag || mode === 'create') ? '' : (cInp && cInp.value || '').trim().toUpperCase();
   const autoChibiChat = chk ? !!chk.checked : true;
   try {
-    toast(mode === 'create' ? 'creating built-in lobby...' : 'finding lobby...');
-    const res = await fetch('/api/room/join', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ relayUrl, roomCode, autoChibiChat, mode })
-    }).then(r => r.json());
-    if (res.state) applyState(res.state);
-    if (!res.ok) {
-      toast(res.error || 'could not join lobby');
-      syncRoomHud({ connected: false, lastError: res.error || 'lobby not found' });
+    toast(mode === 'create' ? 'Creating built-in lobby...' : 'Finding lobby...');
+    let res = null;
+    try {
+      res = await fetch('/api/room/join', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ relayUrl, roomCode, autoChibiChat, mode })
+      }).then(r => r.json());
+    } catch (netErr) {
+      toast('Could not reach local app server — please try again.');
+      return;
+    }
+    if (res && res.state) applyState(res.state);
+    if (!res || !res.ok) {
+      toast((res && res.error) || 'Could not join lobby');
+      syncRoomHud({ connected: false, lastError: (res && res.error) || 'Lobby not found' });
       return;
     }
     roomSeenClientMsgIds = new Set((res.messages || []).map(m => m.id));
@@ -7542,10 +7550,13 @@ async function joinMultiRoom(randomFlag = false, mode = '') {
     roomState.messages = res.messages || [];
     syncRemotePeers(roomState.peers);
     renderRoomModalLists();
-    toast(`joined room ${res.roomCode} (${res.playerCount}/${res.maxPlayers})!`);
+    toast(`Lobby ready: ${res.roomCode} (${res.playerCount}/${res.maxPlayers})!`);
     startRoomSyncLoop();
   } catch (e) {
-    toast('failed to connect to room relay.');
+    console.error('joinMultiRoom error:', e);
+    toast('Lobby error: ' + ((e && e.message) || 'Please try again.'));
+  } finally {
+    window._roomJoinBusy = false;
   }
 }
 
@@ -7665,7 +7676,7 @@ function handleRoomSyncResult(res) {
 
 function clearRemotePeerMeshes() {
   for (const rp of remotePeersMap.values()) {
-    worldGroup.remove(rp.group);
+    scene.remove(rp.group);
   }
   remotePeersMap.clear();
 }
@@ -7677,15 +7688,15 @@ function syncRemotePeers(peers) {
     activeIds.add(p.peerId);
     let rp = remotePeersMap.get(p.peerId);
     const prof = normalizeMiiProfile(p.miiProfile || {});
-    prof.miiName = p.chibiName || prof.miiName || `friend ${idx + 1}`;
+    prof.miiName = p.chibiName || prof.miiName || `Friend ${idx + 1}`;
     const arr = Array.isArray(p.posU) && p.posU.length === 3 ? p.posU : [0.2, 0.2, 0.95];
     const targetU = new THREE.Vector3(Number(arr[0]) || 0, Number(arr[1]) || 0.1, Number(arr[2]) || 1).normalize();
 
     if (!rp) {
-      const rig = createMiiRig(prof);
+      const rig = createMiiRig({ withShadow: true, includeHats: true });
       const grp = new THREE.Group();
       grp.add(rig.root);
-      worldGroup.add(grp);
+      scene.add(grp);
       rp = {
         peerId: p.peerId,
         group: grp,
@@ -7728,7 +7739,7 @@ function syncRemotePeers(peers) {
 
   for (const [pid, rp] of remotePeersMap.entries()) {
     if (!activeIds.has(pid)) {
-      worldGroup.remove(rp.group);
+      scene.remove(rp.group);
       remotePeersMap.delete(pid);
     }
   }
