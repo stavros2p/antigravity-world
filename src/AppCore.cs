@@ -542,6 +542,12 @@ namespace AntigravityWorld
         {
             if (File.Exists(ThreeCachePath) && new FileInfo(ThreeCachePath).Length > 100000)
                 return File.ReadAllBytes(ThreeCachePath);
+            byte[] embedded = ReadAssetBytes(null, "three.min.js");
+            if (embedded != null && embedded.Length > 100000)
+            {
+                try { File.WriteAllBytes(ThreeCachePath, embedded); } catch { }
+                return embedded;
+            }
             string[] urls = new[]
             {
                 "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js",
