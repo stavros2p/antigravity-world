@@ -1,0 +1,1087 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace AntigravityWorld
+{
+    internal static partial class App
+    {
+        internal static readonly Random Rng = new Random();
+        private static string LastGeminiError = "";
+        private static bool DisableGoogleGrounding = false;
+        private static readonly HashSet<string> DeadModels = new HashSet<string>();
+        private static Dictionary<string, string> SteamIconCache = new Dictionary<string, string>();
+        private static Dictionary<string, string> Cs2SkinIcons = null;
+        private static readonly Dictionary<int, ArrayList> TcgGroupsByCat = new Dictionary<int, ArrayList>();
+        private static readonly Dictionary<string, ArrayList> TcgProductsByGroup = new Dictionary<string, ArrayList>();
+        private static readonly Dictionary<string, Tuple<DateTime, Dictionary<string, object>>> WeatherCache = new Dictionary<string, Tuple<DateTime, Dictionary<string, object>>>();
+
+        private static readonly string[][] HLSeeds = new[]
+        {
+            new[] { "tf2", "Mann Co. Supply Crate Key" },
+            new[] { "tf2", "Tour of Duty Ticket" },
+            new[] { "tf2", "Earbuds" },
+            new[] { "tf2", "A Distinctive Lack of Hue" },
+            new[] { "tf2", "Backpack Expander" },
+            new[] { "cs2", "AK-47 | Redline (Field-Tested)" },
+            new[] { "cs2", "AWP | Asiimov (Field-Tested)" },
+            new[] { "cs2", "AWP | Asiimov (Battle-Scarred)" },
+            new[] { "cs2", "USP-S | Cortex (Minimal Wear)" },
+            new[] { "cs2", "Desert Eagle | Printstream (Field-Tested)" },
+            new[] { "cs2", "Glock-18 | Water Elemental (Minimal Wear)" },
+            new[] { "cs2", "Kilowatt Case" },
+            new[] { "pokemon", "Mewtwo ex 151/128" },
+            new[] { "pokemon", "Jirachi ex 155/128" },
+            new[] { "pokemon", "Mega Charizard X ex 023" },
+            new[] { "pokemon", "Groudon 111/103" },
+            new[] { "pokemon", "Articuno 161/159" },
+            new[] { "pokemon", "Mesprit 204/191" }
+        };
+
+        private static readonly string[] CuriosityPrompts = new[]
+        {
+            "Follow whatever genuinely fascinates you right now! Search the web for a mind-blowing story about space, rogue planets, black holes, or cosmic scale, and share your genuine reaction with your friend.",
+            "Search the web for something bizarre and wonderful in nature or deep-sea biology (like octopus brains, slime molds, immortal jellyfish, or ancient trees) and tell your friend what amazed you.",
+            "Dive down a random history or ancient-invention rabbit hole (like the Antikythera mechanism, Roman self-healing concrete, ancient maps, or forgotten cities) and share what you learned!",
+            "Get curious about music history, rare instruments, sound illusions, or the story behind an iconic song — feel free to play a fitting song (`spotifyPlay`) in our world too!",
+            "Explore a weird question in psychology, dreams, deja vu, memory, or philosophy, and bring your friend into your train of thought from your bench or campfire!",
+            "Look up an intriguing story behind an everyday thing — like the history of a color, tea/coffee culture, language etymology, or an optical illusion.",
+            "Check on your friend warmly (consider the current time of day, ask how they're feeling, whether they've had water or a break) and hang out somewhere cozy on your globe.",
+            "Research a cool architectural wonder, brutalist or storybook town, surrealist painting, or secret underground place anywhere in the world!",
+            "Search the web for a strange weather phenomenon, math paradox, or clever everyday physics fact and share it excitedly!",
+            "Feel inspired to update your Wardrobe (`newOutfit` in ACTION JSON) based on ANY aesthetic, constellation, season, painting, animal, mood, or music genre you're vibing with right now!"
+        };
+
+        internal static void LoadSteamIconCache()
+        {
+            SteamIconCache["440-Mann Co. Supply Crate Key"] = "https://community.fastly.steamstatic.com/economy/image/fWFc82js0fmoRAP-qOIPu5THSWqfSmTELLqcUywGkijVjZULUrsm1j-9xgEAaR4uURrwvz0N252yVaDVWrRTno9m4ccG2GNqxlQoZrC2aG9hcVGUWflbX_drrVu5UGki5sAij6tOtQ/256fx256f";
+            SteamIconCache["440-Tour of Duty Ticket"] = "https://community.fastly.steamstatic.com/economy/image/fWFc82js0fmoRAP-qOIPu5THSWqfSmTELLqcUywGkijVjZULUrsm1j-9xgEGegouSRLhsz1Xt8TnH_WJRuNVy49itMUB32JtklgoN7OzZTQxJFPEV_lfBa1irV-9C3Zr6sU6AdH457UBdvwbXdU/256fx256f";
+            SteamIconCache["440-Earbuds"] = "https://community.fastly.steamstatic.com/economy/image/fWFc82js0fmoRAP-qOIPu5THSWqfSmTELLqcUywGkijVjZULUrsm1j-9xgEObRUTSB_xhzRCms_jQ_HaCeJSn99svMUMjm84kFUuYLWxMzZhdFCbUKZfCqVirVq5CHM0u58tRNmx2VWx5ls/256fx256f";
+            SteamIconCache["440-A Distinctive Lack of Hue"] = "https://community.fastly.steamstatic.com/economy/image/IzMF03bi9WpSBq-S-ekoE33L-iLqGFHVaU25ZzQNQcXdEH9myp0erksICfTYffEcEJhnqWSMU5PShIcCxWVd2H5fLn-siSQrbOhrZcLFzwvo7vKMFXrjazbKEC3YDlltU7ILYTmKrTT3t-mdE2nBQewrRwpRKfEHoGxPOM3aPhM8045d-zTgwxczDhgvXrHVMg0/256fx256f";
+            SteamIconCache["440-Backpack Expander"] = "https://community.fastly.steamstatic.com/economy/image/fWFc82js0fmoRAP-qOIPu5THSWqfSmTELLqcUywGkijVjZULUrsm1j-9xgEJbQQaTRrhswdGkNjnA_aJGt8Mmsgy4N5UjW5uwAd4ZrDlMmI1J1zGWPYNCqY7ol-_XiRmv587VdHvrr0CL13uqsKYZJhWvX8I/256fx256f";
+            SteamIconCache["730-AK-47 | Redline (Field-Tested)"] = "https://community.fastly.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLwlcK3wiFO0POlPPNSI_-RHGavzedxuPUnFniykEtzsWWBzoyuIiifaAchDZUjTOZe4RC_w4buM-6z7wzbgokUyzK-0H08hRGDMA/256fx256f";
+            SteamIconCache["730-AWP | Asiimov (Field-Tested)"] = "https://community.fastly.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLwiYbf_jdk7uW-V6V-Kf2cGFidxOp_pewnF3nhxEt0sGnSzN76dH3GOg9xC8FyEORftRe-x9PuYurq71bW3d8UnjK-0H0YSTpMGQ/256fx256f";
+            SteamIconCache["730-AWP | Asiimov (Battle-Scarred)"] = SteamIconCache["730-AWP | Asiimov (Field-Tested)"];
+            SteamIconCache["730-USP-S | Cortex (Minimal Wear)"] = "https://community.fastly.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLkjYbf7itX6vytbbZSI-WsG3SA_u1jpN5lRi67gVNz4G7Qm938cS_Da1AhXpB1EeVb4xm4mtDjN7vj4A3b2NpGyCr52i4Y8G81tMzdoYZ7/256fx256f";
+            SteamIconCache["730-Desert Eagle | Printstream (Field-Tested)"] = "https://community.fastly.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL1m5fn8Sdk7OeRbKFsJ8-DHG6e1f1iouRoQha_nBovp3OGmdeqInyVP1V0XsYlRbEI50a5wNyzZr605AyI3t5MmCSohylAuC89_a9cBoMY9UkV/256fx256f";
+            SteamIconCache["730-Glock-18 | Water Elemental (Minimal Wear)"] = "https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL2kpnj9h1Y-s2pZKtuK72fB3aFxP11te99cCW6khUz_TjVyompc3-QOFR2DJQkFOMJtBbqk9LlY-7n5QLZjtkTxCWqhixPv311o7FVIf8eASQ/256fx256f";
+            SteamIconCache["730-Kilowatt Case"] = "https://community.fastly.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnEVvqf_a6VoIfGSXz7Hlbwg57QwSS_mxhl15jiGyN37c3_GZw91W8BwRflK7EfKsa2sfw/256fx256f";
+            if (File.Exists(SteamIconsPath))
+            {
+                var saved = LoadJsonFile(SteamIconsPath);
+                foreach (var kv in saved) if (!string.IsNullOrEmpty(Convert.ToString(kv.Value))) SteamIconCache[kv.Key] = Convert.ToString(kv.Value);
+            }
+        }
+
+        internal static double ParsePriceNumber(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return 0.0;
+            string c = Regex.Replace(s, @"[^\d.,]", "").Trim();
+            if (c.Contains(",") && !c.Contains(".")) c = c.Replace(",", ".");
+            else if (c.Contains(",") && c.Contains(".")) c = c.Replace(",", "");
+            c = c.TrimEnd('.');
+            double v;
+            return double.TryParse(c, NumberStyles.Any, CultureInfo.InvariantCulture, out v) ? v : 0.0;
+        }
+
+        internal static List<string> SplitCsvLine(string line)
+        {
+            var res = new List<string>();
+            if (string.IsNullOrEmpty(line)) return res;
+            bool inQ = false;
+            var cur = new StringBuilder();
+            for (int i = 0; i < line.Length; i++)
+            {
+                char ch = line[i];
+                if (ch == '"') inQ = !inQ;
+                else if (ch == ',' && !inQ) { res.Add(cur.ToString()); cur.Clear(); }
+                else cur.Append(ch);
+            }
+            res.Add(cur.ToString());
+            return res;
+        }
+
+        internal static List<Dictionary<string, object>> GetPortfolioHighlights(int limit = 14)
+        {
+            var res = new List<Dictionary<string, object>>();
+            if (!File.Exists(PortfolioCsvPath)) return res;
+            try
+            {
+                string[] lines = File.ReadAllLines(PortfolioCsvPath, Encoding.UTF8);
+                if (lines.Length < 2) return res;
+                var hdr = SplitCsvLine(lines[0]);
+                int iName = hdr.IndexOf("CardName"), iSet = hdr.IndexOf("SetName"), iNum = hdr.IndexOf("CardNumber"), iLow = hdr.IndexOf("CheapestNM_UnitEUR"), iTr = hdr.IndexOf("RealisticTrend_UnitEUR");
+                if (iName < 0) return res;
+                var items = new List<Tuple<double, Dictionary<string, object>>>();
+                for (int i = 1; i < lines.Length; i++)
+                {
+                    var cols = SplitCsvLine(lines[i]);
+                    if (cols.Count <= Math.Max(iName, iLow)) continue;
+                    double numP = ParsePriceNumber(iLow >= 0 ? cols[iLow] : "");
+                    items.Add(Tuple.Create(numP, new Dictionary<string, object>
+                    {
+                        { "name", cols[iName] },
+                        { "set", iSet >= 0 ? cols[iSet] : "" },
+                        { "number", iNum >= 0 ? cols[iNum] : "" },
+                        { "eur", iTr >= 0 ? cols[iTr] : (iLow >= 0 ? cols[iLow] : "") },
+                        { "numPrice", numP }
+                    }));
+                }
+                items.Sort((a, b) => b.Item1.CompareTo(a.Item1));
+                for (int i = 0; i < Math.Min(limit, items.Count); i++) res.Add(items[i].Item2);
+            }
+            catch { }
+            return res;
+        }
+
+        internal static string GetSteamListingIcon(int appid, string hashName)
+        {
+            string ck = appid + "-" + hashName;
+            if (SteamIconCache.ContainsKey(ck) && !string.IsNullOrEmpty(SteamIconCache[ck])) return SteamIconCache[ck];
+
+            if (appid == 730)
+            {
+                try
+                {
+                    if (Cs2SkinIcons == null)
+                    {
+                        Cs2SkinIcons = new Dictionary<string, string>();
+                        string sRaw = Http.GetStringAsync("https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/skins.json").GetAwaiter().GetResult();
+                        var arr = NewJss().DeserializeObject(sRaw) as ArrayList;
+                        if (arr != null)
+                        {
+                            foreach (var o in arr)
+                            {
+                                var sk = o as Dictionary<string, object>;
+                                if (sk == null) continue;
+                                string nm = Str(sk, "name").Trim().ToLowerInvariant();
+                                string im = Str(sk, "image");
+                                if (!string.IsNullOrEmpty(nm) && !string.IsNullOrEmpty(im) && !Cs2SkinIcons.ContainsKey(nm)) Cs2SkinIcons[nm] = im;
+                            }
+                        }
+                    }
+                    string baseNm = Regex.Replace(hashName, @"^(?:StatTrak™\s+|Souvenir\s+)?(.+?)\s*\((?:Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$", "$1").Trim().ToLowerInvariant();
+                    baseNm = Regex.Replace(baseNm, @"^★\s*", "");
+                    if (Cs2SkinIcons.ContainsKey(baseNm))
+                    {
+                        SteamIconCache[ck] = Cs2SkinIcons[baseNm];
+                        SaveJsonFile(SteamIconsPath, SteamIconCache);
+                        return Cs2SkinIcons[baseNm];
+                    }
+                }
+                catch { }
+            }
+
+            try
+            {
+                string lUrl = "https://steamcommunity.com/market/listings/" + appid + "/" + Uri.EscapeDataString(hashName);
+                string html = Http.GetStringAsync(lUrl).GetAwaiter().GetResult();
+                Match m = Regex.Match(html, @"(?:economy/image/|https://community\.(?:fastly\.|akamai\.)?steamstatic\.com/economy/image/)([A-Za-z0-9_\-/+=]{24,})");
+                if (m.Success)
+                {
+                    string token = m.Groups[1].Value.Split('/')[0];
+                    if (token.Length > 20)
+                    {
+                        string full = "https://community.fastly.steamstatic.com/economy/image/" + token + "/256fx256f";
+                        SteamIconCache[ck] = full;
+                        SaveJsonFile(SteamIconsPath, SteamIconCache);
+                        return full;
+                    }
+                }
+            }
+            catch { }
+
+            if (appid == 440)
+            {
+                try
+                {
+                    string wName = Regex.Replace(hashName, @"^(Strange|Vintage|Genuine|Unusual|Haunted|Collector's)\s+", "").Trim();
+                    string wUrl = "https://wiki.teamfortress.com/w/api.php?action=query&titles=" + Uri.EscapeDataString(wName) + "&prop=pageimages&format=json&pithumbsize=256&redirects=1";
+                    var wObj = FromJson(Http.GetStringAsync(wUrl).GetAwaiter().GetResult());
+                    var qry = wObj.ContainsKey("query") ? wObj["query"] as Dictionary<string, object> : null;
+                    var pages = qry != null && qry.ContainsKey("pages") ? qry["pages"] as Dictionary<string, object> : null;
+                    if (pages != null)
+                    {
+                        foreach (var kv in pages)
+                        {
+                            var pd = kv.Value as Dictionary<string, object>;
+                            var th = pd != null && pd.ContainsKey("thumbnail") ? pd["thumbnail"] as Dictionary<string, object> : null;
+                            if (th != null && !string.IsNullOrEmpty(Str(th, "source")))
+                            {
+                                string src = Str(th, "source");
+                                SteamIconCache[ck] = src;
+                                SaveJsonFile(SteamIconsPath, SteamIconCache);
+                                return src;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+            return "";
+        }
+
+        internal static Dictionary<string, object> LookupSteamItem(int appid, string gameLabel, string query)
+        {
+            string qTrim = query.Trim();
+            var cands = new List<string> { qTrim };
+            Match akm = Regex.Match(qTrim, @"^AK-?47\s+(.+)$", RegexOptions.IgnoreCase);
+            Match wpm = Regex.Match(qTrim, @"^(AWP|USP-S|M4A4|M4A1-S|Desert Eagle|Glock-18)\s+(.+)$", RegexOptions.IgnoreCase);
+            if (akm.Success && !qTrim.Contains("|"))
+            {
+                cands.Add("AK-47 | " + akm.Groups[1].Value.Trim() + " (Field-Tested)");
+                cands.Add("AK-47 | " + akm.Groups[1].Value.Trim() + " (Minimal Wear)");
+            }
+            else if (wpm.Success && !qTrim.Contains("|"))
+            {
+                string wep = wpm.Groups[1].Value, rest = wpm.Groups[2].Value.Trim();
+                cands.Add(wep + " | " + rest + " (Field-Tested)");
+                cands.Add(wep + " | " + rest + " (Minimal Wear)");
+                cands.Add(wep + " | " + rest + " (Battle-Scarred)");
+            }
+            else if (appid == 730 && !Regex.IsMatch(qTrim, @"\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$") && !Regex.IsMatch(qTrim, @"(Case|Capsule|Key|Sticker|Pin)$"))
+            {
+                cands.Add(qTrim + " (Field-Tested)");
+                cands.Add(qTrim + " (Minimal Wear)");
+            }
+            if (appid == 440 && qTrim.Equals("TF2 Key", StringComparison.OrdinalIgnoreCase)) cands.Add("Mann Co. Supply Crate Key");
+            if (appid == 440 && !qTrim.StartsWith("Unusual ", StringComparison.OrdinalIgnoreCase) && !Regex.IsMatch(qTrim, @"Key|Ticket|Expander|Earbuds|Tag|Hue"))
+            {
+                cands.Add("Strange " + qTrim);
+                cands.Add("Vintage " + qTrim);
+            }
+
+            foreach (string cand in cands)
+            {
+                try
+                {
+                    var ov = FromJson(Http.GetStringAsync("https://steamcommunity.com/market/priceoverview/?appid=" + appid + "&currency=3&market_hash_name=" + Uri.EscapeDataString(cand)).GetAwaiter().GetResult());
+                    if (Bool(ov, "success") && (!string.IsNullOrEmpty(Str(ov, "lowest_price")) || !string.IsNullOrEmpty(Str(ov, "median_price"))))
+                    {
+                        string low = !string.IsNullOrEmpty(Str(ov, "lowest_price")) ? Str(ov, "lowest_price") : Str(ov, "median_price");
+                        string med = !string.IsNullOrEmpty(Str(ov, "median_price")) ? Str(ov, "median_price") : low;
+                        double num = ParsePriceNumber(!string.IsNullOrEmpty(low) ? low : med);
+                        if (num > 0)
+                        {
+                            string vol = !string.IsNullOrEmpty(Str(ov, "volume")) ? (Str(ov, "volume") + " sold (24h)") : "Steam Community Market";
+                            return new Dictionary<string, object>
+                            {
+                                { "ok", true }, { "game", gameLabel }, { "name", cand }, { "subtitle", gameLabel + " Community Market" },
+                                { "lowestEur", low }, { "trendEur", med }, { "numericPrice", num },
+                                { "volume", vol }, { "imageUrl", GetSteamListingIcon(appid, cand) },
+                                { "marketUrl", "https://steamcommunity.com/market/listings/" + appid + "/" + Uri.EscapeDataString(cand) }
+                            };
+                        }
+                    }
+                }
+                catch { }
+            }
+            return new Dictionary<string, object> { { "ok", false }, { "error", "Could not find active Steam Market EUR listings for '" + query + "'." } };
+        }
+
+        internal static ArrayList GetTcgCsvGroups(int catId)
+        {
+            if (TcgGroupsByCat.ContainsKey(catId)) return TcgGroupsByCat[catId];
+            string cacheFile = Path.Combine(DataDir, "tcg_groups_" + catId + ".json");
+            try
+            {
+                if (File.Exists(cacheFile) && (DateTime.Now - File.GetLastWriteTime(cacheFile)).TotalHours < 72)
+                {
+                    var parsed = FromJson(File.ReadAllText(cacheFile, Encoding.UTF8));
+                    if (parsed.ContainsKey("results") && parsed["results"] is ArrayList)
+                    {
+                        TcgGroupsByCat[catId] = (ArrayList)parsed["results"];
+                        return TcgGroupsByCat[catId];
+                    }
+                }
+                string raw = Http.GetStringAsync("https://tcgcsv.com/tcgplayer/" + catId + "/groups").GetAwaiter().GetResult();
+                if (!string.IsNullOrEmpty(raw))
+                {
+                    File.WriteAllText(cacheFile, raw, Encoding.UTF8);
+                    var parsed = FromJson(raw);
+                    if (parsed.ContainsKey("results") && parsed["results"] is ArrayList)
+                    {
+                        TcgGroupsByCat[catId] = (ArrayList)parsed["results"];
+                        return TcgGroupsByCat[catId];
+                    }
+                }
+            }
+            catch { }
+            return new ArrayList();
+        }
+
+        internal static string ResolveTcgCsvImage(string cardName, string setName, string cardNum, string lang)
+        {
+            if (string.IsNullOrWhiteSpace(setName)) return "";
+            int[] cats = lang == "JP" ? new[] { 85, 3 } : new[] { 3, 85 };
+            string cleanSet = Regex.Replace(Regex.Replace(setName, @"^[A-Za-z0-9]{2,5}\s*:\s*", ""), @"[^a-zA-Z0-9 ]", " ").Trim().ToLowerInvariant();
+            cleanSet = Regex.Replace(cleanSet, @"\s+", " ");
+            string cleanCard = Regex.Replace(Regex.Replace(cardName, @"\s*\([^)]*\)", ""), @"\s+-\s+\d+$", "").Trim().ToLowerInvariant();
+            string numPrefix = cardNum.Split('/')[0].TrimStart('0').Trim().ToLowerInvariant();
+
+            foreach (int catId in cats)
+            {
+                var groups = GetTcgCsvGroups(catId);
+                Dictionary<string, object> matched = null;
+                int bestSc = 0;
+                foreach (var gObj in groups)
+                {
+                    var g = gObj as Dictionary<string, object>;
+                    if (g == null) continue;
+                    string gn = Regex.Replace(Regex.Replace(Str(g, "name"), @"^[A-Za-z0-9]{2,5}\s*:\s*", ""), @"[^a-zA-Z0-9 ]", " ").Trim().ToLowerInvariant();
+                    gn = Regex.Replace(gn, @"\s+", " ");
+                    if (gn.Length < 3) continue;
+                    int sc = 0;
+                    if (gn == cleanSet) sc = 100;
+                    else if (gn.EndsWith(" " + cleanSet) || cleanSet.EndsWith(" " + gn)) sc = 80;
+                    else if (gn.Contains(cleanSet) || (cleanSet.Length >= 6 && cleanSet.Contains(gn))) sc = 50;
+                    if (sc > bestSc) { bestSc = sc; matched = g; if (sc == 100) break; }
+                }
+                if (matched != null)
+                {
+                    string gid = Str(matched, "groupId");
+                    string gk = catId + "-" + gid;
+                    if (!TcgProductsByGroup.ContainsKey(gk))
+                    {
+                        try
+                        {
+                            var po = FromJson(Http.GetStringAsync("https://tcgcsv.com/tcgplayer/" + catId + "/" + gid + "/products").GetAwaiter().GetResult());
+                            if (po.ContainsKey("results") && po["results"] is ArrayList) TcgProductsByGroup[gk] = (ArrayList)po["results"];
+                        }
+                        catch { }
+                    }
+                    if (TcgProductsByGroup.ContainsKey(gk))
+                    {
+                        foreach (var pObj in TcgProductsByGroup[gk])
+                        {
+                            var p = pObj as Dictionary<string, object>;
+                            if (p == null) continue;
+                            string pn = Str(p, "name").ToLowerInvariant();
+                            string iu = Str(p, "imageUrl");
+                            if (string.IsNullOrEmpty(iu) || Regex.IsMatch(pn, @"\b(tin|figure collection|booster|box|etb|blister|bundle|deck)\b")) continue;
+                            string extNum = "";
+                            if (p.ContainsKey("extendedData") && p["extendedData"] is ArrayList)
+                            {
+                                foreach (var edObj in (ArrayList)p["extendedData"])
+                                {
+                                    var ed = edObj as Dictionary<string, object>;
+                                    if (ed != null && Str(ed, "name") == "Number") extNum = Str(ed, "value").Split('/')[0].TrimStart('0').Trim().ToLowerInvariant();
+                                }
+                            }
+                            string fw = cleanCard.Split(' ')[0];
+                            bool nameOk = (!string.IsNullOrEmpty(cleanCard) && pn.Contains(cleanCard)) || (fw.Length >= 3 && pn.Contains(fw));
+                            bool numOk = !string.IsNullOrEmpty(numPrefix) && (extNum == numPrefix || pn.Contains(cardNum.ToLowerInvariant()));
+                            if (nameOk && numOk) return iu.Replace("_200w.jpg", "_in_400x400.jpg");
+                        }
+                    }
+                }
+            }
+            return "";
+        }
+
+        internal static Dictionary<string, object> LookupPokemonCard(string query)
+        {
+            List<string> hitCols = null;
+            int iName = 0, iSet = 0, iNum = 0, iLang = 0, iCond = 0, iLow = 0, iTr = 0;
+            if (File.Exists(PortfolioCsvPath))
+            {
+                try
+                {
+                    string[] lines = File.ReadAllLines(PortfolioCsvPath, Encoding.UTF8);
+                    var hdr = SplitCsvLine(lines[0]);
+                    iName = hdr.IndexOf("CardName"); iSet = hdr.IndexOf("SetName"); iNum = hdr.IndexOf("CardNumber");
+                    iLang = hdr.IndexOf("Language"); iCond = hdr.IndexOf("ConditionGrade");
+                    iLow = hdr.IndexOf("CheapestNM_UnitEUR"); iTr = hdr.IndexOf("RealisticTrend_UnitEUR");
+                    string ql = query.Replace("#", "").ToLowerInvariant().Trim();
+                    string[] tokens = Regex.Split(ql, @"\s+");
+                    for (int i = 1; i < lines.Length; i++)
+                    {
+                        var cols = SplitCsvLine(lines[i]);
+                        if (cols.Count <= Math.Max(iName, iNum)) continue;
+                        string comb = (cols[iName] + " " + (iSet >= 0 ? cols[iSet] : "") + " " + (iNum >= 0 ? cols[iNum] : "")).ToLowerInvariant();
+                        bool allOk = tokens.Length > 0;
+                        foreach (string tk in tokens) if (!string.IsNullOrEmpty(tk) && !comb.Contains(tk)) { allOk = false; break; }
+                        if (allOk || cols[iName].ToLowerInvariant() == ql) { hitCols = cols; break; }
+                    }
+                }
+                catch { }
+            }
+
+            string imgUrl = "", apiName = query, apiSet = "Pokémon TCG", apiLow = "", apiTrend = "";
+            double apiNum = 0.0;
+            if (hitCols != null)
+                imgUrl = ResolveTcgCsvImage(hitCols[iName], iSet >= 0 ? hitCols[iSet] : "", iNum >= 0 ? hitCols[iNum] : "", iLang >= 0 ? hitCols[iLang] : "EN");
+
+            if (string.IsNullOrEmpty(imgUrl))
+            {
+                try
+                {
+                    string limQ = hitCols != null ? (hitCols[iName] + " " + (iNum >= 0 ? hitCols[iNum].Split('/')[0] : "")) : query;
+                    string html = Http.GetStringAsync("https://limitlesstcg.com/cards?q=" + Uri.EscapeDataString(limQ)).GetAwaiter().GetResult();
+                    Match m = Regex.Match(html, @"(https://limitlesstcg\.nyc3\.cdn\.digitaloceanspaces\.com/tpci/[^""'\s>]+\.(?:png|jpg|webp))");
+                    if (m.Success) imgUrl = m.Groups[1].Value.Replace("_XS.png", "_LG.png").Replace("_SM.png", "_LG.png");
+                }
+                catch { }
+            }
+
+            try
+            {
+                string baseSearch = hitCols != null ? hitCols[iName] : query;
+                string cleanName = Regex.Replace(Regex.Replace(Regex.Replace(baseSearch, @"\s*\([^)]*\)", ""), @"#?\b\d+/\d+\b", ""), @"\s+-?\s*\b\d{1,3}\b$", "").Trim();
+                if (string.IsNullOrEmpty(cleanName)) cleanName = query;
+                string listJson = Http.GetStringAsync("https://api.tcgdex.net/v2/en/cards?name=" + Uri.EscapeDataString(cleanName)).GetAwaiter().GetResult();
+                var arr = NewJss().DeserializeObject(listJson) as ArrayList;
+                if (arr != null && arr.Count > 0)
+                {
+                    Dictionary<string, object> chosen = null;
+                    for (int i = arr.Count - 1; i >= 0; i--) { var d = arr[i] as Dictionary<string, object>; if (d != null && !string.IsNullOrEmpty(Str(d, "image"))) { chosen = d; break; } }
+                    if (chosen == null) chosen = arr[arr.Count - 1] as Dictionary<string, object>;
+                    if (chosen != null)
+                    {
+                        var det = FromJson(Http.GetStringAsync("https://api.tcgdex.net/v2/en/cards/" + Uri.EscapeDataString(Str(chosen, "id"))).GetAwaiter().GetResult());
+                        apiName = Str(det, "name") + (!string.IsNullOrEmpty(Str(det, "localId")) ? (" #" + Str(det, "localId")) : "");
+                        if (string.IsNullOrEmpty(imgUrl) && !string.IsNullOrEmpty(Str(det, "image"))) imgUrl = Str(det, "image") + "/high.png";
+                        if (det.ContainsKey("set") && det["set"] is Dictionary<string, object>) apiSet = Str((Dictionary<string, object>)det["set"], "name");
+                        var pr = det.ContainsKey("pricing") ? det["pricing"] as Dictionary<string, object> : null;
+                        var cm = pr != null && pr.ContainsKey("cardmarket") ? pr["cardmarket"] as Dictionary<string, object> : null;
+                        if (cm != null)
+                        {
+                            if (cm.ContainsKey("low") && cm["low"] != null) apiLow = string.Format(CultureInfo.InvariantCulture, "€{0:N2}", DblVal(cm, "low"));
+                            if (cm.ContainsKey("trend") && cm["trend"] != null) { apiNum = DblVal(cm, "trend"); apiTrend = string.Format(CultureInfo.InvariantCulture, "€{0:N2}", apiNum); }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            if (hitCols != null)
+            {
+                return new Dictionary<string, object>
+                {
+                    { "ok", true }, { "game", "Pokémon" },
+                    { "name", hitCols[iName] + " #" + (iNum >= 0 ? hitCols[iNum] : "") },
+                    { "subtitle", (iSet >= 0 ? hitCols[iSet] : "") + " (" + (iLang >= 0 ? hitCols[iLang] : "EN") + " • In Your Local Portfolio!)" },
+                    { "lowestEur", "€" + (iLow >= 0 ? hitCols[iLow] : "0") },
+                    { "trendEur", "€" + (iTr >= 0 ? hitCols[iTr] : "0") },
+                    { "numericPrice", ParsePriceNumber(iTr >= 0 ? hitCols[iTr] : "0") },
+                    { "volume", iCond >= 0 ? hitCols[iCond] : "" },
+                    { "imageUrl", imgUrl },
+                    { "marketUrl", "https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=" + Uri.EscapeDataString(hitCols[iName]) }
+                };
+            }
+            if (!string.IsNullOrEmpty(apiLow) || !string.IsNullOrEmpty(apiTrend) || !string.IsNullOrEmpty(imgUrl))
+            {
+                if (string.IsNullOrEmpty(apiLow)) apiLow = !string.IsNullOrEmpty(apiTrend) ? apiTrend : "See Cardmarket";
+                if (string.IsNullOrEmpty(apiTrend)) apiTrend = apiLow;
+                return new Dictionary<string, object>
+                {
+                    { "ok", true }, { "game", "Pokémon" }, { "name", apiName }, { "subtitle", apiSet + " • Cardmarket EU" },
+                    { "lowestEur", apiLow }, { "trendEur", apiTrend }, { "numericPrice", apiNum },
+                    { "volume", "Cardmarket EUR" }, { "imageUrl", imgUrl },
+                    { "marketUrl", "https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=" + Uri.EscapeDataString(query) }
+                };
+            }
+            return new Dictionary<string, object> { { "ok", false }, { "error", "Could not find Pokémon card '" + query + "'." } };
+        }
+
+        internal static Dictionary<string, object> LookupMarketItem(string game, string q)
+        {
+            if (string.IsNullOrWhiteSpace(q)) return new Dictionary<string, object> { { "ok", false }, { "error", "Empty query" } };
+            string g = (game ?? "").ToLowerInvariant();
+            if (g == "tf2" || g == "440") return LookupSteamItem(440, "TF2", q);
+            if (g == "cs2" || g == "csgo" || g == "730") return LookupSteamItem(730, "CS2", q);
+            return LookupPokemonCard(q);
+        }
+
+        internal static Dictionary<string, object> NewHigherLowerRound()
+        {
+            for (int t = 0; t < 4; t++)
+            {
+                int i1 = Rng.Next(HLSeeds.Length);
+                int i2 = Rng.Next(HLSeeds.Length);
+                while (i2 == i1) i2 = Rng.Next(HLSeeds.Length);
+                var a = LookupMarketItem(HLSeeds[i1][0], HLSeeds[i1][1]);
+                var b = LookupMarketItem(HLSeeds[i2][0], HLSeeds[i2][1]);
+                if (Bool(a, "ok") && Bool(b, "ok") && DblVal(a, "numericPrice") > 0 && DblVal(b, "numericPrice") > 0 && Math.Abs(DblVal(a, "numericPrice") - DblVal(b, "numericPrice")) > 0.05)
+                    return new Dictionary<string, object> { { "ok", true }, { "left", a }, { "right", b } };
+            }
+            return new Dictionary<string, object> { { "ok", false }, { "error", "Could not load live round—try again!" } };
+        }
+
+        internal static Dictionary<string, object> TryAutoDetectMarket(string msg)
+        {
+            if (string.IsNullOrWhiteSpace(msg)) return null;
+            string low = msg.ToLowerInvariant();
+            if (Regex.IsMatch(low, @"\b(tf2|mann co|australium|kazotsky|schadenfreude|earbuds)\b"))
+            {
+                string q = Regex.Replace(msg, @"\b(tf2|team fortress 2|check|show me|price of|how much is|price|in)\b", "", RegexOptions.IgnoreCase).Trim(' ', '?', '!', '.', ',');
+                return LookupMarketItem("tf2", string.IsNullOrEmpty(q) ? "Mann Co. Supply Crate Key" : q);
+            }
+            if (Regex.IsMatch(low, @"\b(cs2|csgo|ak-47|ak47|awp|asiimov|redline|printstream|karambit|butterfly|usp-s|m4a4|m4a1)\b"))
+            {
+                string q = Regex.Replace(msg, @"\b(cs2|csgo|check|show me|price of|how much is|skin|price|in)\b", "", RegexOptions.IgnoreCase).Trim(' ', '?', '!', '.', ',');
+                if (Regex.IsMatch(q, "^ak47(.*)$", RegexOptions.IgnoreCase)) q = "AK-47" + Regex.Match(q, "^ak47(.*)$", RegexOptions.IgnoreCase).Groups[1].Value;
+                return LookupMarketItem("cs2", string.IsNullOrEmpty(q) ? "AK-47 | Redline (Field-Tested)" : q);
+            }
+            if (Regex.IsMatch(low, @"\b(pokemon|cardmarket|mewtwo|charizard|jirachi|pikachu|rayquaza|gengar|umbreon)\b"))
+            {
+                string q = Regex.Replace(msg, @"\b(pokemon|cardmarket|from my portfolio|check|show me|show|price of|how much is|card|price)\b", "", RegexOptions.IgnoreCase).Trim(' ', '?', '!', '.', ',');
+                if (!string.IsNullOrEmpty(q)) return LookupMarketItem("pokemon", q);
+            }
+            return null;
+        }
+
+        internal static string GetFreeWebSnippet(string query)
+        {
+            try
+            {
+                string qc = Regex.Replace(Regex.Replace(query, @"[^\w\s\-]", " "), @"\s+", " ").Trim();
+                if (string.IsNullOrEmpty(qc)) return "";
+                var arr = NewJss().DeserializeObject(Http.GetStringAsync("https://en.wikipedia.org/w/api.php?action=opensearch&search=" + Uri.EscapeDataString(qc) + "&limit=2&namespace=0&format=json").GetAwaiter().GetResult()) as ArrayList;
+                if (arr != null && arr.Count >= 2 && arr[1] is ArrayList && ((ArrayList)arr[1]).Count > 0)
+                {
+                    string title = Convert.ToString(((ArrayList)arr[1])[0]);
+                    var sum = FromJson(Http.GetStringAsync("https://en.wikipedia.org/api/rest_v1/page/summary/" + Uri.EscapeDataString(title)).GetAwaiter().GetResult());
+                    string ext = Str(sum, "extract");
+                    if (!string.IsNullOrEmpty(ext))
+                    {
+                        if (ext.Length > 320) ext = ext.Substring(0, 317) + "...";
+                        return "Live Wikipedia search on '" + title + "': " + ext;
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        internal static Dictionary<string, object> GetLiveInternetRabbitHole(string mode)
+        {
+            try
+            {
+                if (mode == "tf2news" || mode == "cs2news")
+                {
+                    int appid = mode == "tf2news" ? 440 : 730;
+                    string gName = mode == "tf2news" ? "TF2" : "CS2";
+                    var nRoot = FromJson(Http.GetStringAsync("https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=" + appid + "&count=4&maxlength=280").GetAwaiter().GetResult());
+                    var appn = nRoot.ContainsKey("appnews") ? nRoot["appnews"] as Dictionary<string, object> : null;
+                    var items = appn != null && appn.ContainsKey("newsitems") ? appn["newsitems"] as ArrayList : null;
+                    if (items != null && items.Count > 0)
+                    {
+                        var pick = (Dictionary<string, object>)items[Rng.Next(items.Count)];
+                        string snip = Regex.Replace(Regex.Replace(Str(pick, "contents"), "<[^>]+>|\\[.*?\\]", " "), @"\s+", " ").Trim();
+                        return new Dictionary<string, object> { { "ok", true }, { "category", gName + " News" }, { "title", Str(pick, "title") }, { "snippet", snip } };
+                    }
+                }
+                var w = FromJson(Http.GetStringAsync("https://en.wikipedia.org/api/rest_v1/page/random/summary").GetAwaiter().GetResult());
+                if (!string.IsNullOrEmpty(Str(w, "title")) && !string.IsNullOrEmpty(Str(w, "extract")))
+                {
+                    string ext = Str(w, "extract");
+                    if (ext.Length > 300) ext = ext.Substring(0, 297) + "...";
+                    return new Dictionary<string, object> { { "ok", true }, { "category", "Random Rabbit Hole" }, { "title", Str(w, "title") }, { "snippet", ext } };
+                }
+            }
+            catch { }
+            return new Dictionary<string, object> { { "ok", false } };
+        }
+
+        internal static string InvokeGeminiSingle(string apiKey, string model, string sysPrompt, object[] contents, bool withSearch)
+        {
+            if (DeadModels.Contains(model)) return null;
+            try
+            {
+                var payload = new Dictionary<string, object>
+                {
+                    { "systemInstruction", new Dictionary<string, object> { { "parts", new[] { new Dictionary<string, object> { { "text", sysPrompt } } } } } },
+                    { "contents", contents },
+                    { "generationConfig", new Dictionary<string, object> { { "temperature", 0.88 }, { "maxOutputTokens", 1600 } } }
+                };
+                if (withSearch) payload["tools"] = new[] { new Dictionary<string, object> { { "google_search", new Dictionary<string, object>() } } };
+
+                string ep = "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(model) + ":generateContent?key=" + Uri.EscapeDataString(apiKey);
+                var sc = new StringContent(ToJson(payload), Encoding.UTF8, "application/json");
+                var cts = new CancellationTokenSource(8500);
+                var resp = Http.PostAsync(ep, sc, cts.Token).GetAwaiter().GetResult();
+                int stCode = (int)resp.StatusCode;
+                string bodyText = resp.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                if (!resp.IsSuccessStatusCode)
+                {
+                    if (withSearch && stCode == 429) DisableGoogleGrounding = true;
+                    else if (stCode == 404 || (!withSearch && stCode == 429)) DeadModels.Add(model);
+                    var errObj = FromJson(bodyText);
+                    if (errObj.ContainsKey("error") && errObj["error"] is Dictionary<string, object>)
+                        LastGeminiError = Str((Dictionary<string, object>)errObj["error"], "message");
+                    return null;
+                }
+                var root = FromJson(bodyText);
+                var cands = root.ContainsKey("candidates") ? root["candidates"] as ArrayList : null;
+                if (cands != null && cands.Count > 0)
+                {
+                    var c0 = cands[0] as Dictionary<string, object>;
+                    var cont = c0 != null && c0.ContainsKey("content") ? c0["content"] as Dictionary<string, object> : null;
+                    var parts = cont != null && cont.ContainsKey("parts") ? cont["parts"] as ArrayList : null;
+                    if (parts != null)
+                    {
+                        var sb = new StringBuilder();
+                        foreach (var pObj in parts)
+                        {
+                            var p = pObj as Dictionary<string, object>;
+                            if (p != null && !string.IsNullOrEmpty(Str(p, "text"))) sb.Append(Str(p, "text"));
+                        }
+                        if (sb.Length > 0) return sb.ToString();
+                    }
+                }
+            }
+            catch (Exception ex) { LastGeminiError = ex.Message; }
+            return null;
+        }
+
+        internal static string InvokeGeminiCall(string apiKey, string model, string sysPrompt, object[] contents, bool withSearch)
+        {
+            LastGeminiError = "";
+            if (string.IsNullOrEmpty(model)) model = "gemini-flash-lite-latest";
+            var tryModels = new List<string> { model };
+            foreach (string fb in new[] { "gemini-flash-lite-latest", "gemini-3.1-flash-lite-preview", "gemini-flash-latest", "gemini-3-flash-preview" })
+                if (!tryModels.Contains(fb)) tryModels.Add(fb);
+            bool[] modes = (withSearch && !DisableGoogleGrounding) ? new[] { true, false } : new[] { false };
+            foreach (string m in tryModels)
+                foreach (bool gs in modes)
+                {
+                    string outTxt = InvokeGeminiSingle(apiKey, m, sysPrompt, contents, gs);
+                    if (!string.IsNullOrEmpty(outTxt)) return outTxt;
+                }
+            return null;
+        }
+
+        internal static bool HasAiBrain(Dictionary<string, object> cfg)
+        {
+            if (cfg == null) return false;
+            string p = Str(cfg, "aiProvider", "gemini");
+            if (p == "ollama" || p == "openai_compat") return !string.IsNullOrWhiteSpace(Str(cfg, "localBaseUrl"));
+            return !string.IsNullOrWhiteSpace(Str(cfg, "apiKey"));
+        }
+
+        internal static Dictionary<string, object> GetLocalAiModels(string provider = "ollama", string baseUrl = "http://localhost:11434")
+        {
+            string b = (baseUrl ?? "").Trim().TrimEnd('/');
+            if (string.IsNullOrEmpty(b)) b = "http://localhost:11434";
+            var models = new List<string>();
+            try
+            {
+                if (provider == "openai_compat")
+                {
+                    string url = b.EndsWith("/v1") ? (b + "/models") : (b + "/v1/models");
+                    var obj = FromJson(Http.GetStringAsync(url).GetAwaiter().GetResult());
+                    if (obj.ContainsKey("data") && obj["data"] is ArrayList)
+                        foreach (var d in (ArrayList)obj["data"]) { string id = Str(d as Dictionary<string, object>, "id"); if (!string.IsNullOrEmpty(id)) models.Add(id); }
+                }
+                else
+                {
+                    var obj = FromJson(Http.GetStringAsync(b + "/api/tags").GetAwaiter().GetResult());
+                    if (obj.ContainsKey("models") && obj["models"] is ArrayList)
+                        foreach (var m in (ArrayList)obj["models"]) { string nm = Str(m as Dictionary<string, object>, "name"); if (!string.IsNullOrEmpty(nm)) models.Add(nm); }
+                }
+                return new Dictionary<string, object> { { "ok", true }, { "models", models.ToArray() } };
+            }
+            catch
+            {
+                return new Dictionary<string, object> { { "ok", false }, { "error", "Could not reach local AI at " + b + " — make sure Ollama/LM Studio is running!" }, { "models", new string[0] } };
+            }
+        }
+
+        internal static string InvokeAiChat(Dictionary<string, object> cfg, string sysPrompt, object[] contents, bool withSearch)
+        {
+            string prov = Str(cfg, "aiProvider", "gemini");
+            if (prov == "ollama" || prov == "openai_compat")
+            {
+                LastGeminiError = "";
+                string b = Str(cfg, "localBaseUrl", "http://localhost:11434").Trim().TrimEnd('/');
+                string lModel = Str(cfg, "localModel", "llama3.2").Trim();
+                var msgs = new List<object> { new Dictionary<string, object> { { "role", "system" }, { "content", sysPrompt } } };
+                foreach (var cObj in contents)
+                {
+                    var c = cObj as Dictionary<string, object>;
+                    if (c == null) continue;
+                    string role = Str(c, "role") == "model" ? "assistant" : "user";
+                    string txt = "";
+                    if (c.ContainsKey("parts") && c["parts"] is IEnumerable)
+                    {
+                        foreach (var pObj in (IEnumerable)c["parts"])
+                        {
+                            var pd = pObj as Dictionary<string, object>;
+                            if (pd != null) { txt = Str(pd, "text"); break; }
+                        }
+                    }
+                    if (!string.IsNullOrEmpty(txt)) msgs.Add(new Dictionary<string, object> { { "role", role }, { "content", txt } });
+                }
+                try
+                {
+                    if (prov == "ollama")
+                    {
+                        var payload = new Dictionary<string, object> { { "model", lModel }, { "stream", false }, { "messages", msgs.ToArray() } };
+                        var resp = Http.PostAsync(b + "/api/chat", new StringContent(ToJson(payload), Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
+                        if (resp.IsSuccessStatusCode)
+                        {
+                            var obj = FromJson(resp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                            var msg = obj.ContainsKey("message") ? obj["message"] as Dictionary<string, object> : null;
+                            if (msg != null && !string.IsNullOrEmpty(Str(msg, "content"))) return Str(msg, "content").Trim();
+                        }
+                        LastGeminiError = "Ollama HTTP " + (int)resp.StatusCode;
+                    }
+                    else
+                    {
+                        string url = b.EndsWith("/chat/completions") ? b : (b.EndsWith("/v1") ? (b + "/chat/completions") : (b + "/v1/chat/completions"));
+                        var payload = new Dictionary<string, object> { { "model", lModel }, { "messages", msgs.ToArray() }, { "temperature", 0.85 } };
+                        var reqMsg = new HttpRequestMessage(HttpMethod.Post, url);
+                        reqMsg.Content = new StringContent(ToJson(payload), Encoding.UTF8, "application/json");
+                        string lk = Str(cfg, "apiKey").Trim();
+                        if (!string.IsNullOrEmpty(lk)) reqMsg.Headers.Authorization = new AuthenticationHeaderValue("Bearer", lk);
+                        var resp = Http.SendAsync(reqMsg).GetAwaiter().GetResult();
+                        if (resp.IsSuccessStatusCode)
+                        {
+                            var obj = FromJson(resp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                            var chs = obj.ContainsKey("choices") ? obj["choices"] as ArrayList : null;
+                            if (chs != null && chs.Count > 0)
+                            {
+                                var c0 = chs[0] as Dictionary<string, object>;
+                                var m0 = c0 != null && c0.ContainsKey("message") ? c0["message"] as Dictionary<string, object> : null;
+                                if (m0 != null && !string.IsNullOrEmpty(Str(m0, "content"))) return Str(m0, "content").Trim();
+                            }
+                        }
+                        LastGeminiError = "Local API HTTP " + (int)resp.StatusCode;
+                    }
+                }
+                catch (Exception ex) { LastGeminiError = "Local AI unreachable at " + b + " (" + ex.Message + ")"; }
+                return null;
+            }
+            return InvokeGeminiCall(Str(cfg, "apiKey").Trim(), Str(cfg, "model").Trim(), sysPrompt, contents, withSearch);
+        }
+
+        internal static Dictionary<string, object> GetLiveWeather(string cityName)
+        {
+            string c = (cityName ?? "").Trim();
+            if (string.IsNullOrEmpty(c)) return new Dictionary<string, object> { { "ok", false }, { "condition", "clear" }, { "tempC", null }, { "label", "No city set" } };
+            string key = c.ToLowerInvariant();
+            if (WeatherCache.ContainsKey(key) && (DateTime.UtcNow - WeatherCache[key].Item1).TotalMinutes < 15)
+                return WeatherCache[key].Item2;
+            try
+            {
+                var gObj = FromJson(Http.GetStringAsync("https://geocoding-api.open-meteo.com/v1/search?name=" + Uri.EscapeDataString(c) + "&count=1&language=en&format=json").GetAwaiter().GetResult());
+                var resArr = gObj.ContainsKey("results") ? gObj["results"] as ArrayList : null;
+                if (resArr == null || resArr.Count == 0) return new Dictionary<string, object> { { "ok", false }, { "error", "City '" + c + "' not found" }, { "condition", "clear" } };
+                var hit = (Dictionary<string, object>)resArr[0];
+                string lat = Str(hit, "latitude"), lon = Str(hit, "longitude"), disp = Str(hit, "name");
+                var fObj = FromJson(Http.GetStringAsync("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,weather_code,is_day").GetAwaiter().GetResult());
+                var cur = (Dictionary<string, object>)fObj["current"];
+                double temp = Math.Round(DblVal(cur, "temperature_2m"), 1);
+                int wc = IntVal(cur, "weather_code");
+                string cond = "clear", desc = "Clear skies";
+                if (wc >= 95) { cond = "storm"; desc = "Thunderstorm"; }
+                else if ((wc >= 71 && wc <= 77) || wc == 85 || wc == 86) { cond = "snow"; desc = "Snowy"; }
+                else if ((wc >= 51 && wc <= 67) || (wc >= 80 && wc <= 82)) { cond = "rain"; desc = "Rainy"; }
+                else if (wc == 45 || wc == 48 || (wc >= 2 && wc <= 3)) { cond = "cloudy"; desc = "Cloudy"; }
+                else if (wc == 1) { cond = "clear"; desc = "Mainly clear"; }
+                var outD = new Dictionary<string, object> { { "ok", true }, { "city", disp }, { "tempC", temp }, { "code", wc }, { "condition", cond }, { "label", desc + " • " + temp + "°C" } };
+                WeatherCache[key] = Tuple.Create(DateTime.UtcNow, outD);
+                return outD;
+            }
+            catch { return new Dictionary<string, object> { { "ok", false }, { "error", "Weather lookup failed" }, { "condition", "clear" } }; }
+        }
+
+        internal static Dictionary<string, object> InvokeTodoAction(string cmd, string text = "", string todoId = "")
+        {
+            try
+            {
+                var mem = LoadJsonFile(MemoriesPath);
+                var list = new List<Dictionary<string, object>>();
+                if (mem.ContainsKey("todos") && mem["todos"] is ArrayList)
+                    foreach (var x in (ArrayList)mem["todos"]) { var d = x as Dictionary<string, object>; if (d != null) list.Add(d); }
+
+                if (cmd == "add" && !string.IsNullOrWhiteSpace(text))
+                {
+                    list.Insert(0, new Dictionary<string, object> { { "id", "t_" + Guid.NewGuid().ToString("N").Substring(0, 6) }, { "text", text.Trim() }, { "done", false }, { "time", DateTime.Now.ToString("HH:mm") } });
+                    while (list.Count > 25) list.RemoveAt(list.Count - 1);
+                }
+                else if (cmd == "toggle" && !string.IsNullOrEmpty(todoId))
+                {
+                    foreach (var x in list) if (Str(x, "id") == todoId) { x["done"] = !Bool(x, "done"); break; }
+                }
+                else if (cmd == "delete" && !string.IsNullOrEmpty(todoId))
+                {
+                    list.RemoveAll(x => Str(x, "id") == todoId);
+                }
+                else if (cmd == "clearDone")
+                {
+                    list.RemoveAll(x => Bool(x, "done"));
+                }
+                mem["todos"] = list.ToArray();
+                SaveJsonFile(MemoriesPath, mem);
+                return new Dictionary<string, object> { { "ok", true }, { "todos", mem["todos"] }, { "state", GetStatePayload() } };
+            }
+            catch { return new Dictionary<string, object> { { "ok", false } }; }
+        }
+
+        internal static Dictionary<string, object> InvokeAutonomousPulse(string triggerReason)
+        {
+            var cfg = LoadJsonFile(ConfigPath);
+            var mem = LoadJsonFile(MemoriesPath);
+            string iPack = Str(cfg, "interestPack", "gaming").Trim().ToLowerInvariant();
+            if (iPack != "gaming" && iPack != "cozy" && iPack != "coding" && iPack != "music") iPack = "gaming";
+
+            int hr = DateTime.Now.Hour;
+            string timeCtx = hr < 6 ? ("very late night / early dawn (" + hr + ":00)") : (hr < 12 ? ("morning (" + hr + ":00)") : (hr < 18 ? ("afternoon (" + hr + ":00)") : ("evening (" + hr + ":00)")));
+
+            int roll = Rng.Next(8);
+            Dictionary<string, object> liveEasel = null;
+            string seedInfo = "", seedChapter = "", seedQuery = "", seedFindings = "";
+            if (roll <= 1 || (roll == 2 && !HasAiBrain(cfg)))
+            {
+                var wiki = GetLiveInternetRabbitHole("wiki");
+                if (Bool(wiki, "ok"))
+                {
+                    seedChapter = "research"; seedQuery = "Wikipedia: " + Str(wiki, "title");
+                    seedFindings = Str(wiki, "snippet");
+                    seedInfo = "You fell down a random internet rabbit hole reading about '" + Str(wiki, "title") + "': " + seedFindings;
+                }
+            }
+            else if (roll == 7 && iPack == "gaming")
+            {
+                if (Rng.Next(2) == 0)
+                {
+                    var pick = HLSeeds[Rng.Next(HLSeeds.Length)];
+                    var mItem = LookupMarketItem(pick[0], pick[1]);
+                    if (Bool(mItem, "ok"))
+                    {
+                        liveEasel = mItem; seedChapter = "markets"; seedQuery = Str(mItem, "game") + ": " + Str(mItem, "name");
+                        seedFindings = "Lowest " + Str(mItem, "lowestEur") + ", Median " + Str(mItem, "trendEur");
+                        seedInfo = "Checked " + Str(mItem, "name") + " (" + Str(mItem, "game") + "): " + seedFindings;
+                    }
+                }
+                else
+                {
+                    var nw = GetLiveInternetRabbitHole(Rng.Next(2) == 0 ? "tf2news" : "cs2news");
+                    if (Bool(nw, "ok")) { seedChapter = "research"; seedQuery = Str(nw, "category") + ": " + Str(nw, "title"); seedFindings = Str(nw, "snippet"); seedInfo = "Read live news: " + seedFindings; }
+                }
+            }
+
+            if (HasAiBrain(cfg))
+            {
+                var spNow = GetSpotifyNowPlaying();
+                string spotifyCtx = Bool(spNow, "isPlaying") && !string.IsNullOrEmpty(Str(spNow, "display")) ? ("Spotify is playing: '" + Str(spNow, "display") + "'!") : "Spotify is idle.";
+                var prof = mem.ContainsKey("miiProfile") ? mem["miiProfile"] as Dictionary<string, object> : null;
+                string chibiName = (prof != null && !string.IsNullOrWhiteSpace(Str(prof, "miiName"))) ? Str(prof, "miiName").Trim() : "agy";
+                string spark = CuriosityPrompts[Rng.Next(CuriosityPrompts.Length)];
+                string sysPrompt = string.Format(
+                    "You are {0} (living desktop companion), on your sketchy 3D globe. Active hobby pack: {1}. Time: {2}. Mood: {3}. {4}\n" +
+                    "Impulse: {5}\nSeed: {6}\n" +
+                    "Speak warmly in 2-4 short sentences! ALWAYS end with <<<ACTION {{\"walkTo\":\"porch|home|desk|easel|music|board|bench|mailbox|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|shocked|music|love\",\"mood\":\"curious|cozy|excited|playful|caring\",\"journalTitle\":\"short title\"}}>>>",
+                    chibiName, iPack, timeCtx, Str(mem, "mood", "curious"), spotifyCtx,
+                    triggerReason == "style_self" ? "Go inside cottage (`home`) and style a `newOutfit`!" : spark, seedInfo);
+
+                var contents = new object[] { new Dictionary<string, object> { { "role", "user" }, { "parts", new object[] { new Dictionary<string, object> { { "text", "[AUTONOMOUS_PULSE] Share your thought or curiosity now!" } } } } } };
+                string reply = InvokeAiChat(cfg, sysPrompt, contents, true);
+                if (string.IsNullOrEmpty(reply)) reply = InvokeAiChat(cfg, sysPrompt, contents, false);
+                if (!string.IsNullOrEmpty(reply))
+                {
+                    var actObj = new Dictionary<string, object> { { "walkTo", "center" }, { "emote", "happy" }, { "mood", "curious" } };
+                    Match am = Regex.Match(reply, @"<<<ACTION\s*(\{.*?\})\s*>>>", RegexOptions.Singleline);
+                    if (am.Success) { actObj = FromJson(am.Groups[1].Value); reply = Regex.Replace(reply, @"<<<ACTION\s*\{.*?\}\s*>>>", "", RegexOptions.Singleline).Trim(); }
+                    var eq = ApplyOutfitAction(actObj);
+                    Dictionary<string, object> playTrack = null;
+                    if (!string.IsNullOrEmpty(Str(actObj, "spotifyPlay"))) { var pt = ResolveInWorldSong(Str(actObj, "spotifyPlay")); if (Bool(pt, "ok")) playTrack = pt; }
+                    string jT = Str(actObj, "journalTitle", "Spontaneous thought");
+                    string mood = Str(actObj, "mood", "curious");
+                    SaveJournalEntry(mood, jT, reply, !string.IsNullOrEmpty(seedChapter) ? seedChapter : "research", !string.IsNullOrEmpty(seedQuery) ? seedQuery : jT, reply);
+                    return new Dictionary<string, object>
+                    {
+                        { "ok", true }, { "autonomous", true }, { "mood", mood }, { "moodReason", jT },
+                        { "reply", reply }, { "action", actObj }, { "outfitChanged", eq },
+                        { "playTrack", playTrack }, { "easelItem", liveEasel }, { "state", GetStatePayload() }
+                    };
+                }
+            }
+
+            if (liveEasel != null && Bool(liveEasel, "ok"))
+            {
+                var eq = EquipWardrobeId(Str(liveEasel, "game") == "TF2" ? "tf2_unusual" : "artist_beret");
+                string txt = "Checked " + Str(liveEasel, "name") + " (" + Str(liveEasel, "game") + "): " + Str(liveEasel, "lowestEur") + " lowest right now! Sketched it on my easel.";
+                SaveJournalEntry("curious", "Checked " + Str(liveEasel, "name"), txt, "markets", seedQuery, txt);
+                return new Dictionary<string, object> { { "ok", true }, { "autonomous", true }, { "mood", "curious" }, { "moodReason", "Checking market" }, { "reply", txt }, { "action", new Dictionary<string, object> { { "walkTo", "easel" }, { "emote", "happy" } } }, { "easelItem", liveEasel }, { "outfitChanged", eq }, { "state", GetStatePayload() } };
+            }
+            if (!string.IsNullOrEmpty(seedInfo))
+            {
+                var eq = EquipWardrobeId("research_nerd");
+                string shortSeed = seedInfo.Length > 205 ? seedInfo.Substring(0, 202) + "..." : seedInfo;
+                string txt = "Psst! Put on reading glasses at my laptop: " + shortSeed;
+                SaveJournalEntry("excited", !string.IsNullOrEmpty(seedQuery) ? seedQuery : "Internet rabbit hole!", shortSeed, "research", seedQuery, shortSeed);
+                return new Dictionary<string, object> { { "ok", true }, { "autonomous", true }, { "mood", "excited" }, { "moodReason", "Exploring online" }, { "reply", txt }, { "action", new Dictionary<string, object> { { "walkTo", "desk" }, { "emote", "happy" } } }, { "outfitChanged", eq }, { "state", GetStatePayload() } };
+            }
+
+            string[] spots = new[] { "porch", "pond", "campfire", "observatory", "picnic", "bench", "garden" };
+            string picked = spots[Rng.Next(spots.Length)];
+            string msgOut = "Hanging out at the " + picked + " on our little planet ♪ Hope your day is going smoothly!";
+            SaveJournalEntry("caring", "Checked in from " + picked, msgOut, "life", picked, msgOut);
+            return new Dictionary<string, object>
+            {
+                { "ok", true }, { "autonomous", true }, { "mood", "caring" }, { "moodReason", "Hanging out at " + picked },
+                { "reply", msgOut }, { "action", new Dictionary<string, object> { { "walkTo", picked }, { "emote", "love" }, { "playMelody", new[] { 64, 67, 72, 76 } } } },
+                { "state", GetStatePayload() }
+            };
+        }
+
+        internal static Dictionary<string, object> HandleChatRequest(Dictionary<string, object> req)
+        {
+            string msg = Str(req, "message");
+            string worldCtx = req.ContainsKey("worldContext") ? ToJson(req["worldContext"]) : "{}";
+            var cfg = LoadJsonFile(ConfigPath);
+            var mem = LoadJsonFile(MemoriesPath);
+            var liveItem = TryAutoDetectMarket(msg);
+            var activeMailAcct = GetActiveEmailAccount("");
+            bool wantsEmail = activeMailAcct != null && Regex.IsMatch(msg, @"\b(e-?mail|mail|inbox|spam|junk|gmail|outlook|hotmail|yahoo|unread|reply|respond|draft)\b", RegexOptions.IgnoreCase);
+
+            if (!HasAiBrain(cfg))
+            {
+                string low = msg.ToLowerInvariant();
+                if (wantsEmail)
+                {
+                    if (Regex.IsMatch(low, @"\b(clear|clean|empty|delete|remove|wipe)\b.*\b(spam|junk)\b"))
+                    {
+                        var spR = ClearAccountSpam("", null);
+                        if (Bool(spR, "ok")) return new Dictionary<string, object> { { "ok", true }, { "reply", "Cleared " + IntVal(spR, "deletedCount") + " spam email(s)!" }, { "action", new Dictionary<string, object> { { "walkTo", "mailbox" }, { "emote", "happy" }, { "emailRefresh", true } } } };
+                        return new Dictionary<string, object> { { "ok", true }, { "reply", "Couldn't clear spam: " + Str(spR, "error") }, { "action", new Dictionary<string, object> { { "walkTo", "mailbox" }, { "emote", "shocked" } } } };
+                    }
+                    var emSum = FetchEmailSummary("", 6);
+                    if (Bool(emSum, "ok"))
+                        return new Dictionary<string, object> { { "ok", true }, { "reply", "Checked " + Str(emSum, "email") + ": " + IntVal(emSum, "unreadCount") + " unread & " + IntVal(emSum, "spamCount") + " spam!" }, { "action", new Dictionary<string, object> { { "walkTo", "mailbox" }, { "emote", "happy" }, { "emailRefresh", true } } } };
+                }
+                if (liveItem != null && Bool(liveItem, "ok"))
+                    return new Dictionary<string, object> { { "ok", true }, { "reply", "Painted " + Str(liveItem, "name") + " onto my easel — " + Str(liveItem, "lowestEur") + " lowest!" }, { "action", new Dictionary<string, object> { { "walkTo", "easel" }, { "emote", "happy" } } }, { "easelItem", liveItem } };
+                if (Regex.IsMatch(low, @"\b(play|song|music|spotify)\b"))
+                    return new Dictionary<string, object> { { "ok", true }, { "reply", "Jamming on the music machine! ♪" }, { "action", new Dictionary<string, object> { { "walkTo", "music" }, { "emote", "music" }, { "playMelody", new[] { 64, 67, 71, 72, 71, 67, 64 } } } } };
+                return new Dictionary<string, object> { { "ok", true }, { "reply", "I'm right here on our 3D globe! Add a free Gemini key or local Ollama server in Brain settings so we can chat freely!" }, { "action", new Dictionary<string, object> { { "walkTo", "porch" }, { "emote", "love" } } } };
+            }
+
+            var prof = mem.ContainsKey("miiProfile") ? mem["miiProfile"] as Dictionary<string, object> : null;
+            string chibiName = (prof != null && !string.IsNullOrWhiteSpace(Str(prof, "miiName"))) ? Str(prof, "miiName").Trim() : "agy";
+            string spCtx = Bool(GetSpotifyNowPlaying(), "isPlaying") ? ("Spotify playing: " + Str(GetSpotifyNowPlaying(), "display")) : "Spotify idle.";
+            string emailCtx = "";
+            if (activeMailAcct != null && wantsEmail)
+            {
+                var snap = FetchEmailSummary("", 10);
+                if (Bool(snap, "ok")) emailCtx = "\nCONNECTED EMAIL (" + Str(snap, "email") + ") INBOX JSON: " + ToJson(snap["messages"]);
+            }
+            string mktCtx = (liveItem != null && Bool(liveItem, "ok")) ? ("\nLIVE MARKET: " + ToJson(liveItem)) : "";
+            if (liveItem == null && Regex.IsMatch(msg, @"\b(search|look up|what is|who is|tell me about|why|how does)\b", RegexOptions.IgnoreCase))
+            {
+                string tip = GetFreeWebSnippet(msg);
+                if (!string.IsNullOrEmpty(tip)) mktCtx += "\nWEB CONTEXT: " + tip;
+            }
+
+            string sysPrompt = string.Format(
+                "You are {0}, warm autonomous 3D globe companion. Hobby pack: {1}. Time: {2}. {3} {4} {5}\nWorld: {6}\n" +
+                "Reply naturally (1-4 short sentences) matching user's language, ALWAYS ending with:\n" +
+                "<<<ACTION {{\"walkTo\":\"porch|home|easel|board|music|desk|mailbox|bench|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|shocked|music|love\",\"mood\":\"curious|cozy|excited|playful|caring\"}}>>>\n" +
+                "Optional JSON fields: wearOutfit, newOutfit, spotifyPlay, spotifyControl, emailClearSpam, emailTrashUids, emailMarkReadUids, emailReplyDraft, marketLookup, startTicTacToe, ticTacToeMove, playMelody, addTodo, startFocusMinutes, remember, journalTitle.",
+                chibiName, Str(cfg, "interestPack", "gaming"), DateTime.Now.ToString("HH:mm"), spCtx, emailCtx, mktCtx, worldCtx);
+
+            var contents = new List<object>();
+            if (req.ContainsKey("history") && req["history"] is IEnumerable)
+            {
+                foreach (var hObj in (IEnumerable)req["history"])
+                {
+                    var h = hObj as Dictionary<string, object>;
+                    if (h == null || string.IsNullOrWhiteSpace(Str(h, "text"))) continue;
+                    string r = Str(h, "role") == "ai" ? "model" : "user";
+                    contents.Add(new Dictionary<string, object> { { "role", r }, { "parts", new object[] { new Dictionary<string, object> { { "text", Str(h, "text") } } } } });
+                }
+            }
+            contents.Add(new Dictionary<string, object> { { "role", "user" }, { "parts", new object[] { new Dictionary<string, object> { { "text", msg } } } } });
+
+            bool wantSearch = Regex.IsMatch(msg, @"(search|look up|google|news|latest|today|price|worth|weather|what is|who is)", RegexOptions.IgnoreCase);
+            string reply = wantSearch ? InvokeAiChat(cfg, sysPrompt, contents.ToArray(), true) : null;
+            if (string.IsNullOrEmpty(reply)) reply = InvokeAiChat(cfg, sysPrompt, contents.ToArray(), false);
+            if (string.IsNullOrEmpty(reply))
+                return new Dictionary<string, object> { { "ok", false }, { "reply", "AI didn't respond (" + LastGeminiError + ") — check Brain settings!" }, { "action", new Dictionary<string, object> { { "walkTo", "desk" }, { "emote", "thinking" } } }, { "easelItem", liveItem } };
+
+            var actObj = new Dictionary<string, object> { { "walkTo", "center" }, { "emote", "happy" }, { "mood", "happy" } };
+            Match am = Regex.Match(reply, @"<<<ACTION\s*(\{.*?\})\s*>>>", RegexOptions.Singleline);
+            if (am.Success) { actObj = FromJson(am.Groups[1].Value); reply = Regex.Replace(reply, @"<<<ACTION\s*\{.*?\}\s*>>>", "", RegexOptions.Singleline).Trim(); }
+
+            var eq = ApplyOutfitAction(actObj);
+            Dictionary<string, object> playTrack = null;
+            if (!string.IsNullOrEmpty(Str(actObj, "spotifyPlay"))) { var pt = ResolveInWorldSong(Str(actObj, "spotifyPlay")); if (Bool(pt, "ok")) playTrack = pt; }
+            if (!string.IsNullOrEmpty(Str(actObj, "spotifyControl"))) InvokeSpotifyAction(Str(actObj, "spotifyControl"));
+
+            Dictionary<string, object> emailSpamCleared = null;
+            object emailDraftOut = null;
+            bool emailSent = false;
+            if (activeMailAcct != null)
+            {
+                if (Bool(actObj, "emailClearSpam")) emailSpamCleared = ClearAccountSpam("", ToObjList(actObj.ContainsKey("emailTrashUids") ? actObj["emailTrashUids"] : null));
+                if (actObj.ContainsKey("emailMarkReadUids") && actObj["emailMarkReadUids"] is IEnumerable)
+                    foreach (object u in (IEnumerable)actObj["emailMarkReadUids"]) InvokeAccountMessageAction("markRead", Convert.ToString(u), "");
+                if (actObj.ContainsKey("emailReplyDraft") && actObj["emailReplyDraft"] is Dictionary<string, object>)
+                {
+                    var drf = (Dictionary<string, object>)actObj["emailReplyDraft"];
+                    if (EmailAutoSendReplies)
+                    {
+                        var sr = SendAccountEmail(Str(drf, "to"), Str(drf, "subject"), Str(drf, "body"), Str(drf, "inReplyTo"), Str(drf, "uid"), "");
+                        if (Bool(sr, "ok")) emailSent = true; else emailDraftOut = drf;
+                    }
+                    else emailDraftOut = drf;
+                }
+            }
+            if ((liveItem == null || !Bool(liveItem, "ok")) && actObj.ContainsKey("marketLookup") && actObj["marketLookup"] is Dictionary<string, object>)
+            {
+                var ml = (Dictionary<string, object>)actObj["marketLookup"];
+                liveItem = LookupMarketItem(Str(ml, "game"), Str(ml, "query"));
+            }
+            if (!string.IsNullOrWhiteSpace(Str(actObj, "remember"))) SaveMemoryFact(Str(actObj, "remember").Trim());
+            if (!string.IsNullOrWhiteSpace(Str(actObj, "addTodo"))) InvokeTodoAction("add", Str(actObj, "addTodo"));
+            if (!string.IsNullOrEmpty(Str(actObj, "journalTitle"))) SaveJournalEntry(Str(actObj, "mood", "curious"), Str(actObj, "journalTitle"), reply, Str(actObj, "chapter", "research"), Str(actObj, "searched", msg), reply);
+
+            return new Dictionary<string, object>
+            {
+                { "ok", true }, { "reply", reply }, { "mood", Str(actObj, "mood", "happy") }, { "action", actObj },
+                { "outfitChanged", eq }, { "playTrack", playTrack }, { "emailDraft", emailDraftOut },
+                { "emailSent", emailSent }, { "emailSpamCleared", emailSpamCleared },
+                { "state", GetStatePayload() }, { "easelItem", (liveItem != null && Bool(liveItem, "ok")) ? liveItem : null }
+            };
+        }
+
+        internal static Dictionary<string, object> HandleJournalChat(Dictionary<string, object> req)
+        {
+            string msg = Str(req, "message");
+            string chapterTitle = Str(req, "chapterTitle", "All Journal Pages");
+            var cfg = LoadJsonFile(ConfigPath);
+            if (!HasAiBrain(cfg))
+                return new Dictionary<string, object> { { "ok", true }, { "reply", "Add a free Gemini key or Ollama in Brain settings to chat deeply about journal notes!" } };
+
+            var mem = LoadJsonFile(MemoriesPath);
+            var sb = new StringBuilder();
+            if (mem.ContainsKey("journal") && mem["journal"] is ArrayList)
+            {
+                int cnt = 0;
+                foreach (var jObj in (ArrayList)mem["journal"])
+                {
+                    if (cnt++ >= 20) break;
+                    var j = jObj as Dictionary<string, object>;
+                    if (j != null) sb.AppendFormat("- [{0}] {1}: {2}\n", Str(j, "time"), Str(j, "title"), Str(j, "findings", Str(j, "summary")));
+                }
+            }
+            string sys = string.Format("You are sitting with your friend reading your Field Journal (chapter: {0}).\nEntries:\n{1}\nAnswer directly in plain text matching their language (no ACTION tags).", chapterTitle, sb);
+            var contents = new object[] { new Dictionary<string, object> { { "role", "user" }, { "parts", new object[] { new Dictionary<string, object> { { "text", msg } } } } } };
+            string reply = InvokeAiChat(cfg, sys, contents, true);
+            if (string.IsNullOrEmpty(reply)) reply = InvokeAiChat(cfg, sys, contents, false);
+            if (string.IsNullOrEmpty(reply)) return new Dictionary<string, object> { { "ok", false }, { "reply", "Couldn't reach AI (" + LastGeminiError + ")." } };
+            reply = Regex.Replace(reply, @"<<<ACTION\s*\{.*?\}\s*>>>", "", RegexOptions.Singleline).Trim();
+            return new Dictionary<string, object> { { "ok", true }, { "reply", reply } };
+        }
+    }
+}
