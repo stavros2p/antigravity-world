@@ -20,7 +20,50 @@ namespace AntigravityWorld
         private static readonly List<Dictionary<string, object>> EmailAccounts = new List<Dictionary<string, object>>();
         internal static string ActiveEmail = "";
         internal static bool EmailAutoSendReplies = false;
+        internal static bool EmailRememberSession = true;
         private static Dictionary<string, string> OutlookPendingOAuth = null;
+
+        private static string GetEmailVaultPath() { return Path.Combine(DataDir ?? ".", "mail_vault.bin"); }
+
+        internal static void SaveEmailVault()
+        {
+            try
+            {
+                string vp = GetEmailVaultPath();
+                if (!EmailRememberSession || EmailAccounts.Count == 0)
+                {
+                    if (File.Exists(vp)) File.Delete(vp);
+                    return;
+                }
+                var payload = new Dictionary<string, object>
+                {
+                    { "activeEmail", ActiveEmail },
+                    { "autoSend", EmailAutoSendReplies },
+                    { "accounts", EmailAccounts.ToArray() }
+                };
+                byte[] enc = ProtectedData.Protect(Encoding.UTF8.GetBytes(ToJson(payload)), null, DataProtectionScope.CurrentUser);
+                File.WriteAllBytes(vp, enc);
+            }
+            catch { }
+        }
+
+        internal static void LoadEmailVault()
+        {
+            try
+            {
+                string vp = GetEmailVaultPath();
+                if (!File.Exists(vp)) return;
+                byte[] dec = ProtectedData.Unprotect(File.ReadAllBytes(vp), null, DataProtectionScope.CurrentUser);
+                var obj = FromJson(Encoding.UTF8.GetString(dec));
+                EmailAccounts.Clear();
+                if (obj.ContainsKey("accounts") && obj["accounts"] is ArrayList)
+                    foreach (var x in (ArrayList)obj["accounts"]) { var d = x as Dictionary<string, object>; if (d != null) EmailAccounts.Add(d); }
+                ActiveEmail = Str(obj, "activeEmail");
+                EmailAutoSendReplies = Bool(obj, "autoSend");
+                EmailRememberSession = true;
+            }
+            catch { }
+        }
 
         private static string ProtectSecretString(string plain)
         {
@@ -68,6 +111,7 @@ namespace AntigravityWorld
             EmailAccounts.RemoveAll(x => Str(x, "email").Trim().ToLowerInvariant() == low);
             EmailAccounts.Add(acct);
             ActiveEmail = Str(acct, "email");
+            SaveEmailVault();
         }
 
         private static Dictionary<string, object> GetActiveEmailAccount(string wantedEmail)
@@ -561,6 +605,7 @@ namespace AntigravityWorld
             if (path == "/api/email/connect")
             {
                 var reqObj = FromJson(body);
+                if (reqObj.ContainsKey("remember") && reqObj["remember"] != null) EmailRememberSession = Bool(reqObj, "remember", true);
                 string em = Str(reqObj, "email").Trim(), pw = Str(reqObj, "password"), prv = Str(reqObj, "provider").Trim().ToLowerInvariant();
                 if (string.IsNullOrEmpty(em) || string.IsNullOrEmpty(pw)) { SendJson(stream, new Dictionary<string, object> { { "ok", false }, { "error", "Enter both email and App Password!" } }); return true; }
                 var pre = GetEmailProviderPreset(prv, em);
@@ -628,11 +673,15 @@ namespace AntigravityWorld
             if (path == "/api/email/account")
             {
                 var reqObj = FromJson(body);
-                string cmd = Str(reqObj, "cmd"), targetEm = Str(reqObj, "email");
-                if (cmd == "switch" && !string.IsNullOrEmpty(targetEm)) ActiveEmail = targetEm;
-                else if (cmd == "remove" && !string.IsNullOrEmpty(targetEm)) { EmailAccounts.RemoveAll(x => Str(x, "email").Equals(targetEm, StringComparison.OrdinalIgnoreCase)); ActiveEmail = EmailAccounts.Count > 0 ? Str(EmailAccounts[0], "email") : ""; }
+                string cmd = Str(reqObj, "cmd"), targetEm = !string.IsNullOrEmpty(Str(reqObj, "email")) ? Str(reqObj, "email") : Str(reqObj, "activeEmail");
+                if (Bool(reqObj, "disconnectAll") || cmd == "disconnectAll") { EmailAccounts.Clear(); ActiveEmail = ""; OutlookPendingOAuth = null; }
+                if (!string.IsNullOrEmpty(Str(reqObj, "activeEmail")) || (cmd == "switch" && !string.IsNullOrEmpty(targetEm))) ActiveEmail = targetEm;
+                string remEm = !string.IsNullOrEmpty(Str(reqObj, "removeEmail")) ? Str(reqObj, "removeEmail") : (cmd == "remove" ? targetEm : "");
+                if (!string.IsNullOrEmpty(remEm)) { EmailAccounts.RemoveAll(x => Str(x, "email").Equals(remEm, StringComparison.OrdinalIgnoreCase)); ActiveEmail = EmailAccounts.Count > 0 ? Str(EmailAccounts[0], "email") : ""; }
+                if (reqObj.ContainsKey("autoSendReplies") && reqObj["autoSendReplies"] != null) EmailAutoSendReplies = Bool(reqObj, "autoSendReplies");
                 else if (cmd == "autoSend") EmailAutoSendReplies = Bool(reqObj, "enabled");
-                else if (cmd == "disconnectAll") { EmailAccounts.Clear(); ActiveEmail = ""; OutlookPendingOAuth = null; }
+                if (reqObj.ContainsKey("rememberSession") && reqObj["rememberSession"] != null) EmailRememberSession = Bool(reqObj, "rememberSession");
+                SaveEmailVault();
                 SendJson(stream, new Dictionary<string, object> { { "ok", true }, { "state", GetStatePayload() } });
                 return true;
             }

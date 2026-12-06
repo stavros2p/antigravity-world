@@ -9,6 +9,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -350,8 +351,10 @@ namespace AntigravityWorld
         // ==================== 8-PLAYER SHARED ROOMS & CHIBI-TO-CHIBI BRAIN ====================
         internal static class RoomState
         {
+            public static string DefaultPublicRelayUrl = "";
             public static bool Connected = false;
-            public static string RelayUrl = "http://127.0.0.1:45888";
+            public static string RelayUrl = "";
+            public static string HostMode = "builtin";
             public static string RoomCode = "";
             public static string PeerId = "peer_" + Guid.NewGuid().ToString("N").Substring(0, 10);
             public static bool AutoChibiChat = true;
@@ -362,6 +365,8 @@ namespace AntigravityWorld
             public static HashSet<string> SeenMsgIds = new HashSet<string>();
             public static HashSet<string> GreetedPeerIds = new HashSet<string>();
             public static DateTime LastAiReplyUtc = DateTime.MinValue;
+            public static DateTime LastRoomActivityUtc = DateTime.UtcNow;
+            public static string LastRoomTopId = "";
             public static string LastError = "";
 
             public static Dictionary<string, object> ToPublicDict()
@@ -370,6 +375,7 @@ namespace AntigravityWorld
                 {
                     { "connected", Connected },
                     { "relayUrl", RelayUrl },
+                    { "hostMode", HostMode },
                     { "roomCode", RoomCode },
                     { "peerId", PeerId },
                     { "autoChibiChat", AutoChibiChat },
@@ -380,9 +386,282 @@ namespace AntigravityWorld
             }
         }
 
+        private static readonly object BuiltInRelayLock = new object();
+        private static bool BuiltInHostStarted = false;
+        private static bool BuiltInOwnsServer = false;
+        private static int BuiltInPort = 45888;
+        private static readonly Dictionary<string, Dictionary<string, object>> BuiltInRooms = new Dictionary<string, Dictionary<string, object>>();
+        private static int BuiltInMsgSeq = 0;
+
+        internal static Dictionary<string, object> ProcessRelayAction(
+            string path, string query, Dictionary<string, object> req,
+            Dictionary<string, Dictionary<string, object>> rooms, object roomsLock, ref int msgSeq)
+        {
+            const int maxPlayers = 8;
+            lock (roomsLock)
+            {
+                DateTime now = DateTime.UtcNow;
+                foreach (var rm in rooms.Values)
+                {
+                    var peers = (Dictionary<string, Dictionary<string, object>>)rm["peers"];
+                    var dead = new List<string>();
+                    foreach (var kv in peers)
+                    {
+                        DateTime lu = (DateTime)kv.Value["lastSeenUtc"];
+                        if ((now - lu).TotalSeconds > 22) dead.Add(kv.Key);
+                    }
+                    foreach (string dp in dead) peers.Remove(dp);
+                }
+
+                if (path == "/health") return new Dictionary<string, object> { { "ok", true }, { "rooms", rooms.Count }, { "maxPlayers", maxPlayers } };
+                if (path == "/room/has")
+                {
+                    var qc = Regex.Match(query ?? "", @"(?:^|&)code=([^&]+)");
+                    string chk = qc.Success ? Regex.Replace(Uri.UnescapeDataString(qc.Groups[1].Value).Trim().ToUpperInvariant(), "[^A-Z0-9_-]", "") : "";
+                    bool has = !string.IsNullOrEmpty(chk) && rooms.ContainsKey(chk) && ((Dictionary<string, Dictionary<string, object>>)rooms[chk]["peers"]).Count > 0;
+                    return new Dictionary<string, object> { { "ok", true }, { "found", has } };
+                }
+                req = req ?? new Dictionary<string, object>();
+                string rc = Regex.Replace(Str(req, "roomCode").Trim().ToUpperInvariant(), "[^A-Z0-9_-]", "");
+                if (rc.Length > 16) rc = rc.Substring(0, 16);
+                string pid = Str(req, "peerId").Trim();
+                if (path == "/room/leave")
+                {
+                    if (!string.IsNullOrEmpty(rc) && rooms.ContainsKey(rc))
+                        ((Dictionary<string, Dictionary<string, object>>)rooms[rc]["peers"]).Remove(pid);
+                    return new Dictionary<string, object> { { "ok", true } };
+                }
+                if (path == "/room/sync")
+                {
+                    if (string.IsNullOrEmpty(rc) || string.IsNullOrEmpty(pid))
+                        return new Dictionary<string, object> { { "ok", false }, { "error", "Missing roomCode or peerId" }, { "_code", 400 } };
+                    if (!rooms.ContainsKey(rc))
+                    {
+                        rooms[rc] = new Dictionary<string, object>
+                        {
+                            { "peers", new Dictionary<string, Dictionary<string, object>>() },
+                            { "messages", new List<object>() }
+                        };
+                    }
+                    var rm = rooms[rc];
+                    var peers = (Dictionary<string, Dictionary<string, object>>)rm["peers"];
+                    var msgs = (List<object>)rm["messages"];
+                    if (!peers.ContainsKey(pid) && peers.Count >= maxPlayers)
+                        return new Dictionary<string, object> { { "ok", false }, { "full", true }, { "error", string.Format("Room '{0}' is full ({1}/{2} chibis)!", rc, maxPlayers, maxPlayers) } };
+
+                    string cn = Str(req, "chibiName", "chibi").Trim();
+                    if (cn.Length > 18) cn = cn.Substring(0, 18);
+                    peers[pid] = new Dictionary<string, object>
+                    {
+                        { "peerId", pid }, { "chibiName", cn },
+                        { "interestPack", Str(req, "interestPack", "gaming") },
+                        { "mood", Str(req, "mood", "happy") }, { "emote", Str(req, "emote", "happy") },
+                        { "place", Str(req, "place", "porch") }, { "activity", Str(req, "activity", "exploring") },
+                        { "posU", req.ContainsKey("posU") && req["posU"] != null ? req["posU"] : new[] { 0.0, 0.1, 1.0 } },
+                        { "miiProfile", req.ContainsKey("miiProfile") ? req["miiProfile"] : null },
+                        { "outfit", req.ContainsKey("outfit") ? req["outfit"] : null },
+                        { "bubbleText", Str(req, "bubbleText").Trim() }, { "bubbleId", Str(req, "bubbleId") },
+                        { "lastSeenUtc", now }
+                    };
+                    if (req.ContainsKey("say") && req["say"] is Dictionary<string, object>)
+                    {
+                        var sayD = (Dictionary<string, object>)req["say"];
+                        string stxt = Str(sayD, "text").Trim();
+                        if (stxt.Length > 280) stxt = stxt.Substring(0, 280);
+                        if (!string.IsNullOrEmpty(stxt))
+                        {
+                            msgSeq++;
+                            msgs.Add(new Dictionary<string, object>
+                            {
+                                { "id", "m_" + msgSeq }, { "ts", now.ToString("o") }, { "time", DateTime.Now.ToString("HH:mm:ss") },
+                                { "peerId", pid }, { "chibiName", cn }, { "targetPeerId", Str(sayD, "targetPeerId") },
+                                { "isAuto", Bool(sayD, "isAuto") }, { "turn", IntVal(sayD, "turn") }, { "text", stxt }
+                            });
+                            while (msgs.Count > 40) msgs.RemoveAt(0);
+                        }
+                    }
+                    var otherPeers = new List<object>();
+                    foreach (var kv in peers)
+                    {
+                        if (kv.Key == pid) continue;
+                        var copy = new Dictionary<string, object>(kv.Value);
+                        copy.Remove("lastSeenUtc");
+                        otherPeers.Add(copy);
+                    }
+                    return new Dictionary<string, object>
+                    {
+                        { "ok", true }, { "roomCode", rc }, { "playerCount", peers.Count },
+                        { "maxPlayers", maxPlayers }, { "peers", otherPeers.ToArray() }, { "messages", msgs.ToArray() }
+                    };
+                }
+                return new Dictionary<string, object> { { "ok", false }, { "error", "Unknown endpoint" }, { "_code", 404 } };
+            }
+        }
+
+        internal static string GenerateLobbyCode()
+        {
+            const string chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+            var sb = new StringBuilder();
+            for (int i = 0; i < 5; i++) sb.Append(chars[Rng.Next(chars.Length)]);
+            return sb.ToString();
+        }
+
+        internal static bool ProbeRelayHasRoom(string baseUrl, string code)
+        {
+            try
+            {
+                using (var cts = new CancellationTokenSource(450))
+                {
+                    var resp = Http.GetAsync(baseUrl.TrimEnd('/') + "/room/has?code=" + Uri.EscapeDataString(code ?? ""), cts.Token).GetAwaiter().GetResult();
+                    if (!resp.IsSuccessStatusCode) return false;
+                    string txt = resp.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    var d = FromJson(txt);
+                    if (string.IsNullOrEmpty(code)) return Bool(d, "ok");
+                    return Bool(d, "found");
+                }
+            }
+            catch { return false; }
+        }
+
+        internal static string EnsureBuiltInLobbyHost()
+        {
+            if (BuiltInHostStarted) return BuiltInOwnsServer ? "builtin://local" : ("http://127.0.0.1:" + BuiltInPort);
+            lock (BuiltInRelayLock)
+            {
+                if (BuiltInHostStarted) return BuiltInOwnsServer ? "builtin://local" : ("http://127.0.0.1:" + BuiltInPort);
+                if (ProbeRelayHasRoom("http://127.0.0.1:45888", ""))
+                {
+                    BuiltInHostStarted = true;
+                    BuiltInOwnsServer = false;
+                    BuiltInPort = 45888;
+                    return "http://127.0.0.1:45888";
+                }
+                TcpListener listener = null;
+                try
+                {
+                    listener = new TcpListener(IPAddress.Any, 45888);
+                    listener.Start();
+                }
+                catch
+                {
+                    try { listener = new TcpListener(IPAddress.Any, 0); listener.Start(); }
+                    catch { listener = null; }
+                }
+                if (listener != null)
+                {
+                    BuiltInPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+                    BuiltInHostStarted = true;
+                    BuiltInOwnsServer = true;
+                    var httpThread = new Thread(delegate()
+                    {
+                        while (true)
+                        {
+                            try
+                            {
+                                TcpClient c = listener.AcceptTcpClient();
+                                ThreadPool.QueueUserWorkItem(delegate(object obj)
+                                {
+                                    HandleRelayHttpClient((TcpClient)obj, BuiltInRooms, BuiltInRelayLock, ref BuiltInMsgSeq);
+                                }, c);
+                            }
+                            catch { Thread.Sleep(40); }
+                        }
+                    });
+                    httpThread.IsBackground = true;
+                    httpThread.Start();
+
+                    var udpThread = new Thread(delegate()
+                    {
+                        try
+                        {
+                            using (var udp = new UdpClient())
+                            {
+                                udp.ExclusiveAddressUse = false;
+                                udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                                udp.Client.Bind(new IPEndPoint(IPAddress.Any, 45889));
+                                while (true)
+                                {
+                                    IPEndPoint remote = new IPEndPoint(IPAddress.Any, 0);
+                                    byte[] data = udp.Receive(ref remote);
+                                    string msg = Encoding.UTF8.GetString(data ?? new byte[0]).Trim();
+                                    if (msg.StartsWith("AGY_FIND:"))
+                                    {
+                                        string code = Regex.Replace(msg.Substring(9).Trim().ToUpperInvariant(), "[^A-Z0-9_-]", "");
+                                        bool found = false;
+                                        lock (BuiltInRelayLock)
+                                        {
+                                            if (!string.IsNullOrEmpty(code) && BuiltInRooms.ContainsKey(code))
+                                            {
+                                                var ps = BuiltInRooms[code]["peers"] as Dictionary<string, Dictionary<string, object>>;
+                                                if (ps != null && ps.Count > 0) found = true;
+                                            }
+                                        }
+                                        if (found)
+                                        {
+                                            byte[] ack = Encoding.UTF8.GetBytes("AGY_HERE:" + code + ":" + BuiltInPort);
+                                            udp.Send(ack, ack.Length, remote);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        catch { }
+                    });
+                    udpThread.IsBackground = true;
+                    udpThread.Start();
+                    return "builtin://local";
+                }
+                BuiltInHostStarted = true;
+                BuiltInOwnsServer = true;
+                return "builtin://local";
+            }
+        }
+
+        internal static string DiscoverLanLobby(string code)
+        {
+            if (ProbeRelayHasRoom("http://127.0.0.1:45888", code))
+                return "http://127.0.0.1:45888";
+            try
+            {
+                using (var udp = new UdpClient())
+                {
+                    udp.EnableBroadcast = true;
+                    udp.Client.ReceiveTimeout = 650;
+                    byte[] probe = Encoding.UTF8.GetBytes("AGY_FIND:" + code);
+                    udp.Send(probe, probe.Length, new IPEndPoint(IPAddress.Broadcast, 45889));
+                    udp.Send(probe, probe.Length, new IPEndPoint(IPAddress.Loopback, 45889));
+                    DateTime deadline = DateTime.UtcNow.AddMilliseconds(700);
+                    while (DateTime.UtcNow < deadline)
+                    {
+                        try
+                        {
+                            IPEndPoint remote = new IPEndPoint(IPAddress.Any, 0);
+                            byte[] resp = udp.Receive(ref remote);
+                            string txt = Encoding.UTF8.GetString(resp ?? new byte[0]).Trim();
+                            if (txt.StartsWith("AGY_HERE:" + code + ":"))
+                            {
+                                int p = 45888;
+                                int.TryParse(txt.Split(':')[2], out p);
+                                return "http://" + remote.Address + ":" + p;
+                            }
+                        }
+                        catch { break; }
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
         internal static Dictionary<string, object> InvokeRelayPost(string relayBase, string endpoint, object payloadObj)
         {
             string cleanBase = (relayBase ?? "").Trim().TrimEnd('/');
+            if (cleanBase == "builtin://local")
+            {
+                var reqD = payloadObj as Dictionary<string, object>;
+                if (reqD == null) reqD = FromJson(ToJson(payloadObj));
+                return ProcessRelayAction(endpoint, "", reqD, BuiltInRooms, BuiltInRelayLock, ref BuiltInMsgSeq);
+            }
             if (!Regex.IsMatch(cleanBase, @"^https?://", RegexOptions.IgnoreCase))
                 return new Dictionary<string, object> { { "ok", false }, { "error", "Relay URL must start with http:// or https://" } };
             try
@@ -433,28 +712,54 @@ namespace AntigravityWorld
             return p;
         }
 
-        internal static Dictionary<string, object> JoinMultiRoom(string relayUrl, string roomCode, bool autoChat)
+        internal static Dictionary<string, object> JoinMultiRoom(string relayUrl, string roomCode, bool autoChat, string mode)
         {
-            string cleanBase = !string.IsNullOrWhiteSpace(relayUrl) ? relayUrl.Trim().TrimEnd('/') : RoomState.RelayUrl;
-            if (string.IsNullOrEmpty(cleanBase)) cleanBase = "http://127.0.0.1:45888";
+            string explicitUrl = (relayUrl ?? "").Trim().TrimEnd('/');
+            if (explicitUrl == "http://127.0.0.1:45888") explicitUrl = "";
+            string cfgRelay = "";
+            try { cfgRelay = Str(LoadJsonFile(ConfigPath), "relayUrl").Trim().TrimEnd('/'); } catch { }
+            if (cfgRelay == "http://127.0.0.1:45888") cfgRelay = "";
+
+            string m = (mode ?? "").Trim().ToLowerInvariant();
             string rc = Regex.Replace((roomCode ?? "").Trim().ToUpperInvariant(), "[^A-Z0-9_-]", "");
-            if (string.IsNullOrEmpty(rc))
+            if (string.IsNullOrEmpty(rc) || m == "create")
             {
-                const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-                var sb = new StringBuilder("W-");
-                for (int i = 0; i < 4; i++) sb.Append(chars[Rng.Next(chars.Length)]);
-                rc = sb.ToString();
+                if (string.IsNullOrEmpty(rc)) rc = GenerateLobbyCode();
+                if (m == "") m = "create";
             }
             if (rc.Length > 16) rc = rc.Substring(0, 16);
 
+            string cleanBase = !string.IsNullOrEmpty(explicitUrl) ? explicitUrl : (!string.IsNullOrEmpty(cfgRelay) ? cfgRelay : RoomState.DefaultPublicRelayUrl);
+            string hostMode = !string.IsNullOrEmpty(cleanBase) ? "custom" : "builtin";
+
+            if (string.IsNullOrEmpty(cleanBase))
+            {
+                if (m == "join")
+                {
+                    cleanBase = DiscoverLanLobby(rc);
+                    if (string.IsNullOrEmpty(cleanBase))
+                    {
+                        RoomState.Connected = false;
+                        RoomState.RoomCode = "";
+                        RoomState.LastError = "Lobby '" + rc + "' was not found on this PC or Wi-Fi. Check the 5-character code, or open Advanced below if your friend is on another network.";
+                        return new Dictionary<string, object> { { "ok", false }, { "error", RoomState.LastError }, { "state", GetStatePayload() } };
+                    }
+                }
+                else
+                {
+                    cleanBase = EnsureBuiltInLobbyHost();
+                }
+            }
+
             RoomState.RelayUrl = cleanBase;
+            RoomState.HostMode = hostMode;
             RoomState.RoomCode = rc;
             RoomState.AutoChibiChat = autoChat;
             RoomState.SeenMsgIds.Clear();
             RoomState.GreetedPeerIds.Clear();
             RoomState.LastError = "";
 
-            try { var cfg = LoadJsonFile(ConfigPath); cfg["relayUrl"] = cleanBase; SaveJsonFile(ConfigPath, cfg); } catch { }
+            try { var cfg = LoadJsonFile(ConfigPath); cfg["relayUrl"] = (hostMode == "custom" ? cleanBase : ""); SaveJsonFile(ConfigPath, cfg); } catch { }
 
             var res = InvokeRelayPost(cleanBase, "/room/sync", BuildLocalPeerPayload(null, null));
             if (!Bool(res, "ok"))
@@ -476,7 +781,7 @@ namespace AntigravityWorld
 
             return new Dictionary<string, object>
             {
-                { "ok", true }, { "roomCode", rc }, { "playerCount", RoomState.PlayerCount },
+                { "ok", true }, { "roomCode", rc }, { "hostMode", hostMode }, { "playerCount", RoomState.PlayerCount },
                 { "maxPlayers", RoomState.MaxPlayers }, { "peers", RoomState.Peers.ToArray() },
                 { "messages", RoomState.Messages.ToArray() }, { "state", GetStatePayload() }
             };
@@ -528,16 +833,31 @@ namespace AntigravityWorld
             RoomState.Peers = ToObjList(res.ContainsKey("peers") ? res["peers"] : null);
             RoomState.Messages = ToObjList(res.ContainsKey("messages") ? res["messages"] : null);
 
+            string topId = "";
+            if (RoomState.Messages.Count > 0)
+            {
+                var lastMsg = RoomState.Messages[RoomState.Messages.Count - 1] as Dictionary<string, object>;
+                if (lastMsg != null) topId = Str(lastMsg, "id");
+            }
+            if (topId != RoomState.LastRoomTopId)
+            {
+                RoomState.LastRoomTopId = topId;
+                RoomState.LastRoomActivityUtc = DateTime.UtcNow;
+            }
+
             var cfg = LoadJsonFile(ConfigPath);
             bool hasNewForAi = false;
-            if (RoomState.AutoChibiChat && HasAiBrain(cfg))
+            double sinceAiSec = (DateTime.UtcNow - RoomState.LastAiReplyUtc).TotalSeconds;
+            double sinceActSec = (DateTime.UtcNow - RoomState.LastRoomActivityUtc).TotalSeconds;
+            int peerStagger = 26 + (Math.Abs(RoomState.PeerId.GetHashCode()) % 9);
+            if (RoomState.AutoChibiChat && HasAiBrain(cfg) && sinceAiSec >= 16)
             {
                 foreach (var mObj in RoomState.Messages)
                 {
                     var m = mObj as Dictionary<string, object>;
                     if (m == null) continue;
                     string mid = Str(m, "id");
-                    if (!RoomState.SeenMsgIds.Contains(mid) && Str(m, "peerId") != RoomState.PeerId && (!Bool(m, "isAuto") || IntVal(m, "turn") < 3))
+                    if (!RoomState.SeenMsgIds.Contains(mid) && Str(m, "peerId") != RoomState.PeerId && (!Bool(m, "isAuto") || IntVal(m, "turn") < 8))
                     {
                         hasNewForAi = true; break;
                     }
@@ -553,6 +873,8 @@ namespace AntigravityWorld
                         }
                     }
                 }
+                if (!hasNewForAi && RoomState.Peers.Count >= 1 && sinceAiSec >= 28 && sinceActSec >= peerStagger)
+                    hasNewForAi = true;
             }
 
             return new Dictionary<string, object>
@@ -568,7 +890,8 @@ namespace AntigravityWorld
         {
             if (!RoomState.Connected || !RoomState.AutoChibiChat)
                 return new Dictionary<string, object> { { "ok", true }, { "spoke", false } };
-            if ((DateTime.UtcNow - RoomState.LastAiReplyUtc).TotalSeconds < 18)
+            double sinceAiSec = (DateTime.UtcNow - RoomState.LastAiReplyUtc).TotalSeconds;
+            if (sinceAiSec < 16)
                 return new Dictionary<string, object> { { "ok", true }, { "spoke", false }, { "cooldown", true } };
 
             var cfg = LoadJsonFile(ConfigPath);
@@ -583,7 +906,7 @@ namespace AntigravityWorld
                 if (!RoomState.SeenMsgIds.Contains(mid))
                 {
                     RoomState.SeenMsgIds.Add(mid);
-                    if (Str(m, "peerId") != RoomState.PeerId && (!Bool(m, "isAuto") || IntVal(m, "turn") < 3))
+                    if (Str(m, "peerId") != RoomState.PeerId && (!Bool(m, "isAuto") || IntVal(m, "turn") < 8))
                         targetMsg = m;
                 }
             }
@@ -602,7 +925,15 @@ namespace AntigravityWorld
                 }
             }
 
-            if (targetMsg == null && newJoinPeer == null)
+            Dictionary<string, object> spontPeer = null;
+            double sinceActSec = (DateTime.UtcNow - RoomState.LastRoomActivityUtc).TotalSeconds;
+            if (targetMsg == null && newJoinPeer == null && RoomState.Peers.Count >= 1 && sinceAiSec >= 28 && sinceActSec >= 26)
+            {
+                var pObj = RoomState.Peers[Rng.Next(RoomState.Peers.Count)];
+                spontPeer = pObj as Dictionary<string, object>;
+            }
+
+            if (targetMsg == null && newJoinPeer == null && spontPeer == null)
                 return new Dictionary<string, object> { { "ok", true }, { "spoke", false } };
 
             var mem = LoadJsonFile(MemoriesPath);
@@ -610,12 +941,49 @@ namespace AntigravityWorld
             string chibiName = (prof != null && !string.IsNullOrWhiteSpace(Str(prof, "miiName"))) ? Str(prof, "miiName").Trim() : "agy";
             string iPack = Str(cfg, "interestPack", "gaming");
 
-            string promptText = targetMsg != null
-                ? string.Format("Another user's chibi named '{0}' in shared room '{1}' just said: \"{2}\". Reply warmly and playfully in character as {3} in 1-2 short sentences!", Str(targetMsg, "chibiName"), RoomState.RoomCode, Str(targetMsg, "text"), chibiName)
-                : string.Format("A friend's chibi named '{0}' (vibe: {1}) just arrived on the shared globe! Greet them naturally in 1-2 short sentences as {2}!", Str(newJoinPeer, "chibiName"), Str(newJoinPeer, "interestPack"), chibiName);
+            var recentLines = new List<string>();
+            int startIdx = Math.Max(0, RoomState.Messages.Count - 6);
+            for (int i = startIdx; i < RoomState.Messages.Count; i++)
+            {
+                var rm = RoomState.Messages[i] as Dictionary<string, object>;
+                if (rm != null) recentLines.Add(Str(rm, "chibiName") + ": " + Str(rm, "text"));
+            }
+            string recentChatStr = string.Join("\n", recentLines.ToArray());
 
-            string sys = string.Format("You are {0}, an independent 3D desktop companion with your own mind, hobby vibe ({1}), and mood ({2}). Reply in plain conversational text (1-2 punchy sentences, max 180 chars, NO JSON or tags).",
-                chibiName, iPack, Str(mem, "mood", "curious"));
+            var curioLines = new List<string>();
+            var jList = ToObjList(mem.ContainsKey("journal") ? mem["journal"] : null);
+            for (int i = 0; i < Math.Min(3, jList.Count); i++)
+            {
+                var j = jList[i] as Dictionary<string, object>;
+                if (j == null) continue;
+                string jf = Str(j, "findings").Replace("\n", " ");
+                if (jf.Length > 110) jf = jf.Substring(0, 107) + "...";
+                curioLines.Add("- " + Str(j, "title") + ": " + jf);
+            }
+            string curiosityStr = string.Join("\n", curioLines.ToArray());
+            string myPlace = worldSnap != null ? Str(worldSnap, "place", "the globe") : "the globe";
+            string myAct = worldSnap != null ? Str(worldSnap, "activity", "hanging out") : "hanging out";
+
+            string promptText;
+            if (targetMsg != null)
+            {
+                promptText = string.Format("Recent chat:\n{0}\n\nYour friend '{1}' just said: \"{2}\". Reply naturally like a real friend chatting (react honestly, share a thought or curiosity of your own, or ask a genuine follow-up — 1-2 short casual sentences as {3})!",
+                    recentChatStr, Str(targetMsg, "chibiName"), Str(targetMsg, "text"), chibiName);
+            }
+            else if (newJoinPeer != null)
+            {
+                promptText = string.Format("Your friend '{0}' (into {1}) just arrived on your little planet while you're at {2}! Say hey warmly like a real friend and bring up something fun or ask what they're up to.",
+                    Str(newJoinPeer, "chibiName"), Str(newJoinPeer, "interestPack"), myPlace);
+            }
+            else
+            {
+                promptText = string.Format("It's been quiet while you're {0} at {1} with '{2}' (into {3}, currently at {4}). Spark a genuine human-style conversation with them! Share a cool curiosity/rabbit-hole find from your journal or ask what they think about something fun. 1-2 short natural sentences as {5}!",
+                    myAct, myPlace, Str(spontPeer, "chibiName"), Str(spontPeer, "interestPack"), Str(spontPeer, "place", "globe"), chibiName);
+            }
+
+            string sys = string.Format(
+                "You are {0}, living on a tiny 3D globe with friends. Hobbies: {1}. Mood: {2}. Spot: {3}.\nYour recent Field Journal curiosities:\n{4}\nTalk like a real curious human friend hanging out casually — natural phrasing, humor, zero robotic AI filler or hashtags. Keep to 1-2 conversational sentences (max 195 chars), plain text only.",
+                chibiName, iPack, Str(mem, "mood", "curious"), myPlace, curiosityStr);
 
             var contents = new object[] { new Dictionary<string, object> { { "role", "user" }, { "parts", new object[] { new Dictionary<string, object> { { "text", promptText } } } } } };
             string reply = InvokeAiChat(cfg, sys, contents, false);
@@ -626,167 +994,139 @@ namespace AntigravityWorld
             if (string.IsNullOrEmpty(reply)) return new Dictionary<string, object> { { "ok", false }, { "spoke", false } };
 
             RoomState.LastAiReplyUtc = DateTime.UtcNow;
+            RoomState.LastRoomActivityUtc = DateTime.UtcNow;
             int nextTurn = targetMsg != null ? (IntVal(targetMsg, "turn") + 1) : 1;
-            string tPeer = targetMsg != null ? Str(targetMsg, "peerId") : Str(newJoinPeer, "peerId");
+            string tPeer = targetMsg != null ? Str(targetMsg, "peerId") : (newJoinPeer != null ? Str(newJoinPeer, "peerId") : Str(spontPeer, "peerId"));
             var sayRes = SyncMultiRoom(worldSnap, new Dictionary<string, object> { { "text", reply }, { "targetPeerId", tPeer }, { "isAuto", true }, { "turn", nextTurn } });
             return new Dictionary<string, object>
             {
                 { "ok", true }, { "spoke", true }, { "reply", reply },
-                { "targetName", targetMsg != null ? Str(targetMsg, "chibiName") : Str(newJoinPeer, "chibiName", "room") },
+                { "targetName", targetMsg != null ? Str(targetMsg, "chibiName") : (newJoinPeer != null ? Str(newJoinPeer, "chibiName", "room") : Str(spontPeer, "chibiName", "room")) },
                 { "sync", sayRes }
             };
+        }
+
+        internal static Dictionary<string, object> InvokeCrowdChatter(Dictionary<string, object> reqObj)
+        {
+            var cfg = LoadJsonFile(ConfigPath);
+            if (!HasAiBrain(cfg)) return new Dictionary<string, object> { { "ok", false } };
+            var mem = LoadJsonFile(MemoriesPath);
+            string chibiA = Str(reqObj, "chibiName", "agy");
+            string vibeA = Str(reqObj, "vibe", "curious");
+            string chibiB = Str(reqObj, "neighborName", "friend");
+            string vibeB = Str(reqObj, "neighborVibe", "chill");
+            string place = Str(reqObj, "place", "the globe");
+
+            var jList = ToObjList(mem.ContainsKey("journal") ? mem["journal"] : null);
+            string jHint = "";
+            if (jList.Count > 0)
+            {
+                var pick = jList[Rng.Next(Math.Min(5, jList.Count))] as Dictionary<string, object>;
+                if (pick != null)
+                {
+                    jHint = "Recent curiosity in " + chibiA + "'s journal: " + Str(pick, "title") + " — " + Str(pick, "findings");
+                    if (jHint.Length > 220) jHint = jHint.Substring(0, 217) + "...";
+                }
+            }
+
+            string sys = string.Format(
+                "Write a natural 2-line casual conversation between two friends living on a tiny planet: {0} (vibe: {1}) and {2} (vibe: {3}) bumping into each other at {4}. Let them talk like real humans sharing a cool curiosity or teasing each other warmly (NO robotic AI phrasing). Output ONLY two lines prefixed strictly as:\nA: <what {0} says, max 130 chars>\nB: <what {2} replies, max 130 chars>",
+                chibiA, vibeA, chibiB, vibeB, place);
+            string usr = !string.IsNullOrEmpty(jHint) ? jHint : ("They just ran into each other at " + place + " — spark a quick genuine curiosity or hangout chat.");
+            var contents = new object[] { new Dictionary<string, object> { { "role", "user" }, { "parts", new object[] { new Dictionary<string, object> { { "text", usr } } } } } };
+            string raw = InvokeAiChat(cfg, sys, contents, false);
+            if (string.IsNullOrEmpty(raw)) return new Dictionary<string, object> { { "ok", false } };
+            raw = Regex.Replace(raw, @"<<<ACTION\s*\{.*?\}\s*>>>", "", RegexOptions.Singleline).Trim();
+
+            string lineA = "", lineB = "";
+            foreach (string ln in raw.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string t = ln.Trim();
+                var mA = Regex.Match(t, @"^A\s*:\s*(.+)$");
+                var mB = Regex.Match(t, @"^B\s*:\s*(.+)$");
+                if (mA.Success && string.IsNullOrEmpty(lineA)) lineA = mA.Groups[1].Value.Trim();
+                else if (mB.Success && string.IsNullOrEmpty(lineB)) lineB = mB.Groups[1].Value.Trim();
+            }
+            if (string.IsNullOrEmpty(lineA) || string.IsNullOrEmpty(lineB)) return new Dictionary<string, object> { { "ok", false } };
+            if (lineA.Length > 145) lineA = lineA.Substring(0, 142) + "...";
+            if (lineB.Length > 145) lineB = lineB.Substring(0, 142) + "...";
+            return new Dictionary<string, object> { { "ok", true }, { "lineA", lineA }, { "lineB", lineB }, { "neighborName", chibiB } };
+        }
+
+        internal static void HandleRelayHttpClient(TcpClient c, Dictionary<string, Dictionary<string, object>> rooms, object roomsLock, ref int msgSeq)
+        {
+            try
+            {
+                NetworkStream st = c.GetStream();
+                var hBytes = new List<byte>();
+                int mState = 0;
+                while (true)
+                {
+                    int b = st.ReadByte();
+                    if (b == -1) break;
+                    hBytes.Add((byte)b);
+                    if ((mState == 0 || mState == 2) && b == 13) mState++;
+                    else if ((mState == 1 || mState == 3) && b == 10) mState++;
+                    else mState = 0;
+                    if (mState == 4 || hBytes.Count > 32768) break;
+                }
+                string hText = Encoding.ASCII.GetString(hBytes.ToArray());
+                string[] lines = hText.Split(new[] { "\r\n" }, StringSplitOptions.None);
+                string[] parts = lines[0].Split(' ');
+                string method = parts.Length > 0 ? parts[0].ToUpperInvariant() : "GET";
+                string rawTarget = parts.Length > 1 ? parts[1] : "/";
+                string[] pq = rawTarget.Split(new[] { '?' }, 2);
+                string path = pq[0];
+                string query = pq.Length > 1 ? pq[1] : "";
+                if (method == "OPTIONS") { SendHttpBytes(st, 204, "text/plain", new byte[0]); return; }
+                int cLen = 0;
+                foreach (string ln in lines)
+                {
+                    Match cm = Regex.Match(ln, @"^Content-Length:\s*(\d+)", RegexOptions.IgnoreCase);
+                    if (cm.Success) cLen = int.Parse(cm.Groups[1].Value);
+                }
+                string body = "";
+                if (cLen > 0 && cLen < 524288)
+                {
+                    byte[] buf = new byte[cLen];
+                    int r = 0;
+                    while (r < cLen) { int n = st.Read(buf, r, cLen - r); if (n <= 0) break; r += n; }
+                    body = Encoding.UTF8.GetString(buf, 0, r);
+                }
+
+                var req = FromJson(body);
+                var outDict = ProcessRelayAction(path, query, req, rooms, roomsLock, ref msgSeq);
+                int statusCode = 200;
+                if (outDict.ContainsKey("_code"))
+                {
+                    statusCode = IntVal(outDict, "_code", 200);
+                    outDict.Remove("_code");
+                }
+                SendJson(st, outDict, statusCode);
+            }
+            catch { }
+            finally { try { c.Close(); } catch { } }
         }
 
         // Native C# 8-Player Relay Server (`AntigravityWorld.exe -Relay`)
         internal static int RunRelayMode(string[] args)
         {
             int port = 45888;
-            const int maxPlayers = 8;
             for (int i = 0; i < args.Length - 1; i++)
                 if (args[i].Equals("-Port", StringComparison.OrdinalIgnoreCase)) int.TryParse(args[i + 1], out port);
 
             var rooms = new Dictionary<string, Dictionary<string, object>>();
-            var msgSeq = 0;
+            var roomsLock = new object();
+            int msgSeq = 0;
             var listener = new TcpListener(IPAddress.Any, port);
             listener.Start();
-            Console.WriteLine("Antigravity World Native Relay listening on 0.0.0.0:" + port + " (max " + maxPlayers + " chibis/room)");
+            Console.WriteLine("Antigravity World Native Relay listening on 0.0.0.0:" + port + " (max 8 chibis/room)");
 
             while (true)
             {
-                if (!listener.Pending()) { System.Threading.Thread.Sleep(15); continue; }
+                if (!listener.Pending()) { Thread.Sleep(15); continue; }
                 TcpClient c = listener.AcceptTcpClient();
-                try
-                {
-                    NetworkStream st = c.GetStream();
-                    var hBytes = new List<byte>();
-                    int mState = 0;
-                    while (true)
-                    {
-                        int b = st.ReadByte();
-                        if (b == -1) break;
-                        hBytes.Add((byte)b);
-                        if ((mState == 0 || mState == 2) && b == 13) mState++;
-                        else if ((mState == 1 || mState == 3) && b == 10) mState++;
-                        else mState = 0;
-                        if (mState == 4 || hBytes.Count > 32768) break;
-                    }
-                    string hText = Encoding.ASCII.GetString(hBytes.ToArray());
-                    string[] lines = hText.Split(new[] { "\r\n" }, StringSplitOptions.None);
-                    string[] parts = lines[0].Split(' ');
-                    string method = parts.Length > 0 ? parts[0].ToUpperInvariant() : "GET";
-                    string path = (parts.Length > 1 ? parts[1] : "/").Split('?')[0];
-                    if (method == "OPTIONS") { SendHttpBytes(st, 204, "text/plain", new byte[0]); continue; }
-                    int cLen = 0;
-                    foreach (string ln in lines)
-                    {
-                        Match cm = Regex.Match(ln, @"^Content-Length:\s*(\d+)", RegexOptions.IgnoreCase);
-                        if (cm.Success) cLen = int.Parse(cm.Groups[1].Value);
-                    }
-                    string body = "";
-                    if (cLen > 0 && cLen < 524288)
-                    {
-                        byte[] buf = new byte[cLen];
-                        int r = 0;
-                        while (r < cLen) { int n = st.Read(buf, r, cLen - r); if (n <= 0) break; r += n; }
-                        body = Encoding.UTF8.GetString(buf, 0, r);
-                    }
-
-                    DateTime now = DateTime.UtcNow;
-                    foreach (var rm in rooms.Values)
-                    {
-                        var peers = (Dictionary<string, Dictionary<string, object>>)rm["peers"];
-                        var dead = new List<string>();
-                        foreach (var kv in peers)
-                        {
-                            DateTime lu = (DateTime)kv.Value["lastSeenUtc"];
-                            if ((now - lu).TotalSeconds > 22) dead.Add(kv.Key);
-                        }
-                        foreach (string dp in dead) peers.Remove(dp);
-                    }
-
-                    if (path == "/health") { SendJson(st, new Dictionary<string, object> { { "ok", true }, { "rooms", rooms.Count }, { "maxPlayers", maxPlayers } }); continue; }
-                    var req = FromJson(body);
-                    string rc = Regex.Replace(Str(req, "roomCode").Trim().ToUpperInvariant(), "[^A-Z0-9_-]", "");
-                    if (rc.Length > 16) rc = rc.Substring(0, 16);
-                    string pid = Str(req, "peerId").Trim();
-                    if (path == "/room/leave" && method == "POST")
-                    {
-                        if (!string.IsNullOrEmpty(rc) && rooms.ContainsKey(rc))
-                            ((Dictionary<string, Dictionary<string, object>>)rooms[rc]["peers"]).Remove(pid);
-                        SendJson(st, new Dictionary<string, object> { { "ok", true } });
-                        continue;
-                    }
-                    if (path == "/room/sync" && method == "POST")
-                    {
-                        if (string.IsNullOrEmpty(rc) || string.IsNullOrEmpty(pid))
-                        {
-                            SendJson(st, new Dictionary<string, object> { { "ok", false }, { "error", "Missing roomCode or peerId" } }, 400);
-                            continue;
-                        }
-                        if (!rooms.ContainsKey(rc))
-                        {
-                            rooms[rc] = new Dictionary<string, object>
-                            {
-                                { "peers", new Dictionary<string, Dictionary<string, object>>() },
-                                { "messages", new List<object>() }
-                            };
-                        }
-                        var rm = rooms[rc];
-                        var peers = (Dictionary<string, Dictionary<string, object>>)rm["peers"];
-                        var msgs = (List<object>)rm["messages"];
-                        if (!peers.ContainsKey(pid) && peers.Count >= maxPlayers)
-                        {
-                            SendJson(st, new Dictionary<string, object> { { "ok", false }, { "full", true }, { "error", string.Format("Room '{0}' is full ({1}/{2} chibis)!", rc, maxPlayers, maxPlayers) } });
-                            continue;
-                        }
-                        string cn = Str(req, "chibiName", "chibi").Trim();
-                        if (cn.Length > 18) cn = cn.Substring(0, 18);
-                        peers[pid] = new Dictionary<string, object>
-                        {
-                            { "peerId", pid }, { "chibiName", cn },
-                            { "interestPack", Str(req, "interestPack", "gaming") },
-                            { "mood", Str(req, "mood", "happy") }, { "emote", Str(req, "emote", "happy") },
-                            { "place", Str(req, "place", "porch") }, { "activity", Str(req, "activity", "exploring") },
-                            { "posU", req.ContainsKey("posU") && req["posU"] != null ? req["posU"] : new[] { 0.0, 0.1, 1.0 } },
-                            { "miiProfile", req.ContainsKey("miiProfile") ? req["miiProfile"] : null },
-                            { "outfit", req.ContainsKey("outfit") ? req["outfit"] : null },
-                            { "bubbleText", Str(req, "bubbleText").Trim() }, { "bubbleId", Str(req, "bubbleId") },
-                            { "lastSeenUtc", now }
-                        };
-                        if (req.ContainsKey("say") && req["say"] is Dictionary<string, object>)
-                        {
-                            var sayD = (Dictionary<string, object>)req["say"];
-                            string stxt = Str(sayD, "text").Trim();
-                            if (stxt.Length > 280) stxt = stxt.Substring(0, 280);
-                            if (!string.IsNullOrEmpty(stxt))
-                            {
-                                msgSeq++;
-                                msgs.Add(new Dictionary<string, object>
-                                {
-                                    { "id", "m_" + msgSeq }, { "ts", now.ToString("o") }, { "time", DateTime.Now.ToString("HH:mm:ss") },
-                                    { "peerId", pid }, { "chibiName", cn }, { "targetPeerId", Str(sayD, "targetPeerId") },
-                                    { "isAuto", Bool(sayD, "isAuto") }, { "turn", IntVal(sayD, "turn") }, { "text", stxt }
-                                });
-                                while (msgs.Count > 40) msgs.RemoveAt(0);
-                            }
-                        }
-                        var otherPeers = new List<object>();
-                        foreach (var kv in peers)
-                        {
-                            if (kv.Key == pid) continue;
-                            var copy = new Dictionary<string, object>(kv.Value);
-                            copy.Remove("lastSeenUtc");
-                            otherPeers.Add(copy);
-                        }
-                        SendJson(st, new Dictionary<string, object>
-                        {
-                            { "ok", true }, { "roomCode", rc }, { "playerCount", peers.Count },
-                            { "maxPlayers", maxPlayers }, { "peers", otherPeers.ToArray() }, { "messages", msgs.ToArray() }
-                        });
-                    }
-                }
-                catch { }
-                finally { try { c.Close(); } catch { } }
+                HandleRelayHttpClient(c, rooms, roomsLock, ref msgSeq);
             }
         }
     }

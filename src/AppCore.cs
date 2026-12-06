@@ -258,6 +258,7 @@ namespace AntigravityWorld
                 if (changed) SaveJsonFile(MemoriesPath, mem);
             }
             LoadSteamIconCache();
+            LoadEmailVault();
         }
 
         internal static string GetStartupShortcutPath()
@@ -368,7 +369,8 @@ namespace AntigravityWorld
                 { "activeEmail", ActiveEmail ?? "" },
                 { "emailAccounts", emailListOut.ToArray() },
                 { "emailAutoSendReplies", EmailAutoSendReplies },
-                { "emailSessionOnly", true },
+                { "emailRememberSession", EmailRememberSession },
+                { "emailSessionOnly", !EmailRememberSession },
                 { "outlookRedirectUri", "http://127.0.0.1:" + BoundPort + "/api/email/oauth-callback" },
                 { "memories", mem },
                 { "hoursAway", hoursAway },
@@ -649,7 +651,7 @@ namespace AntigravityWorld
             {
                 var reqObj = FromJson(body);
                 bool autoC = !reqObj.ContainsKey("autoChibiChat") || reqObj["autoChibiChat"] == null || Bool(reqObj, "autoChibiChat", true);
-                SendJson(stream, JoinMultiRoom(Str(reqObj, "relayUrl"), Str(reqObj, "roomCode"), autoC));
+                SendJson(stream, JoinMultiRoom(Str(reqObj, "relayUrl"), Str(reqObj, "roomCode"), autoC, Str(reqObj, "mode")));
                 return;
             }
             if (path == "/api/room/leave") { SendJson(stream, LeaveMultiRoom()); return; }
@@ -673,6 +675,11 @@ namespace AntigravityWorld
                 var reqObj = FromJson(body);
                 RoomState.AutoChibiChat = Bool(reqObj, "enabled", true);
                 SendJson(stream, new Dictionary<string, object> { { "ok", true }, { "autoChibiChat", RoomState.AutoChibiChat }, { "state", GetStatePayload() } });
+                return;
+            }
+            if (path == "/api/crowd/chatter")
+            {
+                SendJson(stream, InvokeCrowdChatter(FromJson(body)));
                 return;
             }
 
@@ -719,7 +726,11 @@ namespace AntigravityWorld
                 SendJson(stream, LookupMarketItem(game, qry));
                 return;
             }
-            if (path == "/api/higherlower") { SendJson(stream, NewHigherLowerRound()); return; }
+            if (path == "/api/higherlower")
+            {
+                SendJson(stream, NewHigherLowerRound(q.ContainsKey("genre") ? q["genre"] : "mix", q.ContainsKey("exclude") ? q["exclude"] : ""));
+                return;
+            }
             if (path == "/api/autonomy")
             {
                 var reqObj = FromJson(body);

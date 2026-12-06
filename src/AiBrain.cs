@@ -500,18 +500,149 @@ namespace AntigravityWorld
             return LookupPokemonCard(q);
         }
 
-        internal static Dictionary<string, object> NewHigherLowerRound()
+        private static List<Dictionary<string, object>> HlCatalogCache = null;
+        private static readonly Dictionary<string, string> HlImageCache = new Dictionary<string, string>();
+
+        private static List<Dictionary<string, object>> GetHlCatalog()
         {
-            for (int t = 0; t < 4; t++)
+            if (HlCatalogCache != null) return HlCatalogCache;
+            HlCatalogCache = new List<Dictionary<string, object>>();
+            try
             {
-                int i1 = Rng.Next(HLSeeds.Length);
-                int i2 = Rng.Next(HLSeeds.Length);
-                while (i2 == i1) i2 = Rng.Next(HLSeeds.Length);
-                var a = LookupMarketItem(HLSeeds[i1][0], HLSeeds[i1][1]);
-                var b = LookupMarketItem(HLSeeds[i2][0], HLSeeds[i2][1]);
-                if (Bool(a, "ok") && Bool(b, "ok") && DblVal(a, "numericPrice") > 0 && DblVal(b, "numericPrice") > 0 && Math.Abs(DblVal(a, "numericPrice") - DblVal(b, "numericPrice")) > 0.05)
-                    return new Dictionary<string, object> { { "ok", true }, { "left", a }, { "right", b } };
+                string fp = Path.Combine(RootDir ?? "", "hl_catalog.json");
+                byte[] b = ReadAssetBytes(File.Exists(fp) ? fp : null, "hl_catalog.json");
+                if (b != null)
+                {
+                    var arr = NewJss().DeserializeObject(Encoding.UTF8.GetString(b)) as ArrayList;
+                    if (arr != null)
+                        foreach (var x in arr) { var d = x as Dictionary<string, object>; if (d != null) HlCatalogCache.Add(d); }
+                }
             }
+            catch { }
+            return HlCatalogCache;
+        }
+
+        private static string ResolveHlImage(Dictionary<string, object> it)
+        {
+            string id = Str(it, "id");
+            if (!string.IsNullOrEmpty(id) && HlImageCache.ContainsKey(id) && !string.IsNullOrEmpty(HlImageCache[id]))
+                return HlImageCache[id];
+
+            string src = Str(it, "src");
+            string imgUrl = "";
+            if (src == "flag" && !string.IsNullOrEmpty(Str(it, "code")))
+            {
+                imgUrl = "https://flagcdn.com/w320/" + Str(it, "code").ToLowerInvariant() + ".png";
+            }
+            else if (src == "itunes" || src == "itunes_movie")
+            {
+                string media = src == "itunes_movie" ? "movie" : "music";
+                string q = Str(it, "q", Str(it, "name"));
+                try
+                {
+                    var itObj = FromJson(Http.GetStringAsync("https://itunes.apple.com/search?term=" + Uri.EscapeDataString(q) + "&media=" + media + "&limit=1").GetAwaiter().GetResult());
+                    var resArr = itObj.ContainsKey("results") ? itObj["results"] as ArrayList : null;
+                    if (resArr != null && resArr.Count > 0)
+                    {
+                        var r0 = resArr[0] as Dictionary<string, object>;
+                        if (r0 != null && !string.IsNullOrEmpty(Str(r0, "artworkUrl100")))
+                            imgUrl = Str(r0, "artworkUrl100").Replace("100x100bb", "400x400bb");
+                    }
+                }
+                catch { }
+                if (string.IsNullOrEmpty(imgUrl) && src == "itunes")
+                {
+                    try
+                    {
+                        var dz = FromJson(Http.GetStringAsync("https://api.deezer.com/search?limit=1&q=" + Uri.EscapeDataString(q)).GetAwaiter().GetResult());
+                        var da = dz.ContainsKey("data") ? dz["data"] as ArrayList : null;
+                        if (da != null && da.Count > 0)
+                        {
+                            var d0 = da[0] as Dictionary<string, object>;
+                            var alb = d0 != null && d0.ContainsKey("album") ? d0["album"] as Dictionary<string, object> : null;
+                            if (alb != null) imgUrl = Str(alb, "cover_medium");
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            if (string.IsNullOrEmpty(imgUrl) && !string.IsNullOrEmpty(Str(it, "wiki")))
+            {
+                string wk = Str(it, "wiki");
+                try
+                {
+                    var sum = FromJson(Http.GetStringAsync("https://en.wikipedia.org/api/rest_v1/page/summary/" + wk).GetAwaiter().GetResult());
+                    var th = sum.ContainsKey("thumbnail") ? sum["thumbnail"] as Dictionary<string, object> : null;
+                    if (th != null && !string.IsNullOrEmpty(Str(th, "source"))) imgUrl = Str(th, "source");
+                    else
+                    {
+                        var oi = sum.ContainsKey("originalimage") ? sum["originalimage"] as Dictionary<string, object> : null;
+                        if (oi != null) imgUrl = Str(oi, "source");
+                    }
+                }
+                catch { }
+            }
+
+            if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(imgUrl)) HlImageCache[id] = imgUrl;
+            return imgUrl;
+        }
+
+        private static Dictionary<string, object> FormatHlCard(Dictionary<string, object> it, string imgUrl)
+        {
+            double val = DblVal(it, "val");
+            string disp = Str(it, "disp");
+            return new Dictionary<string, object>
+            {
+                { "ok", true }, { "id", Str(it, "id") }, { "genre", Str(it, "genre") },
+                { "game", Str(it, "category") }, { "name", Str(it, "name") }, { "subtitle", Str(it, "sub") },
+                { "numericPrice", val }, { "displayValue", disp },
+                { "lowestEur", disp }, { "trendEur", disp }, { "imageUrl", imgUrl ?? "" }
+            };
+        }
+
+        internal static Dictionary<string, object> NewHigherLowerRound(string genre = "mix", string excludeCsv = "")
+        {
+            var cat = GetHlCatalog();
+            if (cat.Count < 2) return new Dictionary<string, object> { { "ok", false }, { "error", "Catalog hl_catalog.json missing!" } };
+            string g = (genre ?? "mix").Trim().ToLowerInvariant();
+            if (g == "mix" || g == "all")
+            {
+                var genres = new[] { "music", "movies", "games", "countries", "animals" };
+                g = genres[Rng.Next(genres.Length)];
+            }
+            var excl = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrEmpty(excludeCsv))
+                foreach (string s in excludeCsv.Split(',')) if (!string.IsNullOrWhiteSpace(s)) excl.Add(s.Trim());
+
+            var pool = new List<Dictionary<string, object>>();
+            var fallbackPool = new List<Dictionary<string, object>>();
+            foreach (var it in cat)
+            {
+                if (Str(it, "genre") != g) continue;
+                fallbackPool.Add(it);
+                if (!excl.Contains(Str(it, "id"))) pool.Add(it);
+            }
+            if (pool.Count < 4) pool = fallbackPool;
+            if (pool.Count < 2) pool = cat;
+
+            Dictionary<string, object> bestL = null, bestR = null;
+            for (int t = 0; t < 8; t++)
+            {
+                int i1 = Rng.Next(pool.Count);
+                int i2 = Rng.Next(pool.Count);
+                while (i2 == i1) i2 = Rng.Next(pool.Count);
+                var it1 = pool[i1]; var it2 = pool[i2];
+                if (Math.Abs(DblVal(it1, "val") - DblVal(it2, "val")) <= 0.01) continue;
+                string im1 = ResolveHlImage(it1);
+                string im2 = ResolveHlImage(it2);
+                bestL = FormatHlCard(it1, im1);
+                bestR = FormatHlCard(it2, im2);
+                if (!string.IsNullOrEmpty(im1) && !string.IsNullOrEmpty(im2))
+                    return new Dictionary<string, object> { { "ok", true }, { "genre", g }, { "left", bestL }, { "right", bestR } };
+            }
+            if (bestL != null && bestR != null)
+                return new Dictionary<string, object> { { "ok", true }, { "genre", g }, { "left", bestL }, { "right", bestR } };
             return new Dictionary<string, object> { { "ok", false }, { "error", "Could not load live round—try again!" } };
         }
 
