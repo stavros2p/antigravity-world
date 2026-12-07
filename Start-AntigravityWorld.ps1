@@ -35,8 +35,14 @@ function New-DesktopShortcut {
     $lnkPath = Join-Path $desktop "Antigravity World.lnk"
     $wsh = New-Object -ComObject WScript.Shell
     $sc = $wsh.CreateShortcut($lnkPath)
-    $sc.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $sc.Arguments = "-WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    $exePath = Join-Path $RootDir "AntigravityWorld.exe"
+    if (Test-Path $exePath) {
+      $sc.TargetPath = $exePath
+      $sc.Arguments = ""
+    } else {
+      $sc.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+      $sc.Arguments = "-WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    }
     $sc.WorkingDirectory = $RootDir
     $sc.Description = "Antigravity's Little 3D Companion World"
     if (Test-Path $IconPath) { $sc.IconLocation = "$IconPath,0" }
@@ -65,8 +71,14 @@ function Set-WindowsStartup([bool]$enable) {
     }
     $wsh = New-Object -ComObject WScript.Shell
     $sc = $wsh.CreateShortcut($lnkPath)
-    $sc.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $sc.Arguments = "-WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    $exePath = Join-Path $RootDir "AntigravityWorld.exe"
+    if (Test-Path $exePath) {
+      $sc.TargetPath = $exePath
+      $sc.Arguments = ""
+    } else {
+      $sc.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+      $sc.Arguments = "-WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    }
     $sc.WorkingDirectory = $RootDir
     $sc.Description = "Launch Antigravity's Little World on Windows Startup"
     if (Test-Path $IconPath) { $sc.IconLocation = "$IconPath,0" }
@@ -178,7 +190,22 @@ function Start-AppWindow([string]$url) {
   if ($browser) {
     $prof = Join-Path $env:LOCALAPPDATA "AntigravityWorld\WindowProfile"
     New-Item -ItemType Directory -Force -Path $prof | Out-Null
-    Start-Process -FilePath $browser -ArgumentList "--app=`"$url`" --user-data-dir=`"$prof`" --start-maximized --disable-features=msEdgeSidebarV2,Translate" | Out-Null
+    try {
+      $defDir = Join-Path $prof "Default"
+      New-Item -ItemType Directory -Force -Path $defDir | Out-Null
+      $prefPath = Join-Path $defDir "Preferences"
+      $pref = if (Test-Path $prefPath) { $jss.DeserializeObject([IO.File]::ReadAllText($prefPath, [Text.Encoding]::UTF8)) } else { @{} }
+      if (-not $pref) { $pref = @{} }
+      $pref["credentials_enable_service"] = $false
+      if (-not $pref["profile"]) { $pref["profile"] = @{} }
+      $pref["profile"]["password_manager_enabled"] = $false
+      $pref["profile"]["password_manager_leak_detection"] = $false
+      if (-not $pref["autofill"]) { $pref["autofill"] = @{} }
+      $pref["autofill"]["profile_enabled"] = $false
+      $pref["autofill"]["credit_card_enabled"] = $false
+      [IO.File]::WriteAllText($prefPath, $jss.Serialize($pref), [Text.Encoding]::UTF8)
+    } catch {}
+    Start-Process -FilePath $browser -ArgumentList "--app=`"$url`" --user-data-dir=`"$prof`" --start-maximized --disable-save-password-bubble --disable-features=msEdgeSidebarV2,Translate" | Out-Null
   } else {
     Start-Process $url | Out-Null
   }
@@ -360,6 +387,7 @@ function Get-StatePayload {
     emailRememberSession = [bool]$script:emailRememberSession
     emailSessionOnly = (-not [bool]$script:emailRememberSession)
     outlookRedirectUri = [string]"http://127.0.0.1:$BoundPort/api/email/oauth-callback"
+    calendarIcalUrl = [string]$cfg["calendarIcalUrl"]
     memories = $mem
     hoursAway = [double]$hoursAway
     localHour = [int](Get-Date).Hour
@@ -2245,26 +2273,233 @@ function Get-LiveWeather([string]$cityName) {
   }
 }
 
-function Invoke-TodoAction([string]$cmd, [string]$text = "", [string]$todoId = "") {
+function Invoke-TodoAction([string]$cmd, [string]$text = "", [string]$todoId = "", [string]$listId = "") {
   try {
     $mem = $jss.DeserializeObject([IO.File]::ReadAllText($MemoriesPath, [Text.Encoding]::UTF8))
+    $lists = New-Object System.Collections.ArrayList
+    if ($mem["todoLists"]) {
+      foreach ($x in $mem["todoLists"]) {
+        if ($x -and $x["id"]) { [void]$lists.Add(@{ id = [string]$x["id"]; name = [string]$x["name"] }) }
+      }
+    }
+    if ($lists.Count -eq 0) {
+      [void]$lists.Add(@{ id = "default"; name = "To-Do List" })
+    }
     $tList = New-Object System.Collections.ArrayList
-    if ($mem["todos"]) { foreach ($x in $mem["todos"]) { [void]$tList.Add($x) } }
-    if ($cmd -eq "add" -and -not [string]::IsNullOrWhiteSpace($text)) {
+    if ($mem["todos"]) {
+      foreach ($x in $mem["todos"]) {
+        if ($x) {
+          $row = @{ id = [string]$x["id"]; text = [string]$x["text"]; done = [bool]$x["done"]; time = [string]$x["time"] }
+          if ($x["listId"]) { $row["listId"] = [string]$x["listId"] }
+          [void]$tList.Add($row)
+        }
+      }
+    }
+    $firstListId = [string]$lists[0]["id"]
+    $targetListId = if ($listId) { $listId } else { $firstListId }
+    $createdListId = ""
+
+    if ($cmd -eq "createList") {
+      if ($lists.Count -lt 12) {
+        $createdListId = "l_" + ([Guid]::NewGuid().ToString("N").Substring(0, 6))
+        $nm = if ([string]::IsNullOrWhiteSpace($text)) { "List $($lists.Count + 1)" } else { $text.Trim() }
+        if ($nm.Length -gt 36) { $nm = $nm.Substring(0, 36) }
+        [void]$lists.Add(@{ id = $createdListId; name = $nm })
+        $targetListId = $createdListId
+      }
+    } elseif ($cmd -eq "renameList" -and -not [string]::IsNullOrWhiteSpace($text)) {
+      $nm = $text.Trim()
+      if ($nm.Length -gt 36) { $nm = $nm.Substring(0, 36) }
+      $renamed = $false
+      foreach ($l in $lists) {
+        if ([string]$l["id"] -eq $listId) { $l["name"] = $nm; $renamed = $true; break }
+      }
+      if (-not $renamed -and (-not $listId -or $lists.Count -eq 1)) {
+        $lists[0]["name"] = $nm
+      }
+    } elseif ($cmd -eq "deleteList" -and $listId -and $lists.Count -gt 1) {
+      for ($i = $lists.Count - 1; $i -ge 0; $i--) {
+        if ([string]$lists[$i]["id"] -eq $listId) { $lists.RemoveAt($i) }
+      }
+      $newFirst = [string]$lists[0]["id"]
+      for ($i = $tList.Count - 1; $i -ge 0; $i--) {
+        $xlid = if ($tList[$i]["listId"]) { [string]$tList[$i]["listId"] } else { $firstListId }
+        if ($xlid -eq $listId) { $tList.RemoveAt($i) }
+      }
+      $targetListId = $newFirst
+    } elseif ($cmd -eq "add" -and -not [string]::IsNullOrWhiteSpace($text)) {
+      $exists = $false
+      foreach ($l in $lists) { if ([string]$l["id"] -eq $targetListId) { $exists = $true; break } }
+      if (-not $exists) { $targetListId = $firstListId }
       $nid = "t_" + ([Guid]::NewGuid().ToString("N").Substring(0, 6))
-      [void]$tList.Insert(0, @{ id = $nid; text = $text.Trim(); done = $false; time = (Get-Date).ToString("HH:mm") })
-      while ($tList.Count -gt 25) { $tList.RemoveAt($tList.Count - 1) }
+      [void]$tList.Insert(0, @{ id = $nid; text = $text.Trim(); done = $false; time = (Get-Date).ToString("HH:mm"); listId = $targetListId })
+      while ($tList.Count -gt 120) { $tList.RemoveAt($tList.Count - 1) }
     } elseif ($cmd -eq "toggle" -and $todoId) {
       foreach ($x in $tList) { if ([string]$x["id"] -eq $todoId) { $x["done"] = (-not [bool]$x["done"]); break } }
     } elseif ($cmd -eq "delete" -and $todoId) {
       for ($i = $tList.Count - 1; $i -ge 0; $i--) { if ([string]$tList[$i]["id"] -eq $todoId) { $tList.RemoveAt($i) } }
     } elseif ($cmd -eq "clearDone") {
-      for ($i = $tList.Count - 1; $i -ge 0; $i--) { if ([bool]$tList[$i]["done"]) { $tList.RemoveAt($i) } }
+      for ($i = $tList.Count - 1; $i -ge 0; $i--) {
+        $xlid = if ($tList[$i]["listId"]) { [string]$tList[$i]["listId"] } else { $firstListId }
+        if ([bool]$tList[$i]["done"] -and (-not $listId -or $xlid -eq $listId)) { $tList.RemoveAt($i) }
+      }
     }
+    $mem["todoLists"] = $lists.ToArray()
     $mem["todos"] = $tList.ToArray()
     [IO.File]::WriteAllText($MemoriesPath, $jss.Serialize($mem), [Text.Encoding]::UTF8)
-    return @{ ok = $true; todos = $mem["todos"]; state = (Get-StatePayload) }
+    $outLid = if ($createdListId) { $createdListId } else { $targetListId }
+    return @{ ok = $true; listId = $outLid; todoLists = $mem["todoLists"]; todos = $mem["todos"]; state = (Get-StatePayload) }
   } catch { return @{ ok = $false } }
+}
+
+function Try-ParseIcsDateTime([string]$keyPart, [string]$rawVal) {
+  $v = ([string]$rawVal).Trim()
+  if (-not $v) { return $null }
+  $isDateParam = ($keyPart -match 'VALUE=DATE' -and $keyPart -notmatch 'VALUE=DATE-TIME')
+  if ($isDateParam -or $v -match '^\d{8}$') {
+    try {
+      $d = [DateTime]::ParseExact($v.Substring(0, 8), "yyyyMMdd", [Globalization.CultureInfo]::InvariantCulture)
+      return @{ dt = $d.Date; allDay = $true }
+    } catch { return $null }
+  }
+  $isUtc = $v.EndsWith("Z", [StringComparison]::OrdinalIgnoreCase)
+  $core = $v.TrimEnd('Z','z')
+  foreach ($fmt in @("yyyyMMdd'T'HHmmss", "yyyyMMdd'T'HHmm")) {
+    try {
+      $dt = [DateTime]::ParseExact($core, $fmt, [Globalization.CultureInfo]::InvariantCulture)
+      if ($isUtc) { $dt = [DateTime]::SpecifyKind($dt, [DateTimeKind]::Utc).ToLocalTime() }
+      elseif ($keyPart -match 'TZID=([^;:]+)') {
+        try {
+          $tz = [TimeZoneInfo]::FindSystemTimeZoneById($matches[1].Trim().Trim('"'))
+          $dt = [TimeZoneInfo]::ConvertTime([DateTime]::SpecifyKind($dt, [DateTimeKind]::Unspecified), $tz, [TimeZoneInfo]::Local)
+        } catch {}
+      }
+      return @{ dt = $dt; allDay = $false }
+    } catch {}
+  }
+  return $null
+}
+
+function Parse-IcsEvents([string]$icsText, [DateTime]$rangeStart, [DateTime]$rangeEnd) {
+  $events = New-Object System.Collections.ArrayList
+  if ([string]::IsNullOrWhiteSpace($icsText)) { return @() }
+  $unfolded = [Regex]::Replace($icsText, "\r?\n[ \t]", "")
+  $lines = $unfolded -split "\r?\n"
+  $inEv = $false; $uid = ""; $summary = ""; $loc = ""; $desc = ""; $dk = ""; $dv = ""; $ek = ""; $ev = ""
+  foreach ($raw in $lines) {
+    $line = $raw.Trim()
+    if ($line -ieq "BEGIN:VEVENT") { $inEv = $true; $uid=""; $summary=""; $loc=""; $desc=""; $dk=""; $dv=""; $ek=""; $ev=""; continue }
+    if ($line -ieq "END:VEVENT") {
+      if ($inEv -and $dv) {
+        $st = Try-ParseIcsDateTime $dk $dv
+        if ($st -and $st.dt -ge $rangeStart -and $st.dt -le $rangeEnd) {
+          $en = if ($ev) { Try-ParseIcsDateTime $ek $ev } else { $null }
+          $endT = ""
+          if ($en -and -not $st.allDay -and $en.dt -gt $st.dt -and ($en.dt - $st.dt).TotalHours -lt 24) {
+            $endT = $en.dt.ToString("HH:mm")
+          }
+          $ttl = if ($summary) { $summary } else { "(Untitled Event)" }
+          $eid = "g_" + [Math]::Abs(($uid + "|" + $st.dt.ToString("yyyyMMddHHmm") + "|" + $ttl).GetHashCode())
+          [void]$events.Add(@{
+            id = $eid; title = $ttl; date = $st.dt.ToString("yyyy-MM-dd")
+            time = $(if ($st.allDay) { "" } else { $st.dt.ToString("HH:mm") })
+            endTime = $endT; allDay = [bool]$st.allDay; location = $loc; notes = $desc
+            remindMin = $(if ($st.allDay) { 0 } else { 10 }); source = "google"
+          })
+        }
+      }
+      $inEv = $false; continue
+    }
+    if (-not $inEv) { continue }
+    $cIdx = $line.IndexOf(':')
+    if ($cIdx -le 0) { continue }
+    $kp = $line.Substring(0, $cIdx); $vp = $line.Substring($cIdx + 1)
+    $prop = ($kp -split ';')[0].ToUpperInvariant()
+    $cleanV = ([Regex]::Replace($vp.Replace("\r\n"," ").Replace("\n"," ").Replace("\N"," ").Replace("\,",",").Replace("\;",";").Replace("\\","\"), "\s+", " ")).Trim()
+    if ($prop -eq "UID") { $uid = $vp.Trim() }
+    elseif ($prop -eq "SUMMARY") { $summary = $cleanV }
+    elseif ($prop -eq "LOCATION") { $loc = $cleanV }
+    elseif ($prop -eq "DESCRIPTION") { $desc = if ($cleanV.Length -gt 240) { $cleanV.Substring(0, 237) + "..." } else { $cleanV } }
+    elseif ($prop -eq "DTSTART") { $dk = $kp; $dv = $vp.Trim() }
+    elseif ($prop -eq "DTEND") { $ek = $kp; $ev = $vp.Trim() }
+  }
+  return @($events | Sort-Object date, time | Select-Object -First 220)
+}
+
+function Sync-GoogleIcalUrl([string]$url) {
+  $u = ([string]$url).Trim()
+  if ($u.StartsWith("webcal://", [StringComparison]::OrdinalIgnoreCase)) { $u = "https://" + $u.Substring(9) }
+  if (-not $u.StartsWith("https://", [StringComparison]::OrdinalIgnoreCase) -and -not $u.StartsWith("http://", [StringComparison]::OrdinalIgnoreCase)) {
+    return @{ ok = $false; error = "Enter a valid https:// or webcal:// iCal (.ics) link." }
+  }
+  try {
+    $icsText = $Http.GetStringAsync($u).GetAwaiter().GetResult()
+    if (-not $icsText -or $icsText.IndexOf("BEGIN:VCALENDAR", [StringComparison]::OrdinalIgnoreCase) -lt 0) {
+      return @{ ok = $false; error = "URL did not return a valid iCalendar (.ics) feed." }
+    }
+    $parsed = Parse-IcsEvents $icsText ([DateTime]::Today.AddDays(-7)) ([DateTime]::Today.AddDays(180))
+    $syncIso = [DateTime]::UtcNow.ToString("o")
+    $mem = $jss.DeserializeObject([IO.File]::ReadAllText($MemoriesPath, [Text.Encoding]::UTF8))
+    $mem["calendarGoogleEvents"] = @($parsed)
+    $mem["calendarLastSyncUtc"] = $syncIso
+    [IO.File]::WriteAllText($MemoriesPath, $jss.Serialize($mem), [Text.Encoding]::UTF8)
+    return @{ ok = $true; syncedCount = @($parsed).Count; lastSyncUtc = $syncIso }
+  } catch {
+    return @{ ok = $false; error = "Could not sync calendar: $($_.Exception.Message)" }
+  }
+}
+
+function Invoke-CalendarAction([string]$cmd, $reqObj) {
+  if ($cmd -eq "setIcalUrl") {
+    $rawU = ([string]$reqObj["url"]).Trim()
+    if ($rawU.StartsWith("webcal://", [StringComparison]::OrdinalIgnoreCase)) { $rawU = "https://" + $rawU.Substring(9) }
+    $cfg = $jss.DeserializeObject([IO.File]::ReadAllText($ConfigPath, [Text.Encoding]::UTF8))
+    if (-not $rawU) {
+      $cfg.Remove("calendarIcalUrl")
+      [IO.File]::WriteAllText($ConfigPath, $jss.Serialize($cfg), [Text.Encoding]::UTF8)
+      $mem = $jss.DeserializeObject([IO.File]::ReadAllText($MemoriesPath, [Text.Encoding]::UTF8))
+      $mem["calendarGoogleEvents"] = @()
+      $mem.Remove("calendarLastSyncUtc")
+      [IO.File]::WriteAllText($MemoriesPath, $jss.Serialize($mem), [Text.Encoding]::UTF8)
+      return @{ ok = $true; cleared = $true; syncedCount = 0; state = (Get-StatePayload) }
+    }
+    $cfg["calendarIcalUrl"] = $rawU
+    [IO.File]::WriteAllText($ConfigPath, $jss.Serialize($cfg), [Text.Encoding]::UTF8)
+    $sr = Sync-GoogleIcalUrl $rawU
+    $sr["state"] = (Get-StatePayload)
+    return $sr
+  }
+  if ($cmd -eq "sync") {
+    $cfg = $jss.DeserializeObject([IO.File]::ReadAllText($ConfigPath, [Text.Encoding]::UTF8))
+    $u = [string]$cfg["calendarIcalUrl"]
+    if (-not $u) { return @{ ok = $false; error = "No Google Calendar iCal URL saved yet."; state = (Get-StatePayload) } }
+    $sr = Sync-GoogleIcalUrl $u
+    $sr["state"] = (Get-StatePayload)
+    return $sr
+  }
+  $mem = $jss.DeserializeObject([IO.File]::ReadAllText($MemoriesPath, [Text.Encoding]::UTF8))
+  $evList = New-Object System.Collections.ArrayList
+  if ($mem["calendarEvents"]) {
+    foreach ($x in $mem["calendarEvents"]) { if ($x -and $x["id"]) { [void]$evList.Add($x) } }
+  }
+  $createdId = ""
+  if ($cmd -eq "add") {
+    $title = ([string]$reqObj["title"]).Trim()
+    $date = ([string]$reqObj["date"]).Trim()
+    $time = ([string]$reqObj["time"]).Trim()
+    $allDay = [bool]$reqObj["allDay"] -or (-not $time)
+    $remMin = if ($null -ne $reqObj["remindMin"]) { [int]$reqObj["remindMin"] } else { 10 }
+    if ($title -and $date -match '^\d{4}-\d{2}-\d{2}$') {
+      $createdId = "ev_" + ([Guid]::NewGuid().ToString("N").Substring(0, 8))
+      [void]$evList.Add(@{ id = $createdId; title = $title; date = $date; time = $(if ($allDay) { "" } else { $time }); endTime = ""; allDay = [bool]$allDay; remindMin = $remMin; notes = ""; source = "local" })
+    }
+  } elseif ($cmd -eq "delete") {
+    $delId = [string]$reqObj["id"]
+    for ($i = $evList.Count - 1; $i -ge 0; $i--) { if ([string]$evList[$i]["id"] -eq $delId) { $evList.RemoveAt($i) } }
+  }
+  $mem["calendarEvents"] = @($evList | Sort-Object date, time | Select-Object -Last 300)
+  [IO.File]::WriteAllText($MemoriesPath, $jss.Serialize($mem), [Text.Encoding]::UTF8)
+  return @{ ok = $true; eventId = $createdId; state = (Get-StatePayload) }
 }
 
 # ==================== AUTONOMOUS INNER LIFE: CURIOSITY + EMOTIONS + CHECK-INS ====================
@@ -3755,7 +3990,13 @@ while ($script:running) {
           }
           "/api/todo" {
             $reqObj = $(if ($body) { $jss.DeserializeObject($body) } else { @{} })
-            $res = Invoke-TodoAction ([string]$reqObj["cmd"]) ([string]$reqObj["text"]) ([string]$reqObj["id"])
+            $res = Invoke-TodoAction ([string]$reqObj["cmd"]) ([string]$reqObj["text"]) ([string]$reqObj["id"]) ([string]$reqObj["listId"])
+            Send-HttpBytes $stream 200 "application/json; charset=utf-8" ([Text.Encoding]::UTF8.GetBytes((To-Json $res)))
+            break
+          }
+          "/api/calendar" {
+            $reqObj = $(if ($body) { $jss.DeserializeObject($body) } else { @{} })
+            $res = Invoke-CalendarAction ([string]$reqObj["cmd"]) $reqObj
             Send-HttpBytes $stream 200 "application/json; charset=utf-8" ([Text.Encoding]::UTF8.GetBytes((To-Json $res)))
             break
           }

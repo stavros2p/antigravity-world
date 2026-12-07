@@ -7861,7 +7861,7 @@ function toggleConnectTodoList(lid) {
 }
 function startRenameTodoList(lid) {
   todoRenamingId = lid || '';
-  renderTodoList();
+  renderTodoList(true);
   setTimeout(() => {
     const inp = document.querySelector(`.todo-col-rename-inp[data-list-id="${todoRenamingId}"]`);
     if (inp) { inp.focus(); inp.select(); }
@@ -7871,10 +7871,14 @@ async function commitRenameTodoList(lid, val) {
   if (todoRenameCommitting) return;
   const nm = String(val || '').trim();
   todoRenamingId = '';
-  if (!nm) { renderTodoList(); return; }
+  if (!nm) { renderTodoList(true); return; }
+  const info = getTodoListsNormalized();
+  const tgt = info.lists.find(l => l.id === lid) || (info.lists.length === 1 ? info.lists[0] : null);
+  if (tgt) tgt.name = nm.slice(0, 36);
+  renderTodoList(true);
   todoRenameCommitting = true;
   try {
-    await todoCmd('renameList', nm, '', lid);
+    await todoCmd('renameList', nm, '', lid || (tgt ? tgt.id : 'default'));
   } finally {
     todoRenameCommitting = false;
   }
@@ -8002,7 +8006,7 @@ async function addTodoFromWidget() {
   return addTodoFromColumn(todoConnectedIds[0] || info.firstId);
 }
 
-function renderTodoList() {
+function renderTodoList(forceCols = false) {
   const info = getTodoListsNormalized();
   const list = (state.memories && Array.isArray(state.memories.todos)) ? state.memories.todos.filter(Boolean) : [];
   const box = document.getElementById('todoList');
@@ -8051,7 +8055,8 @@ function renderTodoList() {
   }
 
   const colsWrap = document.getElementById('todoFloatColumns');
-  if (colsWrap) {
+  const activeRenaming = !forceCols && todoRenamingId && document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('todo-col-rename-inp');
+  if (colsWrap && !activeRenaming) {
     const activeLists = todoConnectedIds.map(id => info.lists.find(l => l.id === id)).filter(Boolean);
     const colsHtml = activeLists.map((l, idx) => {
       const items = getTodosForList(l.id, info);
@@ -8078,7 +8083,9 @@ function renderTodoList() {
               <span class="channel-badge">${leftCnt}</span>
             </span>
             <span style="display:flex; gap:3px; align-items:center; flex-shrink:0;">
-              <button type="button" class="sp-x" data-edit-id="${escapeHtml(l.id)}" title="Rename list">✎</button>
+              ${isRen
+                ? `<button type="button" class="sp-x" data-save-id="${escapeHtml(l.id)}" title="Save list name" style="color:#2b8a3e; font-weight:900;">✓</button>`
+                : `<button type="button" class="sp-x" data-edit-id="${escapeHtml(l.id)}" title="Rename list">✎</button>`}
               ${activeLists.length > 1 ? `<button type="button" class="sp-x" data-unlink-id="${escapeHtml(l.id)}" title="Unlink from side-by-side">⊟</button>` : ''}
               ${info.lists.length > 1 ? `<button type="button" class="sp-x" data-del-list-id="${escapeHtml(l.id)}" title="Delete entire list">✕</button>` : ''}
             </span>
@@ -8098,6 +8105,15 @@ function renderTodoList() {
     });
     colsWrap.querySelectorAll('[data-edit-id]').forEach(btn => {
       btn.onclick = (e) => { e.stopPropagation(); startRenameTodoList(btn.getAttribute('data-edit-id')); };
+    });
+    colsWrap.querySelectorAll('[data-save-id]').forEach(btn => {
+      btn.onmousedown = (e) => { e.preventDefault(); e.stopPropagation(); };
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const lid = btn.getAttribute('data-save-id');
+        const inp = colsWrap.querySelector(`.todo-col-rename-inp[data-list-id="${lid}"]`);
+        commitRenameTodoList(lid, inp ? inp.value : '');
+      };
     });
     colsWrap.querySelectorAll('.todo-col-rename-inp').forEach(inp => {
       inp.onmousedown = (e) => e.stopPropagation();
