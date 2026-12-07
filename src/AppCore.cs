@@ -23,7 +23,7 @@ namespace AntigravityWorld
 {
     internal static partial class App
     {
-        internal const string AppVersion = "1.0.32";
+        internal const string AppVersion = "1.0.33";
         internal static readonly object FileLock = new object();
         internal static readonly object StateLock = new object();
         internal static readonly object CacheLock = new object();
