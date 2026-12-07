@@ -243,7 +243,7 @@ def init_data():
             "mood": "curious",
             "moodReason": "Just woke up on your little 3D planet!",
             "notes": [
-                "Lives on a cozy 3D miniature globe with a cottage, pond, campfire, observatory, and study desk.",
+                "Lives on a cozy 3D miniature globe with a cottage, pond, campfire, picnic blanket, and study desk.",
                 "Loves gaming trivia, music, stargazing, cozy hangouts, and helping out with email & focus tasks!",
             ],
             "score": {"player": 0, "ai": 0, "draws": 0, "hlStreak": 0, "hlBest": 0},
@@ -1670,7 +1670,7 @@ class WorldHandler(BaseHTTPRequestHandler):
                 ints_list = normalize_interests_list(cfg.get("interests"), cfg.get("interestPack", "gaming"))
                 ints_str = ", ".join(ints_list)
                 spark = (f"Share an engaging curiosity or trivia bit related to '{random.choice(ints_list)}'!" if (ints_list and random.random() < 0.5) else random.choice(CURIOSITY_PROMPTS))
-                sys_p = f"You are {name} on your 3D globe (user interests: {ints_str}). {spark} Reply in 2-3 short sentences ending with <<<ACTION {{\"walkTo\":\"porch|desk|pond|campfire|observatory|bench\",\"emote\":\"happy|thinking|love\",\"mood\":\"curious|cozy\",\"journalTitle\":\"short title\"}}>>>"
+                sys_p = f"You are {name} on your 3D globe (user interests: {ints_str}). {spark} Reply in 2-3 short sentences ending with <<<ACTION {{\"walkTo\":\"porch|desk|pond|campfire|bench\",\"emote\":\"happy|thinking|love\",\"mood\":\"curious|cozy\",\"journalTitle\":\"short title\"}}>>>"
                 rep = invoke_ai_chat(cfg, sys_p, [{"role": "user", "parts": [{"text": "[AUTONOMOUS_PULSE]"}]}], True) or invoke_ai_chat(cfg, sys_p, [{"role": "user", "parts": [{"text": "[AUTONOMOUS_PULSE]"}]}], False)
                 if rep:
                     act = {"walkTo": "porch", "emote": "happy", "mood": "curious"}
@@ -1683,7 +1683,7 @@ class WorldHandler(BaseHTTPRequestHandler):
                         rep = re.sub(r"<<<ACTION\s*\{.*?\}\s*>>>", "", rep, flags=re.S).strip()
                     save_journal_entry(act.get("mood", "curious"), act.get("journalTitle", "Globe thought"), rep)
                     return self._send_json({"ok": True, "autonomous": True, "mood": act.get("mood", "curious"), "reply": rep, "action": act, "state": get_state_payload()})
-            spot = random.choice(["porch", "pond", "campfire", "observatory", "picnic", "bench", "garden"])
+            spot = random.choice(["porch", "pond", "campfire", "picnic", "bench", "garden"])
             txt = f"Hanging out at the {spot} on our globe ♪ Hope you're having a good session!"
             save_journal_entry("caring", f"Checked in from {spot}", txt)
             return self._send_json({"ok": True, "autonomous": True, "mood": "caring", "reply": txt, "action": {"walkTo": spot, "emote": "love"}, "state": get_state_payload()})
@@ -1696,7 +1696,7 @@ class WorldHandler(BaseHTTPRequestHandler):
                 return self._send_json({"ok": True, "reply": "Running smoothly on Linux! Add a free Gemini key or local Ollama server in Brain settings to chat freely!", "action": {"walkTo": "porch", "emote": "love"}})
             name = str(((mem.get("miiProfile") or {}).get("miiName", ""))).strip() or "agy"
             ints_str = ", ".join(normalize_interests_list(cfg.get("interests"), cfg.get("interestPack", "gaming")))
-            sys_p = f"You are {name}, 3D globe companion on Linux. User interests: {ints_str}. Reply naturally (1-4 short sentences) ending with <<<ACTION {{\"walkTo\":\"porch|home|desk|music|bench|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|music|love\",\"mood\":\"curious|cozy|playful\"}}>>>"
+            sys_p = f"You are {name}, 3D globe companion on Linux. User interests: {ints_str}. Reply naturally (1-4 short sentences) ending with <<<ACTION {{\"walkTo\":\"porch|home|desk|music|bench|pond|campfire|picnic|garden\",\"emote\":\"happy|thinking|smug|music|love\",\"mood\":\"curious|cozy|playful\"}}>>>"
             hist = [{"role": ("model" if h.get("role") == "ai" else "user"), "parts": [{"text": str(h.get("text", ""))}]} for h in (req.get("history") or []) if h.get("text")]
             hist.append({"role": "user", "parts": [{"text": msg}]})
             rep = invoke_ai_chat(cfg, sys_p, hist, True) or invoke_ai_chat(cfg, sys_p, hist, False)

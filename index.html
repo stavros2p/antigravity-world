@@ -968,7 +968,7 @@
       </button>
       <button type="button" class="room-card" onclick="sendAgyRandomPlace()" title="Click to send your chibi wandering to a hangout spot">
         <div style="font-weight:900; margin-bottom:3px;">🌍 Favorite Globe Hangouts</div>
-        <div>Mirror pond dock, campfire, telescope cliff &amp; picnic blanket — click to wander to one!</div>
+        <div>Mirror pond dock, campfire, sprout garden &amp; picnic blanket — click to wander to one!</div>
       </button>
     </div>
     <div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:10px;">
@@ -1791,7 +1791,7 @@ const PLACES = {
     lat: 4.5, lon: 0, lookLat: -15, lookLon: 0,
     name: "front yard",
     activity: "hanging out in her front yard",
-    foundGreeting: "hey! spin the globe around—i've got my house, pond, campfire, and telescope all over this little planet!"
+    foundGreeting: "hey! spin the globe around—i've got my house, pond, campfire, and picnic blanket all over this little planet!"
   },
   home: {
     lat: 13.5, lon: 0, lookLat: 0, lookLon: 0, inside: true,
@@ -1847,12 +1847,6 @@ const PLACES = {
     activity: "warming her hands by the campfire on the far side",
     foundGreeting: "oh, you found my secret campfire spot! pull up a log and hang out with me."
   },
-  observatory: {
-    lat: 58, lon: 162, lookLat: 64, lookLon: 170,
-    name: "the stargazer telescope cliff",
-    activity: "peering through her brass telescope on the northern cliff",
-    foundGreeting: "hey!! you climbed all the way up to my telescope cliff! the sky looks so peaceful from here."
-  },
   picnic: {
     lat: -56, lon: -28, lookLat: -62, lookLon: -33,
     name: "the big oak picnic blanket",
@@ -1862,7 +1856,7 @@ const PLACES = {
 };
 
 // Pick a genuine human starting spot around the globe so you can scroll to discover what she's doing!
-const INITIAL_HUMAN_SPOTS = ['pond', 'campfire', 'observatory', 'picnic', 'bench', 'garden', 'music', 'desk', 'porch', 'home'];
+const INITIAL_HUMAN_SPOTS = ['pond', 'campfire', 'picnic', 'bench', 'garden', 'music', 'desk', 'porch', 'home'];
 const startSpotKey = INITIAL_HUMAN_SPOTS[Math.floor(Math.random() * INITIAL_HUMAN_SPOTS.length)];
 const startSpot = PLACES[startSpotKey];
 
@@ -2707,35 +2701,6 @@ let campfireFlameOuter = null, campfireFlameInner = null;
   g.add(log1, log2, campfireFlameOuter, campfireFlameInner, seatLog);
   placeOnLatLon(g, -22, -129, -0.3, -0.02);
   tagInteractable(g, { station: 'campfire', label: 'crackling 3d campfire' });
-  scene.add(g);
-})();
-
-// 4J. Stargazer Cliff & 3D Brass Telescope (Northern Backside!)
-(function buildObservatory3D() {
-  const g = new THREE.Group();
-  const cliff = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.05, 0.32, 9), paperShadeMat);
-  cliff.position.set(0, 0.12, 0);
-  makeSilhouetteOutline(cliff, 0.02); addInkEdges(cliff, 22);
-  g.add(cliff);
-
-  // 3D Tripod + Brass Telescope Tube
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2;
-    const leg = makeToonBox(0.04, 0.68, 0.04, inkSolidMat);
-    leg.position.set(Math.cos(a) * 0.14, 0.56, Math.sin(a) * 0.14);
-    leg.rotation.z = Math.cos(a) * 0.24;
-    leg.rotation.x = -Math.sin(a) * 0.24;
-    g.add(leg);
-  }
-  const brassMat = new THREE.MeshToonMaterial({ color: 0xe6be5a, gradientMap: toonGrad });
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.095, 0.72, 16), brassMat);
-  tube.position.set(0, 0.94, 0.04);
-  tube.rotation.x = 0.95;
-  makeSilhouetteOutline(tube, 0.015);
-  g.add(tube);
-
-  placeOnLatLon(g, 64, 170, 0.5, -0.04);
-  tagInteractable(g, { station: 'observatory', label: 'stargazer cliff & telescope' });
   scene.add(g);
 })();
 
@@ -3910,7 +3875,7 @@ function sendAgyInsideHome() {
 
 function sendAgyRandomPlace() {
   closeModals();
-  const keys = ['pond', 'campfire', 'observatory', 'picnic', 'bench', 'garden', 'music', 'desk'];
+  const keys = ['pond', 'campfire', 'picnic', 'bench', 'garden', 'music', 'desk'];
   const pick = keys[Math.floor(Math.random() * keys.length)];
   walkAgyTo(pick, 'happy');
   toast(`${getChibiName()} started walking around the globe toward ${PLACES[pick].name}!`);
@@ -4203,7 +4168,7 @@ function handle3DWorldClick(mx, my) {
     if (ud.station === 'desk') { triggerAutonomy('clicked_desk'); return; }
     if (ud.station === 'music') { openModal('modalMusic'); return; }
     if (ud.station === 'mailbox') { openMailboxModal('email'); return; }
-    if (ud.station === 'pond' || ud.station === 'campfire' || ud.station === 'observatory' || ud.station === 'picnic' || ud.station === 'bench' || ud.station === 'garden') {
+    if (ud.station === 'pond' || ud.station === 'campfire' || ud.station === 'picnic' || ud.station === 'bench' || ud.station === 'garden') {
       const pKey = ud.station;
       walkAgyTo(pKey, 'love', () => {
         setBubble(PLACES[pKey].foundGreeting, 'love', 9);
@@ -4214,7 +4179,7 @@ function handle3DWorldClick(mx, my) {
       const pl = PLACES[agy.currentPlace];
       const pokes = [
         `hey! you found me at ${pl ? pl.name : 'my yard'}! how are you feeling today?`,
-        "scroll around the globe to see my campfire, pond dock, & telescope cliff!",
+        "scroll around the globe to see my campfire, pond dock, & picnic blanket!",
         "i'm still thinking about those 9 cgc slabs.",
         "hehe... that tickles."
       ];
@@ -4621,7 +4586,7 @@ function update(dt, nowMs) {
     agy.humanRoutineTimer = 15 + Math.random() * 14;
     if (angleToTarget < 0.02 && agy.bubbleTimer <= 0 && !state.isExploring) {
       const humanPlaces = [
-        'porch', 'home', 'pond', 'campfire', 'observatory', 'picnic',
+        'porch', 'home', 'pond', 'campfire', 'picnic',
         'garden', 'bench', 'desk', 'music', 'mailbox', 'board'
       ];
       const pick = humanPlaces[Math.floor(Math.random() * humanPlaces.length)];
@@ -7980,7 +7945,7 @@ function syncCrowdChibis() {
   const saved = (state.memories && Array.isArray(state.memories.savedMiis)) ? state.memories.savedMiis : [];
   const curId = (state.memories && state.memories.miiProfile && state.memories.miiProfile.id) || '';
   const visitors = saved.filter(m => m && m.id && m.id !== curId).slice(0, 4);
-  const spots = ['pond', 'campfire', 'bench', 'observatory', 'picnic', 'garden'];
+  const spots = ['pond', 'campfire', 'bench', 'picnic', 'garden'];
   visitors.forEach((prof, idx) => {
     const spName = spots[idx % spots.length];
     const startPos = PLACES[spName] || PLACES.bench;
@@ -8077,7 +8042,7 @@ async function triggerCrowdChatter(partner) {
 function updateCrowdChibis(dt, nowMs) {
   if (!state.crowdRoam || crowdAgents.length === 0) return;
   if (crowdChatCooldown > 0) crowdChatCooldown -= dt;
-  const spots = ['pond', 'campfire', 'bench', 'observatory', 'picnic', 'garden', 'porch'];
+  const spots = ['pond', 'campfire', 'bench', 'picnic', 'garden', 'porch'];
   crowdAgents.forEach((ca, idx) => {
     const dot = Math.max(-1, Math.min(1, ca.posU.dot(ca.targetU)));
     const ang = Math.acos(dot);
