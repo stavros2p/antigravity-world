@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.header import decode_header
 from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -381,6 +381,7 @@ def get_state_payload():
         "emailRememberSession": EMAIL_REMEMBER,
         "emailSessionOnly": (not EMAIL_REMEMBER),
         "outlookRedirectUri": f"http://127.0.0.1:{BOUND_PORT}/api/email/oauth-callback",
+        "calendarIcalUrl": str(cfg.get("calendarIcalUrl") or ""),
         "memories": mem,
         "hoursAway": hours_away,
         "localHour": datetime.now().hour,
@@ -1392,6 +1393,310 @@ def send_account_email(to_addr, subj, body_txt, in_reply="", wanted=""):
         return {"ok": False, "error": str(e)}
 
 
+def _unescape_ics_text(s):
+    if not s:
+        return ""
+    s = s.replace("\\r\\n", " ").replace("\\n", " ").replace("\\N", " ")
+    s = s.replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _parse_ics_datetime(key_part, raw_val):
+    v = str(raw_val or "").strip()
+    if not v:
+        return None, False
+    ku = str(key_part or "").upper()
+    if ("VALUE=DATE" in ku and "VALUE=DATE-TIME" not in ku) or re.match(r"^\d{8}$", v):
+        try:
+            d = datetime.strptime(v[:8], "%Y%m%d")
+            return d, True
+        except Exception:
+            return None, False
+    is_utc = v.upper().endswith("Z")
+    core = v.rstrip("Zz")
+    dt = None
+    for fmt in ("%Y%m%dT%H%M%S", "%Y%m%dT%H%M"):
+        try:
+            dt = datetime.strptime(core, fmt)
+            break
+        except Exception:
+            pass
+    if dt is None:
+        return None, False
+    if is_utc:
+        dt = dt.replace(tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+    return dt, False
+
+
+def _expand_simple_rrule(dt_start, rrule, range_start, range_end):
+    if not rrule:
+        return [dt_start]
+    freq = ""
+    interval = 1
+    count = 0
+    until = range_end
+    by_days = []
+    dow_map = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
+    for part in rrule.split(";"):
+        if "=" not in part:
+            continue
+        k, v = part.split("=", 1)
+        ku = k.strip().upper()
+        vu = v.strip().upper()
+        if ku == "FREQ":
+            freq = vu
+        elif ku == "INTERVAL":
+            try:
+                interval = max(1, int(vu))
+            except Exception:
+                pass
+        elif ku == "COUNT":
+            try:
+                count = max(1, int(vu))
+            except Exception:
+                pass
+        elif ku == "UNTIL":
+            udt, _ = _parse_ics_datetime("", vu)
+            if udt and udt < until:
+                until = udt
+        elif ku == "BYDAY":
+            for dc in vu.split(","):
+                tail = dc.strip()[-2:]
+                if tail in dow_map:
+                    by_days.append(dow_map[tail])
+    hard_end = min(until, range_end)
+    out = []
+    gen = 0
+    if freq == "DAILY":
+        cur = dt_start
+        while cur <= hard_end and len(out) < 40:
+            if count and gen >= count:
+                break
+            gen += 1
+            if cur >= range_start:
+                out.append(cur)
+            cur += timedelta(days=interval)
+    elif freq == "WEEKLY":
+        if not by_days:
+            by_days = [dt_start.weekday()]
+        week_base = dt_start.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=(dt_start.weekday() + 1) % 7)
+        for w in range(400):
+            ws = week_base + timedelta(days=w * 7 * interval)
+            if ws > hard_end + timedelta(days=7):
+                break
+            for d_off in range(7):
+                day_dt = ws + timedelta(days=d_off)
+                cand = day_dt.replace(hour=dt_start.hour, minute=dt_start.minute, second=dt_start.second)
+                if cand < dt_start or cand > hard_end or cand.weekday() not in by_days:
+                    continue
+                if count and gen >= count:
+                    return out
+                gen += 1
+                if cand >= range_start:
+                    out.append(cand)
+                if len(out) >= 40:
+                    return out
+    elif freq == "MONTHLY":
+        cur = dt_start
+        for _ in range(300):
+            if cur > hard_end or len(out) >= 40 or (count and gen >= count):
+                break
+            gen += 1
+            if cur >= range_start:
+                out.append(cur)
+            m = cur.month - 1 + interval
+            y = cur.year + m // 12
+            m = (m % 12) + 1
+            d = min(cur.day, [31, 29 if (y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1])
+            cur = cur.replace(year=y, month=m, day=d)
+    elif freq == "YEARLY":
+        cur = dt_start
+        for _ in range(80):
+            if cur > hard_end or len(out) >= 40 or (count and gen >= count):
+                break
+            gen += 1
+            if cur >= range_start:
+                out.append(cur)
+            try:
+                cur = cur.replace(year=cur.year + interval)
+            except Exception:
+                cur = cur.replace(year=cur.year + interval, day=28)
+    else:
+        return [dt_start]
+    return out
+
+
+def _parse_ics_events(ics_text, range_start, range_end):
+    if not ics_text:
+        return []
+    unfolded = re.sub(r"\r?\n[ \t]", "", ics_text)
+    lines = unfolded.splitlines()
+    in_ev = False
+    ev = {}
+    out = []
+
+    def flush():
+        dt_st, all_day = _parse_ics_datetime(ev.get("dtstart_k", ""), ev.get("dtstart_v", ""))
+        if not dt_st:
+            return
+        dt_en, _ = _parse_ics_datetime(ev.get("dtend_k", ""), ev.get("dtend_v", ""))
+        dur = (dt_en - dt_st) if (dt_en and dt_en > dt_st) else timedelta(0)
+        title = ev.get("summary") or "(Untitled Event)"
+        notes = (ev.get("desc") or "")[:240]
+        occs = _expand_simple_rrule(dt_st, ev.get("rrule", ""), range_start, range_end) if ev.get("rrule") else [dt_st]
+        for occ in occs:
+            if occ < range_start or occ > range_end:
+                continue
+            end_t = ""
+            if not all_day and dur.total_seconds() > 0 and dur.total_seconds() < 86400:
+                end_t = (occ + dur).strftime("%H:%M")
+            eid = "g_" + hashlib.md5(f"{ev.get('uid','')}|{occ.strftime('%Y%m%d%H%M')}|{title}".encode("utf-8")).hexdigest()[:10]
+            out.append({
+                "id": eid,
+                "title": title,
+                "date": occ.strftime("%Y-%m-%d"),
+                "time": "" if all_day else occ.strftime("%H:%M"),
+                "endTime": end_t,
+                "allDay": all_day,
+                "location": ev.get("loc", ""),
+                "notes": notes,
+                "remindMin": 0 if all_day else 10,
+                "source": "google",
+            })
+
+    for raw in lines:
+        line = raw.strip()
+        up = line.upper()
+        if up == "BEGIN:VEVENT":
+            in_ev = True
+            ev = {}
+            continue
+        if up == "END:VEVENT":
+            if in_ev:
+                flush()
+            in_ev = False
+            continue
+        if not in_ev or ":" not in line:
+            continue
+        kp, vp = line.split(":", 1)
+        prop = kp.split(";")[0].upper()
+        if prop == "UID":
+            ev["uid"] = vp.strip()
+        elif prop == "SUMMARY":
+            ev["summary"] = _unescape_ics_text(vp)
+        elif prop == "LOCATION":
+            ev["loc"] = _unescape_ics_text(vp)
+        elif prop == "DESCRIPTION":
+            ev["desc"] = _unescape_ics_text(vp)
+        elif prop == "DTSTART":
+            ev["dtstart_k"] = kp
+            ev["dtstart_v"] = vp.strip()
+        elif prop == "DTEND":
+            ev["dtend_k"] = kp
+            ev["dtend_v"] = vp.strip()
+        elif prop == "RRULE":
+            ev["rrule"] = vp.strip()
+
+    out.sort(key=lambda x: (x.get("date", ""), x.get("time", "")))
+    return out[:220]
+
+
+def sync_google_ical_url(url):
+    u = str(url or "").strip()
+    if u.lower().startswith("webcal://"):
+        u = "https://" + u[9:]
+    if not u.lower().startswith(("https://", "http://")):
+        return {"ok": False, "error": "Enter a valid https:// or webcal:// iCal (.ics) link from Google Calendar."}
+    try:
+        req = urllib.request.Request(u, headers={"User-Agent": "AntigravityWorld/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            if getattr(resp, "status", 200) >= 400:
+                return {"ok": False, "error": f"Calendar feed returned HTTP {resp.status}."}
+            ics_text = resp.read().decode("utf-8", errors="replace")
+        if "BEGIN:VCALENDAR" not in ics_text.upper():
+            return {"ok": False, "error": "URL did not return a valid iCalendar (.ics) feed."}
+        today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        parsed = _parse_ics_events(ics_text, today - timedelta(days=7), today + timedelta(days=180))
+        sync_iso = datetime.now(timezone.utc).isoformat()
+        mem = load_json(MEMORIES_PATH)
+        mem["calendarGoogleEvents"] = parsed
+        mem["calendarLastSyncUtc"] = sync_iso
+        save_json(MEMORIES_PATH, mem)
+        return {"ok": True, "syncedCount": len(parsed), "lastSyncUtc": sync_iso}
+    except Exception as e:
+        return {"ok": False, "error": f"Could not sync calendar: {e}"}
+
+
+def invoke_calendar_action(cmd, req):
+    if cmd == "setIcalUrl":
+        raw_u = str(req.get("url") or "").strip()
+        if raw_u.lower().startswith("webcal://"):
+            raw_u = "https://" + raw_u[9:]
+        if not raw_u:
+            cfg = load_json(CONFIG_PATH)
+            cfg.pop("calendarIcalUrl", None)
+            save_json(CONFIG_PATH, cfg)
+            mem = load_json(MEMORIES_PATH)
+            mem["calendarGoogleEvents"] = []
+            mem.pop("calendarLastSyncUtc", None)
+            save_json(MEMORIES_PATH, mem)
+            return {"ok": True, "cleared": True, "syncedCount": 0, "state": get_state_payload()}
+        if not raw_u.lower().startswith(("https://", "http://")):
+            return {"ok": False, "error": "Use an https:// or webcal:// iCal (.ics) address from Google Calendar Settings.", "state": get_state_payload()}
+        cfg = load_json(CONFIG_PATH)
+        cfg["calendarIcalUrl"] = raw_u
+        save_json(CONFIG_PATH, cfg)
+        res = sync_google_ical_url(raw_u)
+        res["state"] = get_state_payload()
+        return res
+
+    if cmd == "sync":
+        url = str(load_json(CONFIG_PATH).get("calendarIcalUrl") or "").strip()
+        if not url:
+            return {"ok": False, "error": "No Google Calendar iCal URL saved yet.", "state": get_state_payload()}
+        res = sync_google_ical_url(url)
+        res["state"] = get_state_payload()
+        return res
+
+    mem = load_json(MEMORIES_PATH)
+    ev_list = [x for x in (mem.get("calendarEvents") or []) if isinstance(x, dict) and x.get("id")]
+    created_id = ""
+    if cmd == "add":
+        title = str(req.get("title") or "").strip()[:80]
+        date_s = str(req.get("date") or "").strip()
+        time_s = str(req.get("time") or "").strip()
+        end_s = str(req.get("endTime") or "").strip()
+        all_day = bool(req.get("allDay")) or (not time_s)
+        try:
+            remind_min = max(0, min(120, int(req.get("remindMin", 10))))
+        except Exception:
+            remind_min = 10
+        notes = str(req.get("notes") or "").strip()[:240]
+        if not title or not re.match(r"^\d{4}-\d{2}-\d{2}$", date_s):
+            return {"ok": False, "error": "Event title and YYYY-MM-DD date are required.", "state": get_state_payload()}
+        created_id = "ev_" + uuid.uuid4().hex[:8]
+        ev_list.append({
+            "id": created_id,
+            "title": title,
+            "date": date_s,
+            "time": "" if all_day else time_s,
+            "endTime": "" if all_day else end_s,
+            "allDay": all_day,
+            "remindMin": remind_min,
+            "notes": notes,
+            "source": "local",
+        })
+        ev_list.sort(key=lambda x: (x.get("date", ""), x.get("time", "")))
+        ev_list = ev_list[-300:]
+    elif cmd == "delete":
+        eid = str(req.get("id") or "")
+        ev_list = [x for x in ev_list if x.get("id") != eid]
+    mem["calendarEvents"] = ev_list
+    save_json(MEMORIES_PATH, mem)
+    return {"ok": True, "eventId": created_id, "state": get_state_payload()}
+
+
+
 class WorldHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         return
@@ -1519,6 +1824,8 @@ class WorldHandler(BaseHTTPRequestHandler):
                 cfg["weatherCity"] = str(w_res.get("city") or city)
                 save_json(CONFIG_PATH, cfg)
             return self._send_json(w_res)
+        if path == "/api/calendar":
+            return self._send_json(invoke_calendar_action(str(req.get("cmd") or ""), req))
         if path == "/api/todo":
             mem = load_json(MEMORIES_PATH)
             todo_lists = [x for x in (mem.get("todoLists") or []) if isinstance(x, dict) and x.get("id")]

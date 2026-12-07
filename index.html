@@ -870,6 +870,64 @@
     color: #1f2438; font-family: inherit; font-size: 12px; font-weight: 600; user-select: text;
   }
   body.compact .todo-float-widget { bottom: 92px; right: 8px; padding: 8px 10px; }
+
+  .cal-layout {
+    display: grid; grid-template-columns: 1.08fr 1fr; gap: 14px; align-items: start;
+  }
+  @media (max-width: 720px) { .cal-layout { grid-template-columns: 1fr; } }
+  .cal-panel {
+    border: 1.6px solid var(--ui-border); border-radius: 14px;
+    background: rgba(128, 138, 175, 0.06); padding: 11px 12px;
+  }
+  .cal-month-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px;
+  }
+  .cal-month-title { font-size: 14px; font-weight: 900; color: var(--ink); }
+  .cal-weekdays, .cal-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+  }
+  .cal-weekdays div {
+    text-align: center; font-size: 10.5px; font-weight: 800; color: var(--ink-soft); padding: 2px 0;
+  }
+  .cal-cell {
+    min-height: 44px; padding: 4px 3px; border-radius: 10px;
+    border: 1.4px solid transparent; background: var(--paper-card);
+    color: var(--ink); font-family: inherit; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .cal-cell:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .cal-cell.other-month { opacity: 0.42; }
+  .cal-cell.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .cal-cell.selected { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+  .cal-cell-num { font-size: 12px; font-weight: 800; line-height: 1.1; }
+  .cal-dots { display: flex; gap: 3px; min-height: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .cal-dot { width: 5px; height: 5px; border-radius: 50%; background: #4c6ef5; }
+  .cal-dot.google { background: #f06595; }
+  .cal-cell.selected .cal-dot { background: #ffffff; }
+  .cal-event-list { display: flex; flex-direction: column; gap: 6px; max-height: 195px; overflow-y: auto; margin-bottom: 10px; }
+  .cal-event-item {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    padding: 7px 9px; border-radius: 10px; border: 1.4px solid var(--ui-border);
+    background: var(--paper-card); font-size: 12px;
+  }
+  .cal-src-badge {
+    display: inline-block; font-size: 9.8px; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+    background: rgba(76, 110, 245, 0.14); color: var(--accent);
+  }
+  .cal-src-badge.google { background: rgba(240, 101, 149, 0.16); color: #d6336c; }
+  .cal-notify-card {
+    position: fixed; top: 14px; right: 16px; z-index: 42;
+    width: min(365px, calc(100vw - 32px));
+    background: var(--paper-card); color: var(--ink);
+    border: 2px solid var(--accent); border-radius: 16px;
+    box-shadow: 0 5px 0 var(--ui-shadow), 0 18px 36px rgba(10, 15, 32, 0.25);
+    backdrop-filter: blur(10px);
+    padding: 12px 14px;
+    display: none; flex-direction: column; gap: 6px;
+    pointer-events: auto;
+  }
+  .cal-notify-card.open { display: flex; }
 </style>
 <script src="/three.min.js"></script>
 <script>
@@ -963,10 +1021,26 @@
     <input id="clockCustomTzInput" type="text" placeholder="Any timezone (e.g. Asia/Seoul)" onkeydown="if(event.key==='Enter')applyCustomTimezoneInput()" style="flex:1; min-width:0; padding:5px 8px; border-radius:8px; border:1.5px solid var(--ui-border); background:rgba(255,255,255,0.92); color:#1f2438; font-family:inherit; font-size:11.5px; font-weight:700;" />
     <button type="button" class="btn-send" onclick="applyCustomTimezoneInput()" style="padding:5px 9px; font-size:11.5px;">Apply</button>
   </div>
+  <button type="button" class="action-btn secondary" onclick="toggleClockPopover(false); openCalendarModal();" style="font-size:11.5px; padding:5px 9px; width:100%;">📅 Open Calendar &amp; Reminders</button>
 </div>
 <div class="agy-speech-card" id="agySpeechCard">
   <div class="sp-head"><span id="agySpeechWho">Agy</span><button class="sp-x" onclick="dismissSpeechCard()" title="Dismiss">✕</button></div>
   <div id="agySpeechText"></div>
+</div>
+<div class="cal-notify-card" id="calNotifyCard">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+    <span style="display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:900; color:var(--accent); text-transform:uppercase; letter-spacing:0.4px;">
+      <span>📅</span><span id="calNotifyLead">Calendar Reminder</span>
+    </span>
+    <span id="calNotifySource" class="cal-src-badge">Calendar</span>
+  </div>
+  <div id="calNotifyTitle" style="font-size:14.5px; font-weight:900; line-height:1.25;"></div>
+  <div id="calNotifyMeta" style="font-size:12px; color:var(--ink-soft); font-weight:700;"></div>
+  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:2px;">
+    <button type="button" class="action-btn secondary" onclick="snoozeCalendarNotify(5)" style="font-size:11.5px; padding:4px 9px;">⏰ Snooze 5m</button>
+    <button type="button" class="action-btn secondary" onclick="dismissCalendarNotify(); openCalendarModal();" style="font-size:11.5px; padding:4px 9px;">📅 Open</button>
+    <button type="button" class="action-btn" onclick="dismissCalendarNotify()" style="font-size:11.5px; padding:4px 10px; margin-left:auto;">Dismiss</button>
+  </div>
 </div>
 <div class="todo-float-widget" id="todoFloatWidget">
   <div class="todo-float-head" id="todoFloatHead" title="Drag to move anywhere (double-click to reset)">
@@ -1364,6 +1438,87 @@
   </div>
 </div>
 
+<!-- Calendar & Google Calendar Reminders Modal -->
+<div class="modal-backdrop" id="modalCalendar">
+  <div class="modal" style="width:min(820px, calc(100% - 28px));">
+    <h3><span>📅 Calendar &amp; World Reminders</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <div style="font-size:12.2px; color:var(--ink-soft); margin-bottom:10px;">
+      Plan events right inside Antigravity World or link your Google Calendar (<code>.ics</code>) — in-world notifications will pop up when an event is coming up!
+    </div>
+    <div class="cal-layout">
+      <div class="cal-panel">
+        <div class="cal-month-head">
+          <button type="button" class="sp-x" onclick="calShiftMonth(-1)" title="Previous month" style="font-size:14px; padding:2px 8px;">◀</button>
+          <span class="cal-month-title" id="calMonthLabel">Month Year</span>
+          <span style="display:flex; gap:4px; align-items:center;">
+            <button type="button" class="chip" onclick="calGoToday()" style="font-size:11px; padding:2px 8px;">Today</button>
+            <button type="button" class="sp-x" onclick="calShiftMonth(1)" title="Next month" style="font-size:14px; padding:2px 8px;">▶</button>
+          </span>
+        </div>
+        <div class="cal-weekdays">
+          <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+        </div>
+        <div class="cal-grid" id="calMonthGrid"></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; font-size:11px; color:var(--ink-soft);">
+          <span><span class="cal-dot" style="display:inline-block; vertical-align:middle;"></span> Local &nbsp; <span class="cal-dot google" style="display:inline-block; vertical-align:middle;"></span> Google</span>
+          <span id="calUpcomingSummary"></span>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="cal-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong id="calSelectedDayLabel" style="font-size:13px;">Events</strong>
+            <span class="channel-badge" id="calSelectedDayCount">0</span>
+          </div>
+          <div class="cal-event-list" id="calDayEventsList"></div>
+
+          <div style="border-top:1px dashed var(--ui-border); padding-top:8px;">
+            <div style="font-size:11.8px; font-weight:800; margin-bottom:5px;">+ Add Event</div>
+            <div class="field-row" style="margin:4px 0;">
+              <input id="calEvTitle" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Event title (e.g. Dentist, Stream, Exam)..." maxlength="80" />
+            </div>
+            <div class="field-row" style="margin:4px 0; gap:6px; flex-wrap:wrap;">
+              <input id="calEvDate" type="date" style="flex:1; min-width:128px;" />
+              <input id="calEvTime" type="time" style="width:105px;" />
+              <select id="calEvRemind" style="min-width:110px;">
+                <option value="0">At event time</option>
+                <option value="5">5 min before</option>
+                <option value="10" selected>10 min before</option>
+                <option value="15">15 min before</option>
+                <option value="30">30 min before</option>
+              </select>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px;">
+              <label style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; cursor:pointer;">
+                <input id="calEvAllDay" type="checkbox" onchange="document.getElementById('calEvTime').disabled=this.checked;" style="width:14px; height:14px;" />
+                All day
+              </label>
+              <button type="button" class="action-btn" onclick="addCalendarEvent()" style="padding:5px 12px; font-size:12px;">+ Add Event</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cal-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+            <strong style="font-size:12.5px;">🔗 Link Google Calendar (Optional)</strong>
+            <button type="button" class="action-btn secondary" onclick="openExternal('https://calendar.google.com/calendar/u/0/r/settings')" style="font-size:11px; padding:3px 8px;">Google Settings ↗</button>
+          </div>
+          <div style="font-size:11px; color:var(--ink-soft); line-height:1.4; margin-bottom:6px;">
+            In Google Calendar → <b>Settings</b> → your calendar → <b>Integrate calendar</b> → copy the <b>Secret address in iCal format</b> (<code>.ics</code>) and paste it here:
+          </div>
+          <div class="field-row" style="margin:4px 0; gap:6px;">
+            <input id="calIcalUrlInput" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" />
+            <button type="button" class="action-btn" onclick="saveGoogleIcalUrl()" style="padding:5px 10px; font-size:11.8px; white-space:nowrap;">Link &amp; Sync</button>
+            <button type="button" class="action-btn secondary" onclick="syncGoogleCalendarNow(false)" style="padding:5px 9px; font-size:11.8px; white-space:nowrap;">Sync</button>
+          </div>
+          <div id="calSyncStatus" style="font-size:11px; color:var(--ink-soft); margin-top:4px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Brain Settings Modal -->
 <div class="modal-backdrop" id="modalBrain">
   <div class="modal">
@@ -1721,6 +1876,12 @@
         <div class="channel-ico" style="background:rgba(47,168,110,0.16);">✅</div>
         <div class="channel-title"><span>To-Do List</span></div>
         <div class="channel-sub">Pop up your on-screen checklist to add &amp; tick tasks right away.</div>
+      </button>
+
+      <button class="channel-tile" id="btnCalendarApp" onclick="closeModals(); openCalendarModal();">
+        <div class="channel-ico" style="background:rgba(92,124,250,0.18);">📅</div>
+        <div class="channel-title"><span>Calendar</span><span class="channel-badge" id="calAppsBadge" style="display:none;">0 today</span></div>
+        <div class="channel-sub">Built-in monthly planner + Google Calendar sync with in-world event popups.</div>
       </button>
 
       <button class="channel-tile" id="btnTimerApp" onclick="closeModals(); openTimerModal();">
@@ -5842,7 +6003,15 @@ function applyState(st) {
     renderInterestPicker('brain');
   }
   syncMiiInterestsBadge(state.interests);
+  state.calendarIcalUrl = st.calendarIcalUrl || '';
   if (typeof renderTodoList === 'function') renderTodoList();
+  if (typeof renderCalendarUI === 'function') renderCalendarUI();
+  if (typeof tickCalendarNotifications === 'function') tickCalendarNotifications();
+  if (!window._calSyncBooted) {
+    window._calSyncBooted = true;
+    if (state.calendarIcalUrl) setTimeout(() => { if (typeof syncGoogleCalendarNow === 'function') syncGoogleCalendarNow(true); }, 2500);
+    setInterval(() => { if (state.calendarIcalUrl && typeof syncGoogleCalendarNow === 'function') syncGoogleCalendarNow(true); }, 300000);
+  }
   if (typeof syncCrowdChibis === 'function') syncCrowdChibis();
   if (st.room && typeof syncRoomHud === 'function') syncRoomHud(st.room);
   if (!window._weatherBooted) {
@@ -5964,7 +6133,7 @@ function updateMiniSongVol(val) {
   const v = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
   mixer.songVol = v;
   if (v > 0) mixer.songMuted = false;
-  saveAndApplyMixer();
+saveAndApplyMixer();
 }
 window.addEventListener('resize', () => {
   if (worldYtHost && worldYtHost.style.display !== 'none') syncYtHostPosition();
@@ -6024,13 +6193,13 @@ function updateMixerFromUI() {
   const x = document.getElementById('volSfxSlider');
   if (s) { mixer.songVol = parseInt(s.value, 10) || 0; if (mixer.songVol > 0) mixer.songMuted = false; }
   if (x) { mixer.sfxVol = parseInt(x.value, 10) || 0; if (mixer.sfxVol > 0) mixer.sfxMuted = false; }
-  saveAndApplyMixer();
+saveAndApplyMixer();
 }
 
 function toggleMuteChannel(which) {
   if (which === 'song') mixer.songMuted = !mixer.songMuted;
   else mixer.sfxMuted = !mixer.sfxMuted;
-  saveAndApplyMixer();
+saveAndApplyMixer();
 }
 
 function updateMusicOverlayUI() {
@@ -6150,7 +6319,7 @@ function launchYtCandidate(idx) {
   try {
     if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
       ytPlayer.loadVideoById(vid);
-      saveAndApplyMixer();
+saveAndApplyMixer();
       return;
     }
     const wrap = document.getElementById('worldYtVideoWrap') || worldYtHost;
@@ -6160,7 +6329,7 @@ function launchYtCandidate(idx) {
       playerVars: { autoplay: 1, controls: 1, playsinline: 1, rel: 0, enablejsapi: 1, origin: window.location.origin },
       events: {
         onReady: (ev) => {
-          saveAndApplyMixer();
+saveAndApplyMixer();
           ev.target.playVideo();
         },
         onStateChange: (ev) => {
@@ -6168,7 +6337,7 @@ function launchYtCandidate(idx) {
             clearYtWatchdog();
             inWorldNow.isPlaying = true;
             inWorldNow.paused = false;
-            saveAndApplyMixer();
+saveAndApplyMixer();
             updateMusicOverlayUI();
           } else if (ev.data === YT.PlayerState.PAUSED) {
             clearYtWatchdog();
@@ -8848,6 +9017,341 @@ document.addEventListener('click', (e) => {
 });
 updateCornerClock();
 setInterval(updateCornerClock, 1000);
+
+// ==================== CALENDAR, GOOGLE ICAL SYNC & IN-WORLD REMINDERS ====================
+const calUiState = {
+  year: new Date().getFullYear(),
+  month: new Date().getMonth(),
+  selectedDate: '',
+  snoozes: []
+};
+function calFormatYmd(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+calUiState.selectedDate = calFormatYmd(new Date());
+
+function getMergedCalendarEvents() {
+  const mem = state.memories || {};
+  const loc = Array.isArray(mem.calendarEvents) ? mem.calendarEvents.filter(Boolean).map(e => Object.assign({}, e, { source: e.source || 'local' })) : [];
+  const gog = Array.isArray(mem.calendarGoogleEvents) ? mem.calendarGoogleEvents.filter(Boolean).map(e => Object.assign({}, e, { source: 'google' })) : [];
+  const all = loc.concat(gog);
+  all.sort((a, b) => {
+    const dc = String(a.date || '').localeCompare(String(b.date || ''));
+    if (dc !== 0) return dc;
+    return String(a.time || '').localeCompare(String(b.time || ''));
+  });
+  return all;
+}
+
+function calShiftMonth(delta) {
+  let m = calUiState.month + delta;
+  let y = calUiState.year;
+  while (m < 0) { m += 12; y--; }
+  while (m > 11) { m -= 12; y++; }
+  calUiState.year = y;
+  calUiState.month = m;
+  renderCalendarUI();
+}
+
+function calGoToday() {
+  const now = new Date();
+  calUiState.year = now.getFullYear();
+  calUiState.month = now.getMonth();
+  calUiState.selectedDate = calFormatYmd(now);
+  renderCalendarUI();
+}
+
+function selectCalendarDate(ymd) {
+  calUiState.selectedDate = ymd;
+  const dtInp = document.getElementById('calEvDate');
+  if (dtInp) dtInp.value = ymd;
+  renderCalendarUI();
+}
+
+function openCalendarModal() {
+  if (!calUiState.selectedDate) calUiState.selectedDate = calFormatYmd(new Date());
+  const dtInp = document.getElementById('calEvDate');
+  if (dtInp) dtInp.value = calUiState.selectedDate;
+  const urlInp = document.getElementById('calIcalUrlInput');
+  if (urlInp && state.calendarIcalUrl && urlInp.value !== state.calendarIcalUrl) urlInp.value = state.calendarIcalUrl;
+  renderCalendarUI();
+  openModal('modalCalendar');
+}
+
+function renderCalendarUI() {
+  const events = getMergedCalendarEvents();
+  const todayStr = calFormatYmd(new Date());
+  const byDate = {};
+  events.forEach(ev => {
+    const d = ev.date || '';
+    if (!d) return;
+    if (!byDate[d]) byDate[d] = [];
+    byDate[d].push(ev);
+  });
+
+  const todayCount = (byDate[todayStr] || []).length;
+  const appBadge = document.getElementById('calAppsBadge');
+  if (appBadge) {
+    if (todayCount > 0) {
+      appBadge.style.display = 'inline-block';
+      appBadge.textContent = `${todayCount} today`;
+    } else {
+      appBadge.style.display = 'none';
+    }
+  }
+
+  const mNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const lbl = document.getElementById('calMonthLabel');
+  if (lbl) lbl.textContent = `${mNames[calUiState.month]} ${calUiState.year}`;
+
+  const grid = document.getElementById('calMonthGrid');
+  if (grid) {
+    const firstOfMonth = new Date(calUiState.year, calUiState.month, 1);
+    const monOffset = (firstOfMonth.getDay() + 6) % 7;
+    const startCell = new Date(calUiState.year, calUiState.month, 1 - monOffset);
+    let cellsHtml = '';
+    for (let i = 0; i < 42; i++) {
+      const cd = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
+      const ymd = calFormatYmd(cd);
+      const evs = byDate[ymd] || [];
+      const cls = ['cal-cell'];
+      if (cd.getMonth() !== calUiState.month) cls.push('other-month');
+      if (ymd === todayStr) cls.push('today');
+      if (ymd === calUiState.selectedDate) cls.push('selected');
+      const dotsHtml = evs.slice(0, 4).map(e => `<span class="cal-dot ${e.source === 'google' ? 'google' : 'local'}"></span>`).join('');
+      cellsHtml += `<button type="button" class="${cls.join(' ')}" data-cal-date="${ymd}" onclick="selectCalendarDate('${ymd}')"><span class="cal-cell-num">${cd.getDate()}</span><span class="cal-dots">${dotsHtml}</span></button>`;
+    }
+    grid.innerHTML = cellsHtml;
+  }
+
+  const selStr = calUiState.selectedDate || todayStr;
+  const selLbl = document.getElementById('calSelectedDayLabel');
+  if (selLbl) selLbl.textContent = (selStr === todayStr) ? `Today (${selStr})` : `Events • ${selStr}`;
+  const dayEvs = byDate[selStr] || [];
+  const cntEl = document.getElementById('calSelectedDayCount');
+  if (cntEl) cntEl.textContent = String(dayEvs.length);
+
+  const upEl = document.getElementById('calUpcomingSummary');
+  if (upEl) upEl.textContent = `${events.length} total saved/synced`;
+
+  const listEl = document.getElementById('calDayEventsList');
+  if (listEl) {
+    if (dayEvs.length === 0) {
+      listEl.innerHTML = `<div style="font-size:12px; color:var(--ink-soft); padding:4px 2px;">Nothing scheduled for ${escapeHtml(selStr)}. Add an event below or sync Google Calendar!</div>`;
+    } else {
+      listEl.innerHTML = dayEvs.map(ev => {
+        const tmTxt = ev.allDay ? 'All day' : (ev.time + (ev.endTime ? `–${ev.endTime}` : ''));
+        const isGog = ev.source === 'google';
+        const remTxt = (!ev.allDay && ev.remindMin > 0) ? ` • 🔔 ${ev.remindMin}m before` : (!ev.allDay ? ' • 🔔 at start' : '');
+        const locTxt = ev.location ? ` • 📍 ${escapeHtml(ev.location)}` : '';
+        return `
+          <div class="cal-event-item">
+            <div style="flex:1; min-width:0;">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:2px;">
+                <span style="font-weight:800; color:var(--accent); font-size:11.5px;">${escapeHtml(tmTxt)}</span>
+                <span class="cal-src-badge ${isGog ? 'google' : 'local'}">${isGog ? 'Google' : 'Local'}</span>
+                <span style="font-size:10.5px; color:var(--ink-soft);">${escapeHtml(remTxt)}${locTxt}</span>
+              </div>
+              <div style="font-weight:800; word-break:break-word;">${escapeHtml(ev.title || '')}</div>
+            </div>
+            ${!isGog ? `<button type="button" class="sp-x" onclick="deleteCalendarEvent('${escapeHtml(ev.id || '')}')" title="Delete event">✕</button>` : ''}
+          </div>`;
+      }).join('');
+    }
+  }
+
+  const stEl = document.getElementById('calSyncStatus');
+  if (stEl) {
+    const gCnt = Array.isArray((state.memories || {}).calendarGoogleEvents) ? state.memories.calendarGoogleEvents.length : 0;
+    const ls = (state.memories || {}).calendarLastSyncUtc;
+    if (state.calendarIcalUrl) {
+      const when = ls ? new Date(ls).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'not synced yet';
+      stEl.textContent = `✓ Linked (${gCnt} events • last synced ${when})`;
+    } else {
+      stEl.textContent = 'No Google Calendar URL linked yet — you can still create local events anytime.';
+    }
+  }
+}
+
+async function calApiCmd(payload) {
+  const r = await fetch('/api/calendar', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(x => x.json()).catch(() => null);
+  if (r && r.state) applyState(r.state);
+  return r;
+}
+
+async function addCalendarEvent() {
+  const tEl = document.getElementById('calEvTitle');
+  const dEl = document.getElementById('calEvDate');
+  const tmEl = document.getElementById('calEvTime');
+  const rmEl = document.getElementById('calEvRemind');
+  const adEl = document.getElementById('calEvAllDay');
+  const title = (tEl ? tEl.value : '').trim();
+  const date = (dEl ? dEl.value : '') || calUiState.selectedDate || calFormatYmd(new Date());
+  const allDay = !!(adEl && adEl.checked);
+  const time = allDay ? '' : ((tmEl ? tmEl.value : '') || '09:00');
+  const remindMin = rmEl ? (parseInt(rmEl.value, 10) || 0) : 10;
+  if (!title) { toast('Enter an event title!'); return; }
+
+  const res = await calApiCmd({ cmd: 'add', title, date, time, allDay, remindMin });
+  if (!res) {
+    const mem = state.memories || (state.memories = {});
+    if (!Array.isArray(mem.calendarEvents)) mem.calendarEvents = [];
+    mem.calendarEvents.push({ id: 'ev_' + Math.random().toString(16).slice(2, 8), title, date, time, allDay, remindMin, source: 'local' });
+  }
+  if (tEl) tEl.value = '';
+  calUiState.selectedDate = date;
+  renderCalendarUI();
+  tickCalendarNotifications();
+  toast(`Added "${title}" for ${date}${allDay ? ' (All day)' : ' at ' + time}`);
+}
+
+async function deleteCalendarEvent(evId) {
+  if (!evId) return;
+  const res = await calApiCmd({ cmd: 'delete', id: evId });
+  if (!res) {
+    const mem = state.memories || {};
+    if (Array.isArray(mem.calendarEvents)) mem.calendarEvents = mem.calendarEvents.filter(e => e && e.id !== evId);
+    renderCalendarUI();
+  }
+}
+
+async function saveGoogleIcalUrl() {
+  const inp = document.getElementById('calIcalUrlInput');
+  const stEl = document.getElementById('calSyncStatus');
+  const url = (inp ? inp.value : '').trim();
+  if (stEl) stEl.textContent = url ? 'Syncing Google Calendar...' : 'Clearing linked calendar...';
+  const res = await calApiCmd({ cmd: 'setIcalUrl', url });
+  if (stEl && res && !res.ok && res.error) {
+    stEl.textContent = `⚠ ${res.error}`;
+    toast(res.error);
+  } else if (res && res.ok) {
+    toast(url ? `Synced ${res.syncedCount || 0} Google Calendar events!` : 'Google Calendar unlinked.');
+  }
+}
+
+async function syncGoogleCalendarNow(silent = false) {
+  const stEl = document.getElementById('calSyncStatus');
+  if (!silent && stEl) stEl.textContent = 'Syncing Google Calendar...';
+  const res = await calApiCmd({ cmd: 'sync' });
+  if (res && res.ok) {
+    if (!silent) toast(`Synced ${res.syncedCount || 0} Google Calendar events!`);
+  } else if (!silent && res && res.error) {
+    if (stEl) stEl.textContent = `⚠ ${res.error}`;
+    toast(res.error);
+  }
+}
+
+let activeCalNotifyEvent = null;
+function showCalendarNotification(ev, leadText) {
+  activeCalNotifyEvent = ev;
+  const card = document.getElementById('calNotifyCard');
+  if (!card) return;
+  document.getElementById('calNotifyLead').textContent = leadText || 'Calendar Reminder';
+  const srcEl = document.getElementById('calNotifySource');
+  srcEl.textContent = ev.source === 'google' ? 'Google Calendar' : 'Calendar';
+  srcEl.className = 'cal-src-badge ' + (ev.source === 'google' ? 'google' : 'local');
+  document.getElementById('calNotifyTitle').textContent = ev.title || 'Planned Event';
+  const whenTxt = ev.allDay ? `${ev.date} • All day` : `${ev.date} at ${ev.time}${ev.endTime ? '–' + ev.endTime : ''}`;
+  document.getElementById('calNotifyMeta').textContent = whenTxt + (ev.location ? ` • 📍 ${ev.location}` : '');
+  card.classList.add('open');
+  try {
+    if (typeof playMelodyArray === 'function') playMelodyArray([72, 76, 79, 84]);
+  } catch {}
+  const sp = document.getElementById('agySpeechCard');
+  if (!sp || sp.style.display !== 'block') {
+    setBubble(`📅 Reminder: "${ev.title}" (${ev.allDay ? 'today' : 'at ' + ev.time})!`, 'excited', 10);
+  }
+}
+
+function dismissCalendarNotify() {
+  const card = document.getElementById('calNotifyCard');
+  if (card) card.classList.remove('open');
+  activeCalNotifyEvent = null;
+}
+
+function snoozeCalendarNotify(mins) {
+  if (!activeCalNotifyEvent) { dismissCalendarNotify(); return; }
+  calUiState.snoozes.push({ ev: activeCalNotifyEvent, fireAtMs: Date.now() + (mins || 5) * 60000 });
+  const title = activeCalNotifyEvent.title || 'Event';
+  dismissCalendarNotify();
+  toast(`Snoozed "${title}" for ${mins || 5} min`);
+}
+
+function tickCalendarNotifications() {
+  const now = new Date();
+  const nowMs = now.getTime();
+  for (let i = calUiState.snoozes.length - 1; i >= 0; i--) {
+    if (nowMs >= calUiState.snoozes[i].fireAtMs) {
+      const sn = calUiState.snoozes.splice(i, 1)[0];
+      showCalendarNotification(sn.ev, 'Snoozed Reminder');
+      return;
+    }
+  }
+
+  let notified = {};
+  try { notified = JSON.parse(localStorage.getItem('agyCalNotifiedV1') || '{}') || {}; } catch {}
+  const todayStr = calFormatYmd(now);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const events = getMergedCalendarEvents();
+  let dirty = false;
+
+  for (const ev of events) {
+    if (ev.date !== todayStr) continue;
+    if (ev.allDay || !ev.time) {
+      if (nowMin >= 8 * 60 && nowMin <= 22 * 60) {
+        const kAll = `${ev.id}_${todayStr}_allday`;
+        if (!notified[kAll]) {
+          notified[kAll] = nowMs;
+          dirty = true;
+          showCalendarNotification(ev, 'Planned Today');
+          break;
+        }
+      }
+      continue;
+    }
+
+    const pts = String(ev.time).split(':');
+    const hh = parseInt(pts[0], 10);
+    const mm = parseInt(pts[1], 10);
+    if (isNaN(hh) || isNaN(mm)) continue;
+    const evMin = hh * 60 + mm;
+    const rem = Math.max(0, parseInt(ev.remindMin, 10) || 0);
+
+    if (nowMin >= evMin && nowMin <= evMin + 2) {
+      const kNow = `${ev.id}_${todayStr}_now`;
+      if (!notified[kNow]) {
+        notified[kNow] = nowMs;
+        dirty = true;
+        showCalendarNotification(ev, 'Happening Now!');
+        break;
+      }
+    } else if (rem > 0 && nowMin >= (evMin - rem) && nowMin < evMin) {
+      const kPre = `${ev.id}_${todayStr}_pre`;
+      if (!notified[kPre]) {
+        notified[kPre] = nowMs;
+        dirty = true;
+        const left = evMin - nowMin;
+        showCalendarNotification(ev, `Starting in ${left} min`);
+        break;
+      }
+    }
+  }
+
+  if (dirty) {
+    try {
+      const pruned = {};
+      Object.keys(notified).forEach(k => { if (nowMs - notified[k] < 172800000) pruned[k] = notified[k]; });
+      localStorage.setItem('agyCalNotifiedV1', JSON.stringify(pruned));
+    } catch {}
+  }
+}
+setInterval(tickCalendarNotifications, 10000);
 
 saveAndApplyMixer();
 initSequencerUI();
