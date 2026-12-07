@@ -1209,7 +1209,7 @@ namespace AntigravityWorld
                 string sysPrompt = string.Format(
                     "You are {0} (living desktop companion), on your sketchy 3D globe. User's picked interests: {1}. Time: {2}. Mood: {3}. {4}\n" +
                     "Impulse: {5}\nSeed: {6}\n" +
-                    "Speak warmly in 2-4 short sentences! ALWAYS end with <<<ACTION {{\"walkTo\":\"porch|home|desk|easel|music|board|bench|mailbox|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|shocked|music|love\",\"mood\":\"curious|cozy|excited|playful|caring\",\"journalTitle\":\"short title\"}}>>>",
+                    "Speak warmly in 2-4 short sentences! ALWAYS end with <<<ACTION {{\"walkTo\":\"porch|home|desk|music|board|bench|mailbox|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|shocked|music|love\",\"mood\":\"curious|cozy|excited|playful|caring\",\"journalTitle\":\"short title\"}}>>>",
                     chibiName, interestsText, timeCtx, Str(mem, "mood", "curious"), spotifyCtx,
                     triggerReason == "style_self" ? "Go inside cottage (`home`) and style a `newOutfit`!" : spark, seedInfo);
 
@@ -1239,9 +1239,9 @@ namespace AntigravityWorld
             if (liveEasel != null && Bool(liveEasel, "ok"))
             {
                 var eq = EquipWardrobeId(Str(liveEasel, "game") == "TF2" ? "tf2_unusual" : "artist_beret");
-                string txt = "Checked " + Str(liveEasel, "name") + " (" + Str(liveEasel, "game") + "): " + Str(liveEasel, "lowestEur") + " lowest right now! Sketched it on my easel.";
+                string txt = "Checked " + Str(liveEasel, "name") + " (" + Str(liveEasel, "game") + "): " + Str(liveEasel, "lowestEur") + " lowest right now!";
                 SaveJournalEntry("curious", "Checked " + Str(liveEasel, "name"), txt, "markets", seedQuery, txt);
-                return new Dictionary<string, object> { { "ok", true }, { "autonomous", true }, { "mood", "curious" }, { "moodReason", "Checking market" }, { "reply", txt }, { "action", new Dictionary<string, object> { { "walkTo", "easel" }, { "emote", "happy" } } }, { "easelItem", liveEasel }, { "outfitChanged", eq }, { "state", GetStatePayload() } };
+                return new Dictionary<string, object> { { "ok", true }, { "autonomous", true }, { "mood", "curious" }, { "moodReason", "Checking market" }, { "reply", txt }, { "action", new Dictionary<string, object> { { "walkTo", "desk" }, { "emote", "happy" } } }, { "outfitChanged", eq }, { "state", GetStatePayload() } };
             }
             if (!string.IsNullOrEmpty(seedInfo))
             {
@@ -1290,7 +1290,7 @@ namespace AntigravityWorld
                         return new Dictionary<string, object> { { "ok", true }, { "reply", "Checked " + Str(emSum, "email") + ": " + IntVal(emSum, "unreadCount") + " unread & " + IntVal(emSum, "spamCount") + " spam!" }, { "action", new Dictionary<string, object> { { "walkTo", "mailbox" }, { "emote", "happy" }, { "emailRefresh", true } } } };
                 }
                 if (liveItem != null && Bool(liveItem, "ok"))
-                    return new Dictionary<string, object> { { "ok", true }, { "reply", "Painted " + Str(liveItem, "name") + " onto my easel — " + Str(liveItem, "lowestEur") + " lowest!" }, { "action", new Dictionary<string, object> { { "walkTo", "easel" }, { "emote", "happy" } } }, { "easelItem", liveItem } };
+                    return new Dictionary<string, object> { { "ok", true }, { "reply", "Looked up " + Str(liveItem, "name") + " — " + Str(liveItem, "lowestEur") + " lowest!" }, { "action", new Dictionary<string, object> { { "walkTo", "desk" }, { "emote", "happy" } } } };
                 if (Regex.IsMatch(low, @"\b(play|song|music|spotify)\b"))
                     return new Dictionary<string, object> { { "ok", true }, { "reply", "Jamming on the music machine! ♪" }, { "action", new Dictionary<string, object> { { "walkTo", "music" }, { "emote", "music" }, { "playMelody", new[] { 64, 67, 71, 72, 71, 67, 64 } } } } };
                 return new Dictionary<string, object> { { "ok", true }, { "reply", "I'm right here on our 3D globe! Add a free Gemini key or local Ollama server in Brain settings so we can chat freely!" }, { "action", new Dictionary<string, object> { { "walkTo", "porch" }, { "emote", "love" } } } };
@@ -1316,7 +1316,7 @@ namespace AntigravityWorld
             string sysPrompt = string.Format(
                 "You are {0}, warm autonomous 3D globe companion. User interests: {1}. Time: {2}. {3} {4} {5}\nWorld: {6}\n" +
                 "Reply naturally (1-4 short sentences) matching user's language, ALWAYS ending with:\n" +
-                "<<<ACTION {{\"walkTo\":\"porch|home|easel|board|music|desk|mailbox|bench|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|shocked|music|love\",\"mood\":\"curious|cozy|excited|playful|caring\"}}>>>\n" +
+                "<<<ACTION {{\"walkTo\":\"porch|home|board|music|desk|mailbox|bench|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|shocked|music|love\",\"mood\":\"curious|cozy|excited|playful|caring\"}}>>>\n" +
                 "Optional JSON fields: wearOutfit, newOutfit, spotifyPlay, spotifyControl, emailClearSpam, emailTrashUids, emailMarkReadUids, emailReplyDraft, marketLookup, startTicTacToe, ticTacToeMove, playMelody, addTodo, startFocusMinutes, remember, journalTitle.",
                 chibiName, GetInterestsSummary(cfg), DateTime.Now.ToString("HH:mm"), spCtx, emailCtx, mktCtx, worldCtx);
 
