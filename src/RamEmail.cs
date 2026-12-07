@@ -140,15 +140,42 @@ namespace AntigravityWorld
             return new Dictionary<string, object> { { "provider", "custom" }, { "imapHost", "" }, { "imapPort", 993 }, { "smtpHost", "" }, { "smtpPort", 587 } };
         }
 
+        private static string DecodeImapModifiedUtf7(string s)
+        {
+            if (string.IsNullOrEmpty(s) || !s.Contains("&")) return s ?? "";
+            var sb = new StringBuilder();
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] != '&') { sb.Append(s[i]); continue; }
+                int dash = s.IndexOf('-', i + 1);
+                if (dash < 0) { sb.Append(s[i]); continue; }
+                if (dash == i + 1) { sb.Append('&'); i = dash; continue; }
+                string b64 = s.Substring(i + 1, dash - i - 1).Replace(',', '/');
+                int mod = b64.Length % 4;
+                if (mod > 0) b64 += new string('=', 4 - mod);
+                try
+                {
+                    byte[] raw = Convert.FromBase64String(b64);
+                    sb.Append(Encoding.BigEndianUnicode.GetString(raw));
+                    i = dash;
+                }
+                catch { sb.Append('&'); }
+            }
+            return sb.ToString();
+        }
+
         private static string DecodeMimeHeader(string s)
         {
             if (string.IsNullOrEmpty(s)) return "";
             string unfolded = Regex.Replace(s, @"\r?\n[ \t]+", " ");
+            unfolded = Regex.Replace(unfolded, @"\?=\s+=\?", "?==?");
             string res = Regex.Replace(unfolded, @"=\?([^?]+)\?([BQbq])\?([^?]*)\?=", m =>
             {
                 try
                 {
-                    Encoding enc = Encoding.GetEncoding(m.Groups[1].Value);
+                    string cs = m.Groups[1].Value.Trim();
+                    if (string.Equals(cs, "utf8", StringComparison.OrdinalIgnoreCase)) cs = "utf-8";
+                    Encoding enc = Encoding.GetEncoding(cs);
                     string mode = m.Groups[2].Value.ToUpperInvariant();
                     string val = m.Groups[3].Value;
                     if (mode == "B") return enc.GetString(Convert.FromBase64String(val));
@@ -170,18 +197,111 @@ namespace AntigravityWorld
             return Regex.Replace(res, @"\s+", " ").Trim();
         }
 
-        private static string CleanEmailSnippet(string raw)
+        private static Dictionary<string, string> ParseHeadersDict(string rawHdr)
+        {
+            var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrEmpty(rawHdr)) return dict;
+            string unfolded = Regex.Replace(rawHdr.Replace("\r\n", "\n"), @"\n[ \t]+", " ");
+            foreach (string line in unfolded.Split('\n'))
+            {
+                int colon = line.IndexOf(':');
+                if (colon <= 0) continue;
+                string k = line.Substring(0, colon).Trim();
+                string v = line.Substring(colon + 1).Trim();
+                if (!dict.ContainsKey(k)) dict[k] = v;
+            }
+            return dict;
+        }
+
+        private static string DecodeQuotedPrintable(string raw, Encoding enc)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            string joined = Regex.Replace(raw, @"=\r?\n", "");
+            var bytes = new List<byte>(joined.Length);
+            for (int i = 0; i < joined.Length; i++)
+            {
+                if (joined[i] == '=' && i + 2 < joined.Length && Regex.IsMatch(joined.Substring(i + 1, 2), "^[0-9A-Fa-f]{2}$"))
+                {
+                    bytes.Add(Convert.ToByte(joined.Substring(i + 1, 2), 16));
+                    i += 2;
+                }
+                else
+                {
+                    char ch = joined[i];
+                    if (ch < 128) bytes.Add((byte)ch);
+                    else bytes.AddRange(enc.GetBytes(new[] { ch }));
+                }
+            }
+            return enc.GetString(bytes.ToArray());
+        }
+
+        private static string CleanReadableEmailText(string raw, string hdrContentType = "", string hdrCte = "", bool singleLine = true)
         {
             if (string.IsNullOrWhiteSpace(raw)) return "";
-            string txt = Regex.Replace(raw, @"=\r?\n", "");
-            Match mm = Regex.Match(txt, @"^--[^\r\n]+\r?\n.*?\r?\n\r?\n(.*)$", RegexOptions.Singleline);
-            if (mm.Success) txt = mm.Groups[1].Value;
-            txt = Regex.Replace(txt, @"=[0-9A-Fa-f]{2}", m => { try { return ((char)Convert.ToByte(m.Value.Substring(1), 16)).ToString(); } catch { return ""; } });
-            txt = Regex.Replace(txt, @"<(script|style)[^>]*>.*?</\1>", " ", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-            txt = Regex.Replace(txt, @"<[^>]+>", " ");
-            txt = WebUtility.HtmlDecode(txt);
-            txt = Regex.Replace(txt, @"\s+", " ").Trim();
-            return txt.Length > 240 ? (txt.Substring(0, 237) + "...") : txt;
+            string body = raw;
+            string chosenCt = hdrContentType ?? "";
+            string chosenCte = hdrCte ?? "";
+
+            Match bnd = Regex.Match(raw, @"^--([^\r\n\-][^\r\n]*)\r?\n", RegexOptions.Multiline);
+            if (bnd.Success)
+            {
+                string sep = "--" + bnd.Groups[1].Value.Trim();
+                string[] parts = raw.Split(new[] { sep }, StringSplitOptions.RemoveEmptyEntries);
+                string plainPart = "", htmlPart = "", plainCte = "", htmlCte = "";
+                foreach (string p in parts)
+                {
+                    if (p.StartsWith("--")) continue;
+                    int splitIdx = p.IndexOf("\r\n\r\n");
+                    int sepLen = 4;
+                    if (splitIdx < 0) { splitIdx = p.IndexOf("\n\n"); sepLen = 2; }
+                    if (splitIdx < 0) continue;
+                    string pHdr = p.Substring(0, splitIdx);
+                    string pBody = p.Substring(splitIdx + sepLen);
+                    var pMap = ParseHeadersDict(pHdr);
+                    string pCt = pMap.ContainsKey("Content-Type") ? pMap["Content-Type"].ToLowerInvariant() : "";
+                    string pCe = pMap.ContainsKey("Content-Transfer-Encoding") ? pMap["Content-Transfer-Encoding"].ToLowerInvariant() : "";
+                    if (pCt.Contains("text/plain") && string.IsNullOrEmpty(plainPart)) { plainPart = pBody; plainCte = pCe; }
+                    else if (pCt.Contains("text/html") && string.IsNullOrEmpty(htmlPart)) { htmlPart = pBody; htmlCte = pCe; }
+                }
+                if (!string.IsNullOrWhiteSpace(plainPart)) { body = plainPart; chosenCte = plainCte; }
+                else if (!string.IsNullOrWhiteSpace(htmlPart)) { body = htmlPart; chosenCte = htmlCte; chosenCt = "text/html"; }
+            }
+
+            if (chosenCte.ToLowerInvariant().Contains("base64"))
+            {
+                try { body = Encoding.UTF8.GetString(Convert.FromBase64String(Regex.Replace(body, @"\s+", ""))); } catch { }
+            }
+            else if (chosenCte.ToLowerInvariant().Contains("quoted-printable") || Regex.IsMatch(body, @"=[0-9A-Fa-f]{2}|=\r?\n"))
+            {
+                body = DecodeQuotedPrintable(body, Encoding.UTF8);
+            }
+
+            if (chosenCt.ToLowerInvariant().Contains("html") || Regex.IsMatch(body, @"<(html|body|div|table|p|br|span)\b", RegexOptions.IgnoreCase))
+            {
+                body = Regex.Replace(body, @"<!--.*?-->", " ", RegexOptions.Singleline);
+                body = Regex.Replace(body, @"<(head|style|script|title)[^>]*>.*?</\1>", " ", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                body = Regex.Replace(body, @"<(br|hr)\s*/?>", "\n", RegexOptions.IgnoreCase);
+                body = Regex.Replace(body, @"</(p|div|li|tr|h[1-6])>", "\n", RegexOptions.IgnoreCase);
+                body = Regex.Replace(body, @"<[^>]+>", " ");
+                body = WebUtility.HtmlDecode(body);
+            }
+
+            body = Regex.Replace(body, @"[\u034F\u200B-\u200F\uFEFF\u00AD]+", "");
+            body = Regex.Replace(body, @"https?://([^\s/]+)[^\s]*", m =>
+            {
+                string full = m.Value;
+                if (full.Length <= 38) return full;
+                return "[" + m.Groups[1].Value.Replace("www.", "") + " link]";
+            }, RegexOptions.IgnoreCase);
+
+            if (singleLine)
+            {
+                string flat = Regex.Replace(body, @"\s+", " ").Trim();
+                return flat.Length > 210 ? (flat.Substring(0, 207) + "...") : flat;
+            }
+            body = Regex.Replace(body, @"[ \t]+", " ");
+            body = Regex.Replace(body, @"(\r?\n\s*){3,}", "\n\n").Trim();
+            return body.Length > 1800 ? (body.Substring(0, 1797) + "...") : body;
         }
 
         private static bool TestSuspiciousSpam(string from, string subject, string snippet)
@@ -308,8 +428,8 @@ namespace AntigravityWorld
                     string litStr = ReadImapLiteral(sess.Ssl, sess.Buf, litLen);
                     if (cur != null)
                     {
-                        if (ln.Contains("BODY[HEADER")) cur.Header += litStr;
-                        else if (ln.Contains("BODY[TEXT")) cur.Text += litStr;
+                        if (ln.IndexOf("BODY[HEADER", StringComparison.OrdinalIgnoreCase) >= 0) cur.Header += litStr;
+                        else if (ln.IndexOf("BODY[TEXT", StringComparison.OrdinalIgnoreCase) >= 0) cur.Text += litStr;
                     }
                     ln = ReadImapLine(sess.Ssl, sess.Buf);
                     res.Lines.Add(ln);
@@ -442,28 +562,29 @@ namespace AntigravityWorld
                 if (existsCount > 0)
                 {
                     int startSeq = Math.Max(1, existsCount - limit + 1);
-                    var fRes = InvokeImapCmd(sess, "FETCH " + startSeq + ":" + existsCount + " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)] BODY.PEEK[TEXT]<0.1200>)");
+                    var fRes = InvokeImapCmd(sess, "FETCH " + startSeq + ":" + existsCount + " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.16384>)");
                     fRes.Fetches.Reverse();
                     foreach (var f in fRes.Fetches)
                     {
-                        string hdr = f.Header ?? "";
-                        Match fm = Regex.Match(hdr, @"(?im)^From:\s*(.+?)(?=\r?\n[^\s]|\z)", RegexOptions.Singleline);
-                        Match sm = Regex.Match(hdr, @"(?im)^Subject:\s*(.+?)(?=\r?\n[^\s]|\z)", RegexOptions.Singleline);
-                        Match dm = Regex.Match(hdr, @"(?im)^Date:\s*(.+?)(?=\r?\n[^\s]|\z)", RegexOptions.Singleline);
-                        Match mm = Regex.Match(hdr, @"(?im)^Message-ID:\s*(.+?)(?=\r?\n[^\s]|\z)", RegexOptions.Singleline);
-                        string fromDec = DecodeMimeHeader(fm.Success ? fm.Groups[1].Value : "");
-                        string subjDec = DecodeMimeHeader(sm.Success ? sm.Groups[1].Value : "");
+                        var hMap = ParseHeadersDict(f.Header ?? "");
+                        string fromDec = DecodeMimeHeader(hMap.ContainsKey("From") ? hMap["From"] : "");
+                        string subjDec = DecodeMimeHeader(hMap.ContainsKey("Subject") ? hMap["Subject"] : "");
                         if (string.IsNullOrEmpty(subjDec)) subjDec = "(no subject)";
                         Match am = Regex.Match(fromDec, @"<([^>]+)>");
                         string fromEmail = am.Success ? am.Groups[1].Value.Trim() : fromDec;
                         bool unr = !f.Flags.Contains("\\Seen");
                         if (unr) unreadCount++;
-                        string snip = CleanEmailSnippet(f.Text);
+                        string ct = hMap.ContainsKey("Content-Type") ? hMap["Content-Type"] : "";
+                        string cte = hMap.ContainsKey("Content-Transfer-Encoding") ? hMap["Content-Transfer-Encoding"] : "";
+                        string snip = CleanReadableEmailText(f.Text, ct, cte, true);
+                        string fullBody = CleanReadableEmailText(f.Text, ct, cte, false);
+                        string dtStr = hMap.ContainsKey("Date") ? hMap["Date"].Trim() : "";
+                        string msgId = hMap.ContainsKey("Message-ID") ? hMap["Message-ID"].Trim() : "";
                         msgs.Add(new Dictionary<string, object>
                         {
                             { "uid", f.Uid }, { "from", fromDec }, { "fromEmail", fromEmail },
-                            { "subject", subjDec }, { "date", (dm.Success ? dm.Groups[1].Value : "").Trim() },
-                            { "unread", unr }, { "snippet", snip }, { "messageId", (mm.Success ? mm.Groups[1].Value : "").Trim() },
+                            { "subject", subjDec }, { "date", dtStr },
+                            { "unread", unr }, { "snippet", snip }, { "body", fullBody }, { "messageId", msgId },
                             { "suspectedSpam", TestSuspiciousSpam(fromDec, subjDec, snip) }
                         });
                     }
@@ -482,7 +603,10 @@ namespace AntigravityWorld
                     }
                     catch { }
                 }
-                return new Dictionary<string, object> { { "ok", true }, { "email", Str(acct, "email") }, { "provider", Str(acct, "provider") }, { "spamCount", spamCount }, { "spamFolder", folders.Item1.Trim('"') }, { "unreadCount", unreadCount }, { "messages", msgs.ToArray() } };
+                string spamDisp = DecodeImapModifiedUtf7(folders.Item1.Trim('"'));
+                if (spamDisp.StartsWith("[Gmail]/", StringComparison.OrdinalIgnoreCase)) spamDisp = spamDisp.Substring(8) + " (Spam)";
+                else if (string.IsNullOrEmpty(spamDisp)) spamDisp = "Spam";
+                return new Dictionary<string, object> { { "ok", true }, { "email", Str(acct, "email") }, { "provider", Str(acct, "provider") }, { "spamCount", spamCount }, { "spamFolder", spamDisp }, { "unreadCount", unreadCount }, { "messages", msgs.ToArray() } };
             }
             catch (Exception ex) { return new Dictionary<string, object> { { "ok", false }, { "error", ex.Message } }; }
             finally { CloseImapSession(sess); }
