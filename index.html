@@ -916,7 +916,7 @@
   <button class="dock-pill dock-primary" id="btnChannels" onclick="openChannelsModal('games')" title="Open Mini-Games">
     <span>🎮</span><span>Games</span>
   </button>
-  <button class="dock-pill dock-primary" id="btnApps" onclick="openChannelsModal('apps')" title="Open Planet Apps, Journal, Email, Notes, To-Do, Mii Maker, Wardrobe, Weather &amp; Day/Night">
+  <button class="dock-pill dock-primary" id="btnApps" onclick="openChannelsModal('apps')" title="Open Planet Apps, Journal, Email, Notes, To-Do, Timer, Wardrobe, Weather &amp; Day/Night">
     <span>📱</span><span>Apps</span>
   </button>
   <button class="dock-pill dock-primary" id="btnMultiWorld" onclick="openRoomModal()" title="Host or join an 8-player shared globe">
@@ -1383,7 +1383,6 @@
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; align-items:center;">
       <button class="action-btn secondary" onclick="openExternal('https://aistudio.google.com/apikey')">Get Free Key (aistudio.google.com)</button>
       <button class="action-btn secondary" id="btnPinDesktop">Refresh Desktop Icon</button>
-      <button class="action-btn secondary" onclick="closeModals(); openMiiMaker(false);">Customize Wii Mii</button>
       <button class="action-btn secondary" onclick="resetFirstTimeMii()">↺ Replay First-Time Setup</button>
     </div>
     <div style="display:flex; gap:14px; flex-wrap:wrap; margin:6px 0 8px 0;">
@@ -1607,7 +1606,6 @@
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
       <div style="font-size:12.5px; color:var(--ink-soft);">I dress myself by mood &amp; stitch new 3D outfits whenever I'm inspired.</div>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button class="action-btn secondary" onclick="closeModals(); openMiiMaker(false);">Wii Mii Maker</button>
         <button class="action-btn" onclick="closeModals(); triggerAutonomy('style_self')">Style / Invent Outfit</button>
       </div>
     </div>
@@ -1740,12 +1738,6 @@
         <div class="channel-sub">Set custom countdown timers (hours, minutes, seconds) or presets anytime.</div>
       </button>
 
-      <button class="channel-tile" id="btnMiiMaker">
-        <div class="channel-ico" style="background:rgba(76,110,245,0.16);">👤</div>
-        <div class="channel-title"><span>Mii Maker Studio</span></div>
-        <div class="channel-sub">Customize face, hair, interests or switch between saved chibis.</div>
-      </button>
-
       <button class="channel-tile" id="btnChannelsWardrobe" onclick="closeModals(); renderWardrobeModal(); openModal('modalWardrobe');">
         <div class="channel-ico" style="background:rgba(168,85,247,0.16);">👕</div>
         <div class="channel-title"><span>Wardrobe</span></div>
@@ -1767,8 +1759,7 @@
       </button>
     </div>
 
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:14px; padding-top:10px; border-top:1.5px solid var(--ui-border);">
-      <button class="action-btn secondary" id="btnNewChibi">+ Create New Chibi</button>
+    <div style="display:flex; justify-content:flex-end; align-items:center; gap:8px; flex-wrap:wrap; margin-top:14px; padding-top:10px; border-top:1.5px solid var(--ui-border);">
       <button class="action-btn secondary" onclick="closeModals(); resetTicTacToe(false); openModal('modalHouse');">⌂ Peek Inside Cottage</button>
     </div>
   </div>
@@ -4887,7 +4878,7 @@ function switchPlazaTab(tab = 'games') {
   if (hd) hd.textContent = isGames ? '🎮 Mini-Games Plaza' : '📱 Planet Apps';
   if (sub) sub.textContent = isGames
     ? 'Challenge your chibi at Higher or Lower, 3D Tic-Tac-Toe, or 10-tier Chess!'
-    : 'Curiosity Journal, Email, Notes, To-Do List, Mii Maker, Wardrobe, Weather & Day / Night.';
+    : 'Curiosity Journal, Email, Notes, To-Do List, Timer, Wardrobe, Weather & Day / Night.';
 }
 
 function openChannelsModal(tab = 'games') {
@@ -6998,9 +6989,7 @@ async function saveMiiProfile(forceNew = false) {
   }
 }
 
-document.getElementById('btnMiiMaker').onclick = () => { closeModals(); openMiiMaker(false, false); };
 document.getElementById('btnCustomizeMii').onclick = () => openMiiMaker(false, false);
-document.getElementById('btnNewChibi').onclick = () => { closeModals(); startCreateNewChibi(); };
 
 // ==================== PERSONAL EMAIL HUB CONTROLLER ====================
 let emailProviderSel = 'gmail';
