@@ -960,7 +960,7 @@
     <div class="chess-elo-bar">
       <label for="chessBotSelect" style="font-size:13px; font-weight:900;">ELO:</label>
       <select id="chessBotSelect" class="chess-elo-select" onchange="selectChessBot(parseInt(this.value, 10))"></select>
-      <button class="chip" id="chessCamToggleBtn" onclick="chessToggleCamAngle()" title="Switch between angled 3D tabletop view &amp; top-down view">🎥 Top View</button>
+      <button class="chip" id="chessCamToggleBtn" onclick="chessToggleCamAngle()" title="Switch between steep Top-3D chess view &amp; angled Side-3D view">🎥 Side 3D</button>
       <button class="chip" onclick="chessResetCam()" title="Reset 3D camera angle">⟲ Reset View</button>
     </div>
 
@@ -9456,8 +9456,8 @@ const chess3D = {
   initDone: false, ok: false, renderer: null, scene: null, camera: null,
   root: null, squares: [], hiMeshes: [], moveMarkers: [],
   pieceLayer: null, pieceMeshesBySq: new Array(64).fill(null),
-  yaw: 0, targetYaw: 0, pitch: 0.72, targetPitch: 0.72, dist: 12.2, targetDist: 12.2,
-  topMode: false, animMove: null, mats: null, geoms: null,
+  yaw: 0, targetYaw: 0, pitch: 1.26, targetPitch: 1.26, dist: 14.8, targetDist: 14.8,
+  topMode: true, animMove: null, mats: null, geoms: null,
   raycaster: new THREE.Raycaster()
 };
 
@@ -9466,19 +9466,19 @@ function chess3DSetSideAngle(flipped) {
   if (!chess3D.initDone) chess3D.yaw = chess3D.targetYaw;
 }
 function chessResetCam() {
-  chess3D.topMode = false;
-  chess3D.targetPitch = 0.72;
-  chess3D.targetDist = 12.2;
+  chess3D.topMode = true;
+  chess3D.targetPitch = 1.26;
+  chess3D.targetDist = 14.8;
   chess3DSetSideAngle(chessGame.flipped);
   const b = document.getElementById('chessCamToggleBtn');
-  if (b) b.textContent = '🎥 Top View';
+  if (b) b.textContent = '🎥 Side 3D';
 }
 function chessToggleCamAngle() {
   chess3D.topMode = !chess3D.topMode;
-  chess3D.targetPitch = chess3D.topMode ? 1.44 : 0.72;
-  chess3D.targetDist = chess3D.topMode ? 11.4 : 12.2;
+  chess3D.targetPitch = chess3D.topMode ? 1.26 : 0.72;
+  chess3D.targetDist = chess3D.topMode ? 14.8 : 15.2;
   const b = document.getElementById('chessCamToggleBtn');
-  if (b) b.textContent = chess3D.topMode ? '🎥 3D Angle' : '🎥 Top View';
+  if (b) b.textContent = chess3D.topMode ? '🎥 Side 3D' : '🎥 Top View';
 }
 function chess3DTriggerMoveAnim(fromSq, toSq) {
   chess3D.animMove = { fromSq, toSq, t: 0 };
@@ -9721,7 +9721,7 @@ function ensureChess3DStudio() {
     });
     cvs.addEventListener('wheel', (e) => {
       e.preventDefault();
-      chess3D.targetDist = Math.max(8.8, Math.min(17.0, chess3D.targetDist + (e.deltaY > 0 ? 0.75 : -0.75)));
+      chess3D.targetDist = Math.max(9.5, Math.min(19.5, chess3D.targetDist + (e.deltaY > 0 ? 0.75 : -0.75)));
     }, { passive: false });
 
     chess3D.ok = true;
