@@ -651,29 +651,35 @@
     background: rgba(116, 143, 252, 0.24); color: #dbe4ff; border-color: #748ffc;
   }
 
-  /* Chess Mini-Game Modal (10 Chess.com Elo Bots) */
-  .chess-bot-strip {
-    display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px;
+  /* Chess Mini-Game Modal (3D Board + ELO Dropdown) */
+  .chess-elo-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
   }
-  .chess-bot-pill {
-    border: 1.6px solid var(--ui-border); border-radius: 999px;
-    background: var(--paper-card); color: var(--ink);
-    padding: 4px 10px; font-family: inherit; font-size: 11.5px; font-weight: 800;
-    cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
-    transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+  .chess-elo-select {
+    flex: 1; min-width: 220px; padding: 7px 12px;
+    border: 1.8px solid var(--ui-border); border-radius: 11px;
+    background: rgba(255, 255, 255, 0.94); color: #1f2438;
+    font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
   }
-  .chess-bot-pill:hover { transform: translateY(-1px); border-color: var(--accent); }
-  .chess-bot-pill.active {
-    background: linear-gradient(135deg, #4c6ef5 0%, #5c7cfa 100%);
-    color: #fff; border-color: #2f49bd; box-shadow: 0 2px 0 rgba(43, 66, 168, 0.45);
+  body.night .chess-elo-select {
+    background: #1d243b; color: #edf2ff; border-color: rgba(154, 174, 245, 0.35);
   }
   .chess-layout {
     display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start;
   }
-  @media (max-width: 780px) { .chess-layout { grid-template-columns: 1fr; justify-items: center; } }
+  @media (max-width: 820px) { .chess-layout { grid-template-columns: 1fr; justify-items: center; } }
   .chess-board-wrap {
-    position: relative; display: flex; flex-direction: column; gap: 6px; width: min(384px, 76vw);
+    position: relative; display: flex; flex-direction: column; gap: 6px; width: min(440px, 84vw);
   }
+  #chessCanvas3D {
+    width: 100%; height: auto; aspect-ratio: 440 / 390;
+    display: block; border-radius: 14px;
+    border: 2px solid var(--ui-border);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    background: radial-gradient(circle at 50% 35%, #2b344d 0%, #161b29 100%);
+    cursor: grab; touch-action: none;
+  }
+  #chessCanvas3D:active { cursor: grabbing; }
   .chess-cap-bar {
     min-height: 24px; display: flex; align-items: center; justify-content: space-between;
     gap: 8px; padding: 3px 8px; border-radius: 8px;
@@ -935,26 +941,29 @@
   </div>
 </div>
 
-<!-- Chess Modal (10 Chess.com Elo Bots) -->
+<!-- Chess Modal (3D Board + 10 Chess.com Elo Bots) -->
 <div class="modal-backdrop" id="modalChess">
-  <div class="modal" style="width:min(880px, calc(100% - 28px));">
+  <div class="modal" style="width:min(920px, calc(100% - 28px));">
     <h3>
-      <span>♟️ Chess • 10 Elo Bots</span>
+      <span>♟️ 3D Chess • 10 Elo Bots</span>
       <div style="display:flex; align-items:center; gap:8px;">
         <span class="channel-badge" id="chessRecordHdr">W 0 • D 0 • L 0</span>
         <button class="close-btn" onclick="closeModals()">✕</button>
       </div>
     </h3>
-    <div style="font-size:12px; font-weight:700; color:var(--ink-soft); margin-bottom:6px;">
-      Pick a Chess.com Elo rating tier (250 Beginner → 2400+ GM):
+    <div class="chess-elo-bar">
+      <label for="chessBotSelect" style="font-size:13px; font-weight:900;">ELO:</label>
+      <select id="chessBotSelect" class="chess-elo-select" onchange="selectChessBot(parseInt(this.value, 10))"></select>
+      <button class="chip" id="chessCamToggleBtn" onclick="chessToggleCamAngle()" title="Switch between angled 3D tabletop view &amp; top-down view">🎥 Top View</button>
+      <button class="chip" onclick="chessResetCam()" title="Reset 3D camera angle">⟲ Reset View</button>
     </div>
-    <div class="chess-bot-strip" id="chessBotPills"></div>
 
     <div class="chess-layout">
       <div class="chess-board-wrap">
         <div class="chess-cap-bar" id="chessTopCaptures"><span>Bot</span><span></span></div>
         <div style="position:relative;">
-          <div class="chess-board" id="chessBoard"></div>
+          <canvas id="chessCanvas3D" width="440" height="390" title="Click piece/square to move • Drag to rotate 3D board • Scroll to zoom"></canvas>
+          <div class="chess-board" id="chessBoard" style="display:none;"></div>
           <div class="chess-promo-overlay" id="chessPromoOverlay">
             <div style="color:#fff; font-weight:900; font-size:14px;">Choose Promotion Piece</div>
             <div class="chess-promo-choices" id="chessPromoChoices"></div>
@@ -4683,6 +4692,7 @@ function update(dt, nowMs) {
   if (typeof updateCrowdChibis === 'function') updateCrowdChibis(dt, nowMs);
   if (typeof updateRemotePeers === 'function') updateRemotePeers(dt, nowMs);
   if (typeof renderMiiPreviewFrame === 'function') renderMiiPreviewFrame(dt);
+  if (typeof renderChess3DFrame === 'function') renderChess3DFrame(dt);
 }
 
 function drawOverlay() {
@@ -9086,6 +9096,7 @@ function chessSetSide(pref) {
 
 function chessFlip() {
   chessGame.flipped = !chessGame.flipped;
+  chess3DSetSideAngle(chessGame.flipped);
   renderChessAll();
 }
 
@@ -9105,6 +9116,7 @@ function chessNewGame() {
   g.turn = 1; g.castle = 15; g.ep = -1; g.half = 0; g.full = 1; g.wk = 60; g.bk = 4;
   g.playerSide = g.sidePref === 'b' ? -1 : (g.sidePref === 'r' ? (Math.random() < 0.5 ? 1 : -1) : 1);
   g.flipped = g.playerSide === -1;
+  chess3DSetSideAngle(g.flipped);
   g.selectedSq = -1; g.legalFromSel = []; g.lastFrom = -1; g.lastTo = -1;
   g.uciHist = []; g.sanHist = []; g.undoSnapshots = []; g.pendingPromo = null;
   g.posCounts = new Map();
@@ -9153,6 +9165,7 @@ function chessApplyPlayerOrBotMove(mv, legBefore) {
   g.sanHist.push(san);
   g.lastFrom = mv & 63;
   g.lastTo = (mv >> 6) & 63;
+  chess3DTriggerMoveAnim(g.lastFrom, g.lastTo);
   g.selectedSq = -1; g.legalFromSel = [];
   const pk = chessPosKey(g);
   g.posCounts.set(pk, (g.posCounts.get(pk) || 0) + 1);
@@ -9285,11 +9298,15 @@ function renderChessPromo() {
 }
 
 function renderChessBots() {
-  const el = document.getElementById('chessBotPills');
-  if (!el) return;
-  el.innerHTML = CHESS_BOTS.map((b, i) =>
-    `<button class="chess-bot-pill ${i === chessGame.botIdx ? 'active' : ''}" onclick="selectChessBot(${i})" title="${b.name} (${b.elo} Elo) — ${b.title}">${b.ico} ${b.elo}</button>`
-  ).join('');
+  const sel = document.getElementById('chessBotSelect');
+  if (sel) {
+    if (sel.options.length !== CHESS_BOTS.length) {
+      sel.innerHTML = CHESS_BOTS.map((b, i) =>
+        `<option value="${i}">${b.ico} ${b.elo} Elo — ${escapeHtml(b.name)} (${escapeHtml(b.title)})</option>`
+      ).join('');
+    }
+    sel.value = String(chessGame.botIdx);
+  }
   ['W', 'B', 'R'].forEach(k => {
     const btn = document.getElementById('chessSide' + k);
     if (btn) btn.classList.toggle('active', chessGame.sidePref === k.toLowerCase());
@@ -9358,9 +9375,367 @@ function renderChessMoves() {
   el.scrollTop = el.scrollHeight;
 }
 
+// ==================== 3D THREE.JS CHESSBOARD RENDERER & PIECES ====================
+const chess3D = {
+  initDone: false, ok: false, renderer: null, scene: null, camera: null,
+  root: null, squares: [], hiMeshes: [], moveMarkers: [],
+  pieceLayer: null, pieceMeshesBySq: new Array(64).fill(null),
+  yaw: 0, targetYaw: 0, pitch: 0.72, targetPitch: 0.72, dist: 12.2, targetDist: 12.2,
+  topMode: false, animMove: null, mats: null, geoms: null,
+  raycaster: new THREE.Raycaster()
+};
+
+function chess3DSetSideAngle(flipped) {
+  chess3D.targetYaw = flipped ? Math.PI : 0;
+  if (!chess3D.initDone) chess3D.yaw = chess3D.targetYaw;
+}
+function chessResetCam() {
+  chess3D.topMode = false;
+  chess3D.targetPitch = 0.72;
+  chess3D.targetDist = 12.2;
+  chess3DSetSideAngle(chessGame.flipped);
+  const b = document.getElementById('chessCamToggleBtn');
+  if (b) b.textContent = '🎥 Top View';
+}
+function chessToggleCamAngle() {
+  chess3D.topMode = !chess3D.topMode;
+  chess3D.targetPitch = chess3D.topMode ? 1.44 : 0.72;
+  chess3D.targetDist = chess3D.topMode ? 11.4 : 12.2;
+  const b = document.getElementById('chessCamToggleBtn');
+  if (b) b.textContent = chess3D.topMode ? '🎥 3D Angle' : '🎥 Top View';
+}
+function chess3DTriggerMoveAnim(fromSq, toSq) {
+  chess3D.animMove = { fromSq, toSq, t: 0 };
+}
+
+function buildChessGeometriesAndMats() {
+  if (chess3D.geoms) return;
+  const lathe = (pts, seg = 22) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+  const pawnGeo = lathe([[0,0],[0.31,0],[0.31,0.06],[0.26,0.11],[0.22,0.16],[0.15,0.28],[0.11,0.44],[0.18,0.48],[0.12,0.52],[0.17,0.60],[0.15,0.68],[0.08,0.72],[0,0.74]]);
+  const bishopStem = lathe([[0,0],[0.33,0],[0.33,0.06],[0.28,0.12],[0.21,0.18],[0.14,0.38],[0.11,0.58],[0.21,0.63],[0.12,0.68],[0.19,0.82],[0.15,0.95],[0.06,1.02],[0,1.04]]);
+  const rookStem = lathe([[0,0],[0.34,0],[0.34,0.07],[0.29,0.13],[0.23,0.20],[0.19,0.60],[0.25,0.68],[0.25,0.80],[0.19,0.80],[0.19,0.72],[0,0.72]]);
+  const queenStem = lathe([[0,0],[0.36,0],[0.36,0.07],[0.31,0.13],[0.24,0.20],[0.16,0.50],[0.13,0.78],[0.24,0.84],[0.15,0.89],[0.23,1.04],[0.18,1.08],[0.09,1.12],[0,1.14]]);
+  const kingStem = lathe([[0,0],[0.37,0],[0.37,0.07],[0.32,0.14],[0.25,0.21],[0.17,0.54],[0.14,0.84],[0.25,0.90],[0.16,0.96],[0.23,1.10],[0.19,1.14],[0.08,1.16],[0,1.16]]);
+  const knBase = lathe([[0,0],[0.33,0],[0.33,0.06],[0.28,0.12],[0.22,0.18],[0.16,0.25],[0,0.25]]);
+
+  const shp = new THREE.Shape();
+  shp.moveTo(-0.18, 0.22);
+  shp.lineTo(0.20, 0.22);
+  shp.bezierCurveTo(0.24, 0.42, 0.22, 0.66, 0.10, 0.84);
+  shp.lineTo(0.14, 0.96);
+  shp.lineTo(0.03, 0.89);
+  shp.lineTo(-0.04, 0.96);
+  shp.lineTo(-0.08, 0.86);
+  shp.lineTo(-0.25, 0.72);
+  shp.lineTo(-0.22, 0.60);
+  shp.lineTo(-0.04, 0.64);
+  shp.bezierCurveTo(0.02, 0.50, -0.10, 0.38, -0.18, 0.22);
+  const knHead = new THREE.ExtrudeGeometry(shp, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 2 });
+  knHead.translate(0, 0, -0.09);
+
+  chess3D.geoms = {
+    pawn: pawnGeo, bishop: bishopStem, rook: rookStem, queen: queenStem, king: kingStem,
+    knBase, knHead,
+    finial: new THREE.SphereGeometry(0.065, 14, 10),
+    turretTooth: new THREE.BoxGeometry(0.10, 0.11, 0.09),
+    pearl: new THREE.SphereGeometry(0.045, 10, 8),
+    crossV: new THREE.BoxGeometry(0.06, 0.22, 0.06),
+    crossH: new THREE.BoxGeometry(0.17, 0.055, 0.06)
+  };
+  chess3D.mats = {
+    white: new THREE.MeshStandardMaterial({ color: 0xfbf7ee, roughness: 0.28, metalness: 0.06 }),
+    black: new THREE.MeshStandardMaterial({ color: 0x282d39, roughness: 0.34, metalness: 0.14 }),
+    lightSq: new THREE.MeshStandardMaterial({ color: 0xeeeed2, roughness: 0.68, metalness: 0.02 }),
+    darkSq: new THREE.MeshStandardMaterial({ color: 0x769656, roughness: 0.68, metalness: 0.02 }),
+    woodFrame: new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.52, metalness: 0.08 }),
+    woodTrim: new THREE.MeshStandardMaterial({ color: 0x3b2415, roughness: 0.60, metalness: 0.06 }),
+    dotMat: new THREE.MeshBasicMaterial({ color: 0x161c2a, transparent: true, opacity: 0.45 }),
+    ringMat: new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.78 }),
+    selMat: new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.55 }),
+    lastMat: new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45 }),
+    chkMat: new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.72 })
+  };
+}
+
+function makeChess3DPieceMesh(pieceVal, sq) {
+  buildChessGeometriesAndMats();
+  const side = pieceVal > 0 ? 1 : -1;
+  const t = Math.abs(pieceVal);
+  const mat = side === 1 ? chess3D.mats.white : chess3D.mats.black;
+  const g = new THREE.Group();
+  const gg = chess3D.geoms;
+
+  const addM = (geo, px = 0, py = 0, pz = 0, ry = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(px, py, pz);
+    m.rotation.y = ry;
+    m.castShadow = true; m.receiveShadow = true;
+    m.userData.sq = sq;
+    g.add(m);
+    return m;
+  };
+  if (t === 1) addM(gg.pawn);
+  else if (t === 2) {
+    addM(gg.knBase);
+    addM(gg.knHead, 0, 0, 0, side === 1 ? -Math.PI / 2 : Math.PI / 2);
+  } else if (t === 3) {
+    addM(gg.bishop);
+    addM(gg.finial, 0, 1.07, 0);
+  } else if (t === 4) {
+    addM(gg.rook);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      addM(gg.turretTooth, Math.cos(a) * 0.19, 0.84, Math.sin(a) * 0.19, -a);
+    }
+  } else if (t === 5) {
+    addM(gg.queen);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      addM(gg.pearl, Math.cos(a) * 0.21, 1.09, Math.sin(a) * 0.21);
+    }
+    addM(gg.finial, 0, 1.18, 0);
+  } else if (t === 6) {
+    addM(gg.king);
+    addM(gg.crossV, 0, 1.27, 0);
+    addM(gg.crossH, 0, 1.30, 0);
+  }
+  const r = sq >> 3, c = sq & 7;
+  g.position.set(c - 3.5, 0.16, r - 3.5);
+  g.userData.sq = sq;
+  return g;
+}
+
+function makeChessRimLabelTex(txt) {
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 64;
+  const cx = cv.getContext('2d');
+  cx.clearRect(0, 0, 64, 64);
+  cx.fillStyle = '#e7d5bc';
+  cx.font = 'bold 34px "Segoe UI", sans-serif';
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillText(txt, 32, 32);
+  const tx = new THREE.CanvasTexture(cv);
+  tx.needsUpdate = true;
+  return tx;
+}
+
+function ensureChess3DStudio() {
+  if (chess3D.initDone) return chess3D.ok;
+  chess3D.initDone = true;
+  const cvs = document.getElementById('chessCanvas3D');
+  if (!cvs || !window.THREE) { chess3D.ok = false; return false; }
+  try {
+    buildChessGeometriesAndMats();
+    const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(cvs.width, cvs.height, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const sc = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(36, cvs.width / cvs.height, 0.1, 60);
+
+    sc.add(new THREE.HemisphereLight(0xfffdf8, 0x3b4856, 1.05));
+    const keyL = new THREE.DirectionalLight(0xfff8ed, 1.18);
+    keyL.position.set(5.5, 11.5, 6.5);
+    keyL.castShadow = true;
+    keyL.shadow.mapSize.width = 1024; keyL.shadow.mapSize.height = 1024;
+    keyL.shadow.camera.near = 2; keyL.shadow.camera.far = 26;
+    keyL.shadow.camera.left = -6; keyL.shadow.camera.right = 6;
+    keyL.shadow.camera.top = 6; keyL.shadow.camera.bottom = -6;
+    sc.add(keyL);
+    const rimL = new THREE.DirectionalLight(0xc7ddff, 0.58);
+    rimL.position.set(-6, 7, -6.5);
+    sc.add(rimL);
+
+    const root = new THREE.Group();
+    sc.add(root);
+
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.20, 9.2), chess3D.mats.woodTrim);
+    trim.position.y = -0.10; trim.receiveShadow = true;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.28, 8.8), chess3D.mats.woodFrame);
+    frame.position.y = 0.01; frame.receiveShadow = true;
+    root.add(trim, frame);
+
+    const sqGeo = new THREE.BoxGeometry(0.995, 0.16, 0.995);
+    const padGeo = new THREE.PlaneGeometry(0.96, 0.96);
+    const dotGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.03, 20);
+    const ringGeo = new THREE.TorusGeometry(0.38, 0.055, 10, 28);
+
+    chess3D.squares = []; chess3D.hiMeshes = []; chess3D.moveMarkers = [];
+    for (let sq = 0; sq < 64; sq++) {
+      const r = sq >> 3, c = sq & 7;
+      const light = ((r + c) & 1) === 0;
+      const tile = new THREE.Mesh(sqGeo, light ? chess3D.mats.lightSq : chess3D.mats.darkSq);
+      tile.position.set(c - 3.5, 0.08, r - 3.5);
+      tile.receiveShadow = true;
+      tile.userData.sq = sq;
+      root.add(tile);
+      chess3D.squares.push(tile);
+
+      const hi = new THREE.Mesh(padGeo, chess3D.mats.selMat);
+      hi.rotation.x = -Math.PI / 2;
+      hi.position.set(c - 3.5, 0.163, r - 3.5);
+      hi.visible = false; hi.userData.sq = sq;
+      root.add(hi);
+      chess3D.hiMeshes.push(hi);
+
+      const dot = new THREE.Mesh(dotGeo, chess3D.mats.dotMat);
+      dot.position.set(c - 3.5, 0.18, r - 3.5);
+      dot.visible = false; dot.userData.sq = sq;
+      const ring = new THREE.Mesh(ringGeo, chess3D.mats.ringMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(c - 3.5, 0.18, r - 3.5);
+      ring.visible = false; ring.userData.sq = sq;
+      root.add(dot, ring);
+      chess3D.moveMarkers.push({ dot, ring });
+    }
+
+    const lblGeo = new THREE.PlaneGeometry(0.36, 0.36);
+    for (let i = 0; i < 8; i++) {
+      const fMat = new THREE.MeshBasicMaterial({ map: makeChessRimLabelTex('abcdefgh'[i]), transparent: true });
+      const fm1 = new THREE.Mesh(lblGeo, fMat); fm1.rotation.x = -Math.PI / 2; fm1.position.set(i - 3.5, 0.156, 4.21);
+      const fm2 = new THREE.Mesh(lblGeo, fMat); fm2.rotation.x = -Math.PI / 2; fm2.rotation.z = Math.PI; fm2.position.set(i - 3.5, 0.156, -4.21);
+      const rMat = new THREE.MeshBasicMaterial({ map: makeChessRimLabelTex(String(8 - i)), transparent: true });
+      const rm1 = new THREE.Mesh(lblGeo, rMat); rm1.rotation.x = -Math.PI / 2; rm1.position.set(-4.21, 0.156, i - 3.5);
+      const rm2 = new THREE.Mesh(lblGeo, rMat); rm2.rotation.x = -Math.PI / 2; rm2.rotation.z = Math.PI; rm2.position.set(4.21, 0.156, i - 3.5);
+      root.add(fm1, fm2, rm1, rm2);
+    }
+
+    const pieceLayer = new THREE.Group();
+    root.add(pieceLayer);
+    chess3D.pieceLayer = pieceLayer;
+    chess3D.renderer = renderer; chess3D.scene = sc; chess3D.camera = cam; chess3D.root = root;
+
+    let dragging = false, moved = 0, downX = 0, downY = 0;
+    cvs.addEventListener('pointerdown', (e) => {
+      dragging = true; moved = 0; downX = e.clientX; downY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - downX, dy = e.clientY - downY;
+      moved += Math.abs(dx) + Math.abs(dy);
+      downX = e.clientX; downY = e.clientY;
+      chess3D.targetYaw -= dx * 0.008;
+      chess3D.targetPitch = Math.max(0.28, Math.min(1.48, chess3D.targetPitch + dy * 0.007));
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (!dragging) return;
+      dragging = false;
+      if (moved <= 6) {
+        const rect = cvs.getBoundingClientRect();
+        if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+          const ndc = new THREE.Vector2(
+            ((e.clientX - rect.left) / rect.width) * 2 - 1,
+            -((e.clientY - rect.top) / rect.height) * 2 + 1
+          );
+          chess3D.raycaster.setFromCamera(ndc, chess3D.camera);
+          const targets = chess3D.squares.concat(chess3D.pieceLayer.children);
+          const hits = chess3D.raycaster.intersectObjects(targets, true);
+          for (let i = 0; i < hits.length; i++) {
+            let obj = hits[i].object;
+            while (obj && obj.userData.sq === undefined) obj = obj.parent;
+            if (obj && typeof obj.userData.sq === 'number') {
+              chessOnSquareClick(obj.userData.sq);
+              break;
+            }
+          }
+        }
+      }
+    });
+    cvs.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      chess3D.targetDist = Math.max(8.8, Math.min(17.0, chess3D.targetDist + (e.deltaY > 0 ? 0.75 : -0.75)));
+    }, { passive: false });
+
+    chess3D.ok = true;
+    return true;
+  } catch (err) {
+    chess3D.ok = false;
+    const c3d = document.getElementById('chessCanvas3D');
+    const c2d = document.getElementById('chessBoard');
+    if (c3d) c3d.style.display = 'none';
+    if (c2d) c2d.style.display = 'grid';
+    return false;
+  }
+}
+
+function renderChess3DBoardState() {
+  if (!ensureChess3DStudio()) return;
+  const g = chessGame;
+  while (chess3D.pieceLayer.children.length > 0) {
+    chess3D.pieceLayer.remove(chess3D.pieceLayer.children[0]);
+  }
+  chess3D.pieceMeshesBySq.fill(null);
+  for (let sq = 0; sq < 64; sq++) {
+    const p = g.board[sq];
+    if (p !== 0) {
+      const pm = makeChess3DPieceMesh(p, sq);
+      chess3D.pieceLayer.add(pm);
+      chess3D.pieceMeshesBySq[sq] = pm;
+    }
+  }
+  const chkSq = chessInCheck(g, g.turn) ? (g.turn === 1 ? g.wk : g.bk) : -1;
+  const targets = new Map();
+  g.legalFromSel.forEach(m => targets.set((m >> 6) & 63, m));
+
+  for (let sq = 0; sq < 64; sq++) {
+    const hi = chess3D.hiMeshes[sq];
+    if (sq === chkSq) { hi.material = chess3D.mats.chkMat; hi.visible = true; }
+    else if (sq === g.selectedSq) { hi.material = chess3D.mats.selMat; hi.visible = true; }
+    else if (sq === g.lastFrom || sq === g.lastTo) { hi.material = chess3D.mats.lastMat; hi.visible = true; }
+    else { hi.visible = false; }
+
+    const mk = chess3D.moveMarkers[sq];
+    if (targets.has(sq)) {
+      const mv = targets.get(sq);
+      const isCap = g.board[sq] !== 0 || (((mv >> 15) & 7) === 1);
+      mk.dot.visible = !isCap;
+      mk.ring.visible = isCap;
+    } else {
+      mk.dot.visible = false; mk.ring.visible = false;
+    }
+  }
+}
+
+function renderChess3DFrame(dt) {
+  const modal = document.getElementById('modalChess');
+  if (!modal || !modal.classList.contains('open')) return;
+  if (!ensureChess3DStudio()) return;
+
+  const sp = Math.min(1, dt * 8.5);
+  let dYaw = chess3D.targetYaw - chess3D.yaw;
+  while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+  while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+  chess3D.yaw += dYaw * sp;
+  chess3D.pitch += (chess3D.targetPitch - chess3D.pitch) * sp;
+  chess3D.dist += (chess3D.targetDist - chess3D.dist) * sp;
+
+  const rXZ = Math.cos(chess3D.pitch) * chess3D.dist;
+  const cy = Math.sin(chess3D.pitch) * chess3D.dist;
+  chess3D.camera.position.set(Math.sin(chess3D.yaw) * rXZ, cy, Math.cos(chess3D.yaw) * rXZ);
+  chess3D.camera.lookAt(0, 0.25, 0);
+
+  if (chess3D.animMove) {
+    const am = chess3D.animMove;
+    am.t = Math.min(1, am.t + dt / 0.22);
+    const pm = chess3D.pieceMeshesBySq[am.toSq];
+    if (pm) {
+      const fr = am.fromSq >> 3, fc = am.fromSq & 7;
+      const tr = am.toSq >> 3, tc = am.toSq & 7;
+      const e = 1 - Math.pow(1 - am.t, 3);
+      pm.position.set((fc + (tc - fc) * e) - 3.5, 0.16 + Math.sin(am.t * Math.PI) * 0.65, (fr + (tr - fr) * e) - 3.5);
+    }
+    if (am.t >= 1) chess3D.animMove = null;
+  }
+
+  chess3D.renderer.render(chess3D.scene, chess3D.camera);
+}
+
 function renderChessBoard() {
+  renderChess3DBoardState();
   const el = document.getElementById('chessBoard');
-  if (!el) return;
+  if (!el || chess3D.ok) return;
   const g = chessGame;
   const targets = new Map();
   g.legalFromSel.forEach(m => targets.set((m >> 6) & 63, m));
