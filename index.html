@@ -897,14 +897,8 @@
     <span id="moodIcon">·</span>
     <span id="moodLabel">Curious</span>
   </button>
-  <button class="pill" id="btnRoom" onclick="openRoomModal()" title="8-Player Shared Worlds">
-    🌐 <span id="roomHudText">Solo</span>
-  </button>
   <button class="pill" id="btnFocus" title="Open Custom Timer &amp; Tasks">
     ⏱ <span id="focusHudText">Timer</span>
-  </button>
-  <button class="pill" id="btnCompact" onclick="toggleCompactMode()" title="Toggle Compact Desktop Widget Mode">
-    ◱ Compact
   </button>
   <button class="pill" id="btnNowPlaying" style="display:none;" title="Click to open Spotify & Music Machine">
     ♪ <span id="nowPlayingText"></span>
@@ -8664,22 +8658,7 @@ function renderRoomModalLists() {
   }
 }
 
-function toggleCompactMode(forceVal) {
-  const next = (typeof forceVal === 'boolean') ? forceVal : !document.body.classList.contains('compact');
-  document.body.classList.toggle('compact', next);
-  try { localStorage.setItem('agy_compact', next ? '1' : '0'); } catch(e) {}
-  const btn = document.getElementById('btnCompact');
-  if (btn) btn.textContent = next ? '◱ Full' : '◱ Compact';
-  try {
-    if (next) {
-      if (!window._preCompactSize) window._preCompactSize = { w: window.outerWidth || 1100, h: window.outerHeight || 760 };
-      window.resizeTo(460, 500);
-    } else if (window._preCompactSize) {
-      window.resizeTo(window._preCompactSize.w, window._preCompactSize.h);
-    }
-  } catch(e) {}
-}
-try { if (localStorage.getItem('agy_compact') === '1') toggleCompactMode(true); } catch(e) {}
+try { localStorage.removeItem('agy_compact'); document.body.classList.remove('compact'); } catch(e) {}
 
 // ==================== LIVE CORNER CLOCK, DATE & TIMEZONE ====================
 let clockTzPref = 'auto';
