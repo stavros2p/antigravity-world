@@ -980,31 +980,6 @@
   </div>
 </div>
 
-<!-- Market Modal -->
-<div class="modal-backdrop" id="modalMarket">
-  <div class="modal">
-    <h3><span>Market Scanner &amp; 3D Easel</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
-    <div style="font-size:12.5px; color:var(--ink-soft);">Live EUR prices from Steam Market (TF2 &amp; CS2) &amp; Cardmarket/TCGdex (Pokémon) — painted onto the 3D easel.</div>
-    <div class="field-row">
-      <select id="mktGame" style="max-width:125px;">
-        <option value="tf2">TF2</option>
-        <option value="cs2">CS2</option>
-        <option value="pokemon">Pokémon</option>
-      </select>
-      <input id="mktQuery" type="text" placeholder="Mann Co. Key, AK-47 Redline, Mewtwo ex..." />
-      <button class="action-btn" onclick="doMarketSearch()">Check</button>
-    </div>
-    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-      <button class="chip" onclick="quickMkt('tf2','Mann Co. Supply Crate Key')">TF2 Key</button>
-      <button class="chip" onclick="quickMkt('tf2','Earbuds')">TF2 Earbuds</button>
-      <button class="chip" onclick="quickMkt('cs2','AK-47 | Redline (Field-Tested)')">AK Redline</button>
-      <button class="chip" onclick="quickMkt('cs2','Desert Eagle | Printstream (Field-Tested)')">Printstream</button>
-      <button class="chip" onclick="quickMkt('pokemon','Mega Charizard X ex 023')">Mega Charizard 023</button>
-    </div>
-    <div id="mktResult"></div>
-  </div>
-</div>
-
 <!-- Chess Modal (3D Board + 10 Elo Bots Inspired by Chess.com) -->
 <div class="modal-backdrop" id="modalChess">
   <div class="modal" style="width:min(920px, calc(100% - 28px));">
@@ -1785,17 +1760,7 @@ const state = {
     journal: [],
     score: { player: 0, ai: 0, draws: 0, hlStreak: 0, hlBest: 0 }
   },
-  chatHistory: [],
-  easelItem: {
-    name: "Mewtwo ex #151/128",
-    game: "Pokémon",
-    subtitle: "30th Celebration",
-    lowestEur: "€33.99",
-    trendEur: "€35.50",
-    imageUrl: "https://tcgplayer-cdn.tcgplayer.com/product/717603_in_400x400.jpg",
-    marketUrl: "https://www.cardmarket.com/en/Pokemon"
-  },
-  easelImageObj: null
+  chatHistory: []
 };
 window.tttHard = true;
 
@@ -1845,12 +1810,6 @@ const PLACES = {
     name: "the tic-tac-toe grid",
     activity: "watching the 3d tic-tac-toe grid from the sideline",
     foundGreeting: "psst... click a square on the ground! i'm standing right beside the grid ready for your move."
-  },
-  easel: {
-    lat: 4, lon: 44, lookLat: 5, lookLon: 53,
-    name: "her market easel",
-    activity: "sketching cards & skins at her easel",
-    foundGreeting: "oh hey! look at my easel—i was just admiring the artwork on here."
   },
   desk: {
     lat: 33, lon: 24, lookLat: 39, lookLon: 28,
@@ -2520,79 +2479,6 @@ function rebuildTTTPieces3D() {
 }
 
 // ==================== 4. ALL LANDMARKS AROUND THE 360° GLOBE ====================
-
-// 4A. 3D Wooden A-Frame Easel
-const easelCanvas2D = document.createElement('canvas');
-easelCanvas2D.width = 512; easelCanvas2D.height = 512;
-const easelCtx = easelCanvas2D.getContext('2d');
-const easelTex = new THREE.CanvasTexture(easelCanvas2D);
-if ('colorSpace' in easelTex && THREE.SRGBColorSpace) easelTex.colorSpace = THREE.SRGBColorSpace;
-
-function updateEaselTexture() {
-  const bg = state.night ? '#22202c' : '#faf9f5';
-  const ink = state.night ? '#eeede8' : '#19181d';
-  easelCtx.fillStyle = bg;
-  easelCtx.fillRect(0, 0, 512, 512);
-  easelCtx.strokeStyle = ink;
-  easelCtx.lineWidth = 8;
-  easelCtx.strokeRect(14, 14, 484, 484);
-
-  const item = state.easelItem;
-  if (item) {
-    let drewImg = false;
-    if (state.easelImageObj && state.easelImageObj.complete && state.easelImageObj.naturalWidth > 0) {
-      try {
-        const iw = state.easelImageObj.naturalWidth, ih = state.easelImageObj.naturalHeight;
-        const maxBox = 285;
-        const scale = Math.min(maxBox / iw, maxBox / ih);
-        const dw = iw * scale, dh = ih * scale;
-        easelCtx.drawImage(state.easelImageObj, 256 - dw / 2, 185 - dh / 2, dw, dh);
-        drewImg = true;
-      } catch (e) { drewImg = false; }
-    }
-    if (!drewImg) {
-      easelCtx.strokeStyle = ink; easelCtx.lineWidth = 7;
-      easelCtx.beginPath(); easelCtx.arc(256, 175, 92, 0, Math.PI * 2); easelCtx.stroke();
-      easelCtx.beginPath(); easelCtx.arc(256, 165, 92, Math.PI * 1.05, Math.PI * 1.95); easelCtx.stroke();
-      easelCtx.fillStyle = ink;
-      easelCtx.beginPath(); easelCtx.ellipse(224, 182, 9, 14, 0, 0, Math.PI * 2); easelCtx.fill();
-      easelCtx.beginPath(); easelCtx.ellipse(288, 182, 9, 14, 0, 0, Math.PI * 2); easelCtx.fill();
-      easelCtx.beginPath(); easelCtx.arc(256, 208, 18, 0.1 * Math.PI, 0.9 * Math.PI); easelCtx.stroke();
-    }
-    easelCtx.fillStyle = ink;
-    easelCtx.textAlign = 'center';
-    easelCtx.font = 'bold 26px "Courier New", monospace';
-    const shortName = item.name.length > 26 ? item.name.slice(0, 24) + '..' : item.name;
-    easelCtx.fillText(shortName, 256, 385);
-    if (item.subtitle || item.game) {
-      easelCtx.fillStyle = state.night ? '#a9a5b5' : '#65626d';
-      easelCtx.font = 'bold 20px "Courier New", monospace';
-      easelCtx.fillText((item.subtitle || item.game || '').slice(0, 30), 256, 418);
-    }
-    easelCtx.fillStyle = state.night ? '#6be09b' : '#256d49';
-    easelCtx.font = 'bold 36px "Courier New", monospace';
-    easelCtx.fillText(item.lowestEur || '', 256, 468);
-  }
-  try { easelTex.needsUpdate = true; } catch(e) {}
-}
-
-(function buildEasel3D() {
-  const g = new THREE.Group();
-  addGroundShadow(g, 0.55, 0.42);
-  const legL = makeToonBox(0.06, 1.72, 0.06, woodMat); legL.position.set(-0.22, 0.82, 0.08); legL.rotation.z = -0.14; legL.rotation.x = -0.08;
-  const legR = makeToonBox(0.06, 1.72, 0.06, woodMat); legR.position.set(0.22, 0.82, 0.08); legR.rotation.z = 0.14; legR.rotation.x = -0.08;
-  const legB = makeToonBox(0.06, 1.64, 0.06, woodMat); legB.position.set(0, 0.78, -0.26); legB.rotation.x = 0.28;
-  const shelf = makeToonBox(1.04, 0.06, 0.12, woodDarkMat); shelf.position.set(0, 0.58, 0.15); shelf.rotation.x = -0.09;
-  const boardMesh = makeToonBox(0.96, 0.92, 0.05, woodMat); boardMesh.position.set(0, 1.06, 0.10); boardMesh.rotation.x = -0.09;
-  const artPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.89, 0.85), new THREE.MeshBasicMaterial({ map: easelTex }));
-  artPlane.position.set(0, 0, 0.029);
-  boardMesh.add(artPlane);
-  g.add(legL, legR, legB, shelf, boardMesh);
-  placeOnLatLon(g, 5, 53, -0.35, -0.02);
-  tagInteractable(g, { station: 'easel', label: 'market & album easel' });
-  scene.add(g);
-  updateEaselTexture();
-})();
 
 // 4C. 3D Arched Mailbox + Stepping-Stone Path from House
 (function buildMailboxAndPath3D() {
@@ -3979,7 +3865,6 @@ function syncThemeTo3D() {
     shadowDiscMat.opacity = 0.12;
   }
   syncOutfitTo3D();
-  updateEaselTexture();
   drawLaptopScreen(state.isExploring);
 }
 
@@ -4025,7 +3910,7 @@ function sendAgyInsideHome() {
 
 function sendAgyRandomPlace() {
   closeModals();
-  const keys = ['pond', 'campfire', 'observatory', 'picnic', 'bench', 'garden', 'music', 'desk', 'easel'];
+  const keys = ['pond', 'campfire', 'observatory', 'picnic', 'bench', 'garden', 'music', 'desk'];
   const pick = keys[Math.floor(Math.random() * keys.length)];
   walkAgyTo(pick, 'happy');
   toast(`${getChibiName()} started walking around the globe toward ${PLACES[pick].name}!`);
@@ -4317,7 +4202,6 @@ function handle3DWorldClick(mx, my) {
     if (ud.station === 'wardrobe') { renderWardrobeModal(); openModal('modalWardrobe'); return; }
     if (ud.station === 'desk') { triggerAutonomy('clicked_desk'); return; }
     if (ud.station === 'music') { openModal('modalMusic'); return; }
-    if (ud.station === 'easel') { openModal('modalMarket'); renderMarketCardInModal(state.easelItem); return; }
     if (ud.station === 'mailbox') { openMailboxModal('email'); return; }
     if (ud.station === 'pond' || ud.station === 'campfire' || ud.station === 'observatory' || ud.station === 'picnic' || ud.station === 'bench' || ud.station === 'garden') {
       const pKey = ud.station;
@@ -4449,11 +4333,7 @@ async function triggerAutonomy(reason = 'timer') {
       if (res.mood) updateMoodUI(res.mood, res.moodReason || '');
       agy.topCaption = res.moodReason || '';
       if (res.outfitChanged) {
-        changeOutfitInsideHouse(res.outfitChanged, act.emote || 'love', res.easelItem ? 'easel' : (act.walkTo || 'porch'));
-        if (res.easelItem) setEaselItem(res.easelItem);
-      } else if (res.easelItem) {
-        setEaselItem(res.easelItem);
-        walkAgyTo('easel', act.emote || 'happy');
+        changeOutfitInsideHouse(res.outfitChanged, act.emote || 'love', act.walkTo || 'porch');
       } else {
         walkAgyTo(act.walkTo || 'porch', act.emote || 'happy');
       }
@@ -4742,7 +4622,7 @@ function update(dt, nowMs) {
     if (angleToTarget < 0.02 && agy.bubbleTimer <= 0 && !state.isExploring) {
       const humanPlaces = [
         'porch', 'home', 'pond', 'campfire', 'observatory', 'picnic',
-        'garden', 'bench', 'desk', 'easel', 'music', 'mailbox', 'board'
+        'garden', 'bench', 'desk', 'music', 'mailbox', 'board'
       ];
       const pick = humanPlaces[Math.floor(Math.random() * humanPlaces.length)];
       const pl = PLACES[pick];
@@ -5054,62 +4934,10 @@ function updateMoodUI(mood, reason) {
   syncOutfitTo3D();
 }
 
-function setEaselItem(item) {
-  if (!item || !item.name) return;
-  state.easelItem = item;
-  state.easelImageObj = null;
-  updateEaselTexture();
-  if (item.imageUrl && String(item.imageUrl).toLowerCase().startsWith('http')) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => { state.easelImageObj = img; updateEaselTexture(); };
-    img.onerror = () => {
-      const direct = new Image();
-      direct.crossOrigin = 'anonymous';
-      direct.onload = () => { state.easelImageObj = direct; updateEaselTexture(); };
-      direct.src = item.imageUrl;
-    };
-    img.src = '/api/img?url=' + encodeURIComponent(item.imageUrl);
-  }
-}
-
 function proxImg(url) {
   const u = String(url || '');
   return u.toLowerCase().startsWith('https://') ? ('/api/img?url=' + encodeURIComponent(u)) : u;
 }
-
-function renderMarketCardInModal(item) {
-  const box = document.getElementById('mktResult');
-  if (!item || !item.name) { box.innerHTML = ''; return; }
-  box.innerHTML = `
-    <div class="market-card">
-      ${item.imageUrl ? `<img src="${proxImg(item.imageUrl)}" data-orig="${escapeHtml(item.imageUrl)}" onerror="if(!this.dataset.raw&&this.dataset.orig){this.dataset.raw='1';this.src=this.dataset.orig;}" alt="${escapeHtml(item.name)}" />` : `<div class="card-placeholder">no picture found for this one yet</div>`}
-      <div style="flex:1;">
-        <div style="font-weight:900; font-size:14.5px;">${escapeHtml(item.name)}</div>
-        <div style="font-size:11.5px; color:var(--ink-soft); margin-bottom:5px;">${escapeHtml(item.subtitle || item.game || '')} ${item.volume ? '• ' + escapeHtml(item.volume) : ''}</div>
-        <div class="price-big">low: ${escapeHtml(item.lowestEur || 'N/A')} <span style="font-size:12.5px; font-weight:700; color:var(--ink-soft); margin-left:8px;">trend: ${escapeHtml(item.trendEur || 'N/A')}</span></div>
-        ${item.marketUrl ? `<button class="chip" style="margin-top:7px;" onclick="openExternal('${item.marketUrl.split("'").join("\\'")}')">Open Listing</button>` : ''}
-      </div>
-    </div>`;
-}
-
-async function doMarketSearch() {
-  const game = document.getElementById('mktGame').value;
-  const q = document.getElementById('mktQuery').value.trim();
-  if (!q) return;
-  document.getElementById('mktResult').innerHTML = '<div style="padding:10px;">Fetching live price...</div>';
-  const res = await fetch(`/api/market?game=${encodeURIComponent(game)}&q=${encodeURIComponent(q)}`).then(r => r.json());
-  if (!res.ok) {
-    document.getElementById('mktResult').innerHTML = `<div style="padding:10px; color:var(--accent-warm);">${escapeHtml(res.error || 'Not found')}</div>`;
-    return;
-  }
-  setEaselItem(res); renderMarketCardInModal(res);
-  walkAgyTo('easel', 'happy');
-  flyCameraToPlace('easel');
-  setBubble(`${res.name}: low ${res.lowestEur} (trend ${res.trendEur}). Painted it on my 3D easel.`, 'happy', 9);
-}
-
-function quickMkt(game, q) { document.getElementById('mktGame').value = game; document.getElementById('mktQuery').value = q; doMarketSearch(); }
 
 let currentHLPair = null;
 let currentHLGenre = 'mix';
@@ -5303,7 +5131,7 @@ function guessHL(choice) {
       </div>`;
   }
   document.getElementById('hlRightAction').innerHTML = `<div class="price-big" style="color:${correct ? '#256d49' : '#d95d7a'};">${correct ? 'Correct:' : 'Wrong:'} ${escapeHtml(dispB)}</div>`;
-  updateScoreUI(); persistMemories(); setEaselItem(b);
+  updateScoreUI(); persistMemories();
 }
 
 document.getElementById('chatForm').onsubmit = async (e) => {
@@ -5349,7 +5177,6 @@ async function sendChatMessage(msg) {
           currentActivity: pl ? pl.activity : 'walking around her globe',
           ticTacToeBoard: ttt.board,
           ticTacToeTurn: ttt.turn,
-          easelItem: state.easelItem ? state.easelItem.name : null,
           mood: state.memories.mood,
           score: state.memories.score
         }
@@ -5370,13 +5197,8 @@ async function sendChatMessage(msg) {
     if (res.state) applyState(res.state);
     if (res.mood || act.mood) updateMoodUI(res.mood || act.mood, act.journalTitle || '');
     if (res.outfitChanged) {
-      changeOutfitInsideHouse(res.outfitChanged, act.emote || 'love', res.easelItem ? 'easel' : (act.walkTo || 'porch'));
-      if (res.easelItem) { setEaselItem(res.easelItem); }
+      changeOutfitInsideHouse(res.outfitChanged, act.emote || 'love', act.walkTo || 'porch');
       flyCameraToPlace('home');
-    } else if (res.easelItem) {
-      setEaselItem(res.easelItem);
-      walkAgyTo('easel', act.emote || 'happy');
-      flyCameraToPlace('easel');
     } else if (act.walkTo) {
       walkAgyTo(act.walkTo, act.emote || 'happy');
       if (PLACES[act.walkTo]) flyCameraToPlace(act.walkTo);
@@ -6343,9 +6165,6 @@ function startInWorldTrack(res, recordHistory = true) {
   }
 
   agy.emote = 'music';
-  if (inWorldNow.albumArt) {
-    setEaselItem({ name: inWorldNow.track, game: 'Music', subtitle: inWorldNow.artist, lowestEur: '♪ playing', trendEur: '', imageUrl: inWorldNow.albumArt, marketUrl: '' });
-  }
   updateMusicOverlayUI();
   launchYtCandidate(0);
 }
@@ -6362,9 +6181,6 @@ async function pollSpotify() {
         lastSpotifyTrack = np.display;
         agy.emote = 'music';
         setBubble(`ooh, listening to "${np.display}" with you ♪`, 'music', 8);
-        if (np.albumArt) {
-          setEaselItem({ name: np.track || np.display, game: 'Spotify', subtitle: np.artist || '', lowestEur: '♪ playing', trendEur: '', imageUrl: np.albumArt, marketUrl: np.trackUrl || '' });
-        }
       }
     }
     updateMusicOverlayUI();
@@ -8792,7 +8608,6 @@ try { if (localStorage.getItem('agy_compact') === '1') toggleCompactMode(true); 
 
 saveAndApplyMixer();
 initSequencerUI();
-setEaselItem(state.easelItem);
 renderInterestPicker('brain');
 syncMiiInterestsBadge(normalizeInterestsList(state.interests, state.interestPack));
 syncRealTimeTheme();

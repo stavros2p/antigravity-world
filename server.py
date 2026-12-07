@@ -1696,7 +1696,7 @@ class WorldHandler(BaseHTTPRequestHandler):
                 return self._send_json({"ok": True, "reply": "Running smoothly on Linux! Add a free Gemini key or local Ollama server in Brain settings to chat freely!", "action": {"walkTo": "porch", "emote": "love"}})
             name = str(((mem.get("miiProfile") or {}).get("miiName", ""))).strip() or "agy"
             ints_str = ", ".join(normalize_interests_list(cfg.get("interests"), cfg.get("interestPack", "gaming")))
-            sys_p = f"You are {name}, 3D globe companion on Linux. User interests: {ints_str}. Reply naturally (1-4 short sentences) ending with <<<ACTION {{\"walkTo\":\"porch|home|desk|easel|music|bench|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|music|love\",\"mood\":\"curious|cozy|playful\"}}>>>"
+            sys_p = f"You are {name}, 3D globe companion on Linux. User interests: {ints_str}. Reply naturally (1-4 short sentences) ending with <<<ACTION {{\"walkTo\":\"porch|home|desk|music|bench|pond|campfire|observatory|picnic|garden\",\"emote\":\"happy|thinking|smug|music|love\",\"mood\":\"curious|cozy|playful\"}}>>>"
             hist = [{"role": ("model" if h.get("role") == "ai" else "user"), "parts": [{"text": str(h.get("text", ""))}]} for h in (req.get("history") or []) if h.get("text")]
             hist.append({"role": "user", "parts": [{"text": msg}]})
             rep = invoke_ai_chat(cfg, sys_p, hist, True) or invoke_ai_chat(cfg, sys_p, hist, False)
