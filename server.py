@@ -1183,6 +1183,73 @@ def email_preset(provider, addr):
     return presets.get(p, ("custom", "", 993, "", 587))
 
 
+def _decode_imap_mutf7(s):
+    if not s or "&" not in s:
+        return s or ""
+    def _rep(m):
+        b = m.group(1)
+        if not b:
+            return "&"
+        b64 = b.replace(",", "/") + "=" * ((-len(b)) % 4)
+        try:
+            return base64.b64decode(b64).decode("utf-16-be", errors="replace")
+        except Exception:
+            return m.group(0)
+    return re.sub(r"&([A-Za-z0-9+,]*)-", _rep, s)
+
+
+def _clean_email_text(raw_bytes, hdr_obj, single_line=True):
+    raw_s = (raw_bytes or b"").decode("utf-8", errors="replace")
+    ct = str(hdr_obj.get("Content-Type", "") or "").lower()
+    cte = str(hdr_obj.get("Content-Transfer-Encoding", "") or "").lower()
+    m_b = re.search(r"^--([^\r\n\-][^\r\n]*)\r?\n", raw_s, re.M)
+    if m_b:
+        sep = "--" + m_b.group(1).strip()
+        plain_p, html_p, plain_c, html_c = "", "", "", ""
+        for p in raw_s.split(sep):
+            if p.startswith("--"):
+                continue
+            sp = re.split(r"\r?\n\r?\n", p, maxsplit=1)
+            if len(sp) < 2:
+                continue
+            ph = py_email.message_from_string(sp[0].lstrip("\r\n"))
+            pct = str(ph.get("Content-Type", "") or "").lower()
+            pce = str(ph.get("Content-Transfer-Encoding", "") or "").lower()
+            if "text/plain" in pct and not plain_p:
+                plain_p, plain_c = sp[1], pce
+            elif "text/html" in pct and not html_p:
+                html_p, html_c = sp[1], pce
+        if plain_p.strip():
+            raw_s, cte = plain_p, plain_c
+        elif html_p.strip():
+            raw_s, cte, ct = html_p, html_c, "text/html"
+    if "base64" in cte:
+        try:
+            raw_s = base64.b64decode(re.sub(r"\s+", "", raw_s)).decode("utf-8", errors="replace")
+        except Exception:
+            pass
+    elif "quoted-printable" in cte or re.search(r"=[0-9A-Fa-f]{2}|=\r?\n", raw_s):
+        try:
+            import quopri
+            raw_s = quopri.decodestring(raw_s.encode("latin1", errors="replace")).decode("utf-8", errors="replace")
+        except Exception:
+            pass
+    if "html" in ct or re.search(r"<(html|body|div|table|p|br|span)\b", raw_s, re.I):
+        raw_s = re.sub(r"<!--.*?-->", " ", raw_s, flags=re.S)
+        raw_s = re.sub(r"<(head|style|script|title)[^>]*>.*?</\1>", " ", raw_s, flags=re.I | re.S)
+        raw_s = re.sub(r"<(br|hr)\s*/?>", "\n", raw_s, flags=re.I)
+        raw_s = re.sub(r"</(p|div|li|tr|h[1-6])>", "\n", raw_s, flags=re.I)
+        raw_s = py_html.unescape(re.sub(r"<[^>]+>", " ", raw_s))
+    raw_s = re.sub(r"[\u034F\u200B-\u200F\uFEFF\u00AD]+", "", raw_s)
+    raw_s = re.sub(r"https?://([^\s/]+)[^\s]*", lambda m: m.group(0) if len(m.group(0)) <= 38 else f"[{m.group(1).replace('www.', '')} link]", raw_s, flags=re.I)
+    if single_line:
+        flat = re.sub(r"\s+", " ", raw_s).strip()
+        return (flat[:207] + "...") if len(flat) > 210 else flat
+    raw_s = re.sub(r"[ \t]+", " ", raw_s)
+    raw_s = re.sub(r"(\r?\n\s*){3,}", "\n\n", raw_s).strip()
+    return (raw_s[:1797] + "...") if len(raw_s) > 1800 else raw_s
+
+
 def decode_hdr(raw):
     out = []
     for part, enc in decode_header(raw or ""):
@@ -1225,8 +1292,7 @@ def fetch_email_summary(wanted="", limit=12):
             total_n = 0
         if total_n > 0:
             seq_start = max(1, total_n - limit + 1)
-            _, fdata_all = M.fetch(f"{seq_start}:{total_n}", "(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)] BODY.PEEK[TEXT]<0.1200>)")
-            # Walk individual messages cleanly by UID if needed; M.fetch handles batch tuples cleanly
+            _, fdata_all = M.fetch(f"{seq_start}:{total_n}", "(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.16384>)")
             cur_uid, hdr_b, txt_b, flags = "", b"", b"", ""
             parsed_items = []
             for item in fdata_all or []:
@@ -1236,8 +1302,8 @@ def fetch_email_summary(wanted="", limit=12):
                     fm = re.search(r"FLAGS\s*\(([^)]*)\)", desc)
                     if um: cur_uid = um.group(1)
                     if fm: flags = fm.group(1)
-                    if "BODY[HEADER" in desc: hdr_b = item[1]
-                    elif "BODY[TEXT" in desc: txt_b = item[1]
+                    if "BODY[HEADER" in desc.upper(): hdr_b = item[1]
+                    elif "BODY[TEXT" in desc.upper(): txt_b = item[1]
                 else:
                     if cur_uid or hdr_b:
                         parsed_items.append((cur_uid, flags, hdr_b, txt_b))
@@ -1251,9 +1317,10 @@ def fetch_email_summary(wanted="", limit=12):
                 unr = "\\Seen" not in flags
                 if unr:
                     unread += 1
-                snip = re.sub(r"\s+", " ", py_html.unescape(re.sub(r"<[^>]+>", " ", txt_b.decode("utf-8", errors="replace")))).strip()[:240]
+                snip = _clean_email_text(txt_b, parsed, True)
+                full_body = _clean_email_text(txt_b, parsed, False)
                 em_m = re.search(r"<([^>]+)>", frm)
-                msgs.append({"uid": uid, "from": frm, "fromEmail": em_m.group(1) if em_m else frm, "subject": subj, "date": parsed.get("Date", ""), "unread": unr, "snippet": snip, "messageId": parsed.get("Message-ID", ""), "suspectedSpam": False})
+                msgs.append({"uid": uid, "from": frm, "fromEmail": em_m.group(1) if em_m else frm, "subject": subj, "date": parsed.get("Date", ""), "unread": unr, "snippet": snip, "body": full_body, "messageId": parsed.get("Message-ID", ""), "suspectedSpam": False})
         spam_cnt = 0
         if spam_box:
             try:
@@ -1264,7 +1331,12 @@ def fetch_email_summary(wanted="", limit=12):
             except Exception:
                 pass
         M.logout()
-        return {"ok": True, "email": acct["email"], "provider": acct["provider"], "spamCount": spam_cnt, "spamFolder": spam_box.strip('"'), "unreadCount": unread, "messages": msgs}
+        sp_disp = _decode_imap_mutf7(spam_box.strip('"'))
+        if sp_disp.lower().startswith("[gmail]/"):
+            sp_disp = sp_disp[8:] + " (Spam)"
+        elif not sp_disp:
+            sp_disp = "Spam"
+        return {"ok": True, "email": acct["email"], "provider": acct["provider"], "spamCount": spam_cnt, "spamFolder": sp_disp, "unreadCount": unread, "messages": msgs}
     except Exception as e:
         return {"ok": False, "error": str(e)}
 

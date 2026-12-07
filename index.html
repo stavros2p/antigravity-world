@@ -7268,6 +7268,25 @@ async function refreshEmailInbox() {
   }
 }
 
+function formatEmailDatePretty(rawDate) {
+  const s = String(rawDate || '').trim();
+  if (!s) return '';
+  try {
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d);
+    }
+  } catch {}
+  return s.slice(0, 16);
+}
+function toggleEmailFullBody(idx) {
+  const el = document.getElementById(`mailFullBody_${idx}`);
+  const btn = document.getElementById(`mailReadBtn_${idx}`);
+  if (!el) return;
+  const open = el.style.display === 'none';
+  el.style.display = open ? 'block' : 'none';
+  if (btn) btn.textContent = open ? '📖 hide' : '📖 read';
+}
 function renderEmailInboxList(data) {
   emailCachedMsgs = Array.isArray(data.messages) ? data.messages : [];
   const stEl = document.getElementById('emailInboxStats');
@@ -7282,14 +7301,20 @@ function renderEmailInboxList(data) {
   }
   listEl.innerHTML = emailCachedMsgs.map((m, idx) => {
     const badges = `${m.unread ? '<span class="mail-badge unread">new</span>' : ''}${m.suspectedSpam ? '<span class="mail-badge spam">suspected spam</span>' : ''}`;
+    const niceDate = formatEmailDatePretty(m.date);
+    const fullTxt = String(m.body || m.snippet || '').trim();
+    const senderRaw = String(m.from || '').trim();
+    const senderName = senderRaw.includes('<') ? senderRaw.split('<')[0].replace(/^"|"$/g, '').trim() : senderRaw;
     return `<div class="mail-item ${m.unread ? 'unread' : ''}">
       <div class="mail-item-head">
         <div>${badges}<b>${escapeHtml(m.subject)}</b></div>
-        <span style="font-size:10.8px; opacity:0.7; white-space:nowrap;">${escapeHtml(String(m.date || '').slice(0, 16))}</span>
+        <span style="font-size:10.8px; opacity:0.7; white-space:nowrap;">${escapeHtml(niceDate)}</span>
       </div>
-      <div style="font-size:11.6px; color:var(--ink-soft);">from: ${escapeHtml(m.from)}</div>
-      <div style="font-size:11.8px; line-height:1.35;">${escapeHtml(m.snippet)}</div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:3px;">
+      <div style="font-size:11.6px; color:var(--ink-soft);" title="${escapeHtml(senderRaw)}">From: <b>${escapeHtml(senderName || senderRaw)}</b>${m.fromEmail && senderName && m.fromEmail !== senderName ? ` <span style="opacity:0.75;">(${escapeHtml(m.fromEmail)})</span>` : ''}</div>
+      <div style="font-size:12px; line-height:1.42;">${escapeHtml(m.snippet || fullTxt)}</div>
+      <div id="mailFullBody_${idx}" style="display:none; font-size:11.8px; line-height:1.5; white-space:pre-wrap; padding:8px 10px; margin-top:4px; border-radius:8px; background:rgba(128,138,175,0.08); border:1px solid var(--ui-border); max-height:220px; overflow-y:auto;">${escapeHtml(fullTxt)}</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
+        ${fullTxt ? `<button class="chip" id="mailReadBtn_${idx}" onclick="toggleEmailFullBody(${idx})">📖 read</button>` : ''}
         <button class="chip" onclick="replyToMsgIdx(${idx})">↩ reply</button>
         <button class="chip" onclick="aiReplyPromptIdx(${idx})">✨ tell ${escapeHtml(getChibiName())} to draft</button>
         ${m.unread ? `<button class="chip" onclick="emailItemAction('markRead', '${escapeHtml(m.uid)}')">✓ mark read</button>` : ''}
