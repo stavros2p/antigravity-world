@@ -4078,9 +4078,14 @@ function pivotCamera(dYaw, dPitch) {
   camPitch.target = Math.min(1.35, Math.max(0.10, camPitch.target + dPitch));
 }
 
+function clearHeldKeys() {
+  Object.keys(keysHeld).forEach(k => { keysHeld[k] = false; });
+  if (typeof dragButton !== 'undefined') dragButton = -1;
+}
 window.addEventListener('keydown', e => {
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (document.querySelector('.modal-backdrop.open')) return;
   if (e.key) keysHeld[e.key.toLowerCase()] = true;
   if (e.code) keysHeld[e.code] = true;
 });
@@ -4088,7 +4093,16 @@ window.addEventListener('keyup', e => {
   if (e.key) keysHeld[e.key.toLowerCase()] = false;
   if (e.code) keysHeld[e.code] = false;
 });
-window.addEventListener('blur', () => { Object.keys(keysHeld).forEach(k => keysHeld[k] = false); });
+window.addEventListener('blur', clearHeldKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearHeldKeys(); });
+window.addEventListener('contextmenu', clearHeldKeys);
+document.addEventListener('focusin', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') clearHeldKeys();
+});
+document.addEventListener('mousedown', (e) => {
+  if (e.target !== worldCanvas) clearHeldKeys();
+}, true);
 
 function resizeAll() {
   const W = window.innerWidth, H = window.innerHeight;
@@ -4395,6 +4409,10 @@ function jitter(idx) {
 
 function update(dt, nowMs) {
   // 0. Keyboard: physical Key codes + chars so WASD / Q/E / R/F work in Greek and all layouts!
+  const actTag = (document.activeElement && document.activeElement.tagName) || '';
+  if (document.querySelector('.modal-backdrop.open') || actTag === 'INPUT' || actTag === 'TEXTAREA' || actTag === 'SELECT') {
+    clearHeldKeys();
+  }
   const kF = (keysHeld['KeyW'] || keysHeld['w'] || keysHeld['ArrowUp'] || keysHeld['arrowup'] ? 1 : 0) - (keysHeld['KeyS'] || keysHeld['s'] || keysHeld['ArrowDown'] || keysHeld['arrowdown'] ? 1 : 0);
   const kS = (keysHeld['KeyD'] || keysHeld['d'] || keysHeld['ArrowRight'] || keysHeld['arrowright'] ? 1 : 0) - (keysHeld['KeyA'] || keysHeld['a'] || keysHeld['ArrowLeft'] || keysHeld['arrowleft'] ? 1 : 0);
   const kYaw = (keysHeld['KeyE'] || keysHeld['e'] ? 1 : 0) - (keysHeld['KeyQ'] || keysHeld['q'] ? 1 : 0);
@@ -4854,8 +4872,8 @@ function toast(msg) {
   el.textContent = msg; el.style.display = 'block';
   clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = 'none'; }, 3600);
 }
-function openModal(id) { document.getElementById(id).classList.add('open'); }
-function closeModals() { document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open')); }
+function openModal(id) { clearHeldKeys(); document.getElementById(id).classList.add('open'); }
+function closeModals() { clearHeldKeys(); document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open')); }
 
 function switchPlazaTab(tab = 'games') {
   const isGames = tab !== 'apps';
