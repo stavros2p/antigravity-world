@@ -1361,9 +1361,6 @@
       <button class="action-btn" onclick="addManualMemory()">Add Note</button>
     </div>
     <ul id="memoryList" style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto;"></ul>
-    <hr style="border:none; border-top:1px dashed var(--ink-soft); margin:12px 0;" />
-    <div style="font-size:12.5px; font-weight:800; margin-bottom:6px;">Local Portfolio Highlights:</div>
-    <div id="portfolioChips" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
   </div>
 </div>
 
@@ -5904,18 +5901,6 @@ function applyState(st) {
     } else if (!mp || !mp.customized) {
       setTimeout(() => { if (!document.querySelector('.modal-backdrop.open')) openMiiMaker(true); }, 220);
     }
-  }
-
-  if (Array.isArray(st.portfolioSample)) {
-    const wrap = document.getElementById('portfolioChips');
-    wrap.innerHTML = '';
-    st.portfolioSample.forEach(c => {
-      const b = document.createElement('button');
-      b.className = 'chip';
-      b.textContent = `${c.name} #${c.number} (€${c.cheapestEur})`;
-      b.onclick = () => { closeModals(); quickMkt('pokemon', `${c.name} ${c.number}`); };
-      wrap.appendChild(b);
-    });
   }
 }
 
