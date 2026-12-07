@@ -5947,7 +5947,14 @@ document.body.appendChild(worldAudioEl);
 
 const worldYtHost = document.createElement('div');
 worldYtHost.id = 'worldYtHost';
-worldYtHost.style.cssText = 'position:fixed;bottom:102px;left:16px;width:210px;height:200px;opacity:1;pointer-events:auto;overflow:hidden;z-index:24;border-radius:12px;border:1.8px solid var(--ui-border);box-shadow:0 4px 18px rgba(0,0,0,0.32);background:#0b0f1c;display:none;';
+worldYtHost.style.cssText = 'position:fixed;bottom:102px;left:16px;width:236px;opacity:1;pointer-events:auto;overflow:hidden;z-index:24;border-radius:12px;border:1.8px solid var(--ui-border);box-shadow:0 4px 18px rgba(0,0,0,0.32);background:var(--paper-card);color:var(--ink);display:none;flex-direction:column;';
+worldYtHost.innerHTML = `
+  <div id="worldYtVideoWrap" style="width:236px;height:150px;background:#0b0f1c;overflow:hidden;"></div>
+  <div id="worldYtVolBar" style="display:flex;align-items:center;gap:6px;padding:6px 9px;border-top:1.4px solid var(--ui-border);background:var(--paper-card);font-size:11.5px;font-weight:800;">
+    <button type="button" id="ytMiniMuteBtn" onclick="toggleMuteChannel('song')" title="Mute / Unmute Music" style="border:1.4px solid var(--ui-border);border-radius:6px;background:rgba(128,138,175,0.12);color:var(--ink);padding:2px 6px;cursor:pointer;font-size:12px;line-height:1.2;">🔊</button>
+    <input type="range" id="ytMiniVolSlider" min="0" max="100" value="85" oninput="updateMiniSongVol(this.value)" onchange="updateMiniSongVol(this.value)" title="Song Volume" style="flex:1;min-width:0;accent-color:#169c46;cursor:pointer;height:16px;" />
+    <span id="ytMiniVolPct" style="min-width:34px;text-align:right;font-variant-numeric:tabular-nums;">85%</span>
+  </div>`;
 document.body.appendChild(worldYtHost);
 
 function syncYtHostPosition() {
@@ -5965,8 +5972,14 @@ function syncYtHostPosition() {
 }
 function syncYtHostDisplay(show) {
   if (!worldYtHost) return;
-  worldYtHost.style.display = show ? 'block' : 'none';
+  worldYtHost.style.display = show ? 'flex' : 'none';
   if (show) syncYtHostPosition();
+}
+function updateMiniSongVol(val) {
+  const v = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
+  mixer.songVol = v;
+  if (v > 0) mixer.songMuted = false;
+  saveAndApplyMixer();
 }
 window.addEventListener('resize', () => {
   if (worldYtHost && worldYtHost.style.display !== 'none') syncYtHostPosition();
@@ -6005,6 +6018,13 @@ function saveAndApplyMixer() {
   if (sSlider) sSlider.value = mixer.songVol;
   if (sPct) sPct.textContent = (mixer.songMuted ? 0 : mixer.songVol) + '%';
   if (sMute) { sMute.textContent = mixer.songMuted ? 'muted' : 'on'; sMute.classList.toggle('muted', mixer.songMuted); }
+
+  const mSlider = document.getElementById('ytMiniVolSlider');
+  const mPct = document.getElementById('ytMiniVolPct');
+  const mMute = document.getElementById('ytMiniMuteBtn');
+  if (mSlider) mSlider.value = mixer.songVol;
+  if (mPct) mPct.textContent = (mixer.songMuted ? 0 : mixer.songVol) + '%';
+  if (mMute) mMute.textContent = (mixer.songMuted || mixer.songVol <= 0) ? '🔇' : '🔊';
 
   const xSlider = document.getElementById('volSfxSlider');
   const xPct = document.getElementById('volSfxPct');
@@ -6148,9 +6168,10 @@ function launchYtCandidate(idx) {
       saveAndApplyMixer();
       return;
     }
-    worldYtHost.innerHTML = '<div id="worldYtInner"></div>';
+    const wrap = document.getElementById('worldYtVideoWrap') || worldYtHost;
+    wrap.innerHTML = '<div id="worldYtInner"></div>';
     ytPlayer = new YT.Player('worldYtInner', {
-      width: '210', height: '200', videoId: vid,
+      width: '236', height: '150', videoId: vid,
       playerVars: { autoplay: 1, controls: 1, playsinline: 1, rel: 0, enablejsapi: 1, origin: window.location.origin },
       events: {
         onReady: (ev) => {
@@ -8755,7 +8776,7 @@ function toggleClockPopover(forceOpen) {
   if (open) {
     const ytOpen = worldYtHost && worldYtHost.style.display !== 'none';
     if (ytOpen) {
-      pop.style.left = '236px';
+      pop.style.left = '262px';
       pop.style.bottom = '14px';
     } else {
       pop.style.left = '';
