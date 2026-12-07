@@ -1054,7 +1054,7 @@
   <div class="todo-float-body">
     <div class="todo-new-list-row" id="todoNewListRow">
       <input id="todoNewListName" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="List name (e.g. Living Room)..." onkeydown="if(event.key==='Enter')createTodoListFromBar()" />
-      <button class="btn-send" style="padding:5px 9px; font-size:11.5px;" onclick="createTodoListFromBar()" title="Create and connect next to active list">🔗 Connect</button>
+      <button class="btn-send" id="btnTodoConnectCreate" style="padding:5px 9px; font-size:11.5px; white-space:nowrap;" onclick="createTodoListFromBar()" title="Create and connect next to active list">+ Create &amp; Connect</button>
       <button class="sp-x" onclick="toggleTodoNewListBar(false)" title="Cancel">✕</button>
     </div>
     <div class="todo-lists-bar" id="todoListsBar"></div>
@@ -7843,8 +7843,9 @@ function toggleTodoNewListBar(forceState) {
 }
 async function createTodoListFromBar() {
   const inp = document.getElementById('todoNewListName');
-  const nm = (inp ? inp.value : '').trim();
-  if (!nm) return;
+  const info = getTodoListsNormalized();
+  const typed = (inp ? inp.value : '').trim();
+  const nm = typed || `List ${info.lists.length + 1}`;
   if (inp) inp.value = '';
   const row = document.getElementById('todoNewListRow');
   if (row) row.classList.remove('open');
@@ -7853,8 +7854,12 @@ async function createTodoListFromBar() {
   if (newId) {
     if (!todoConnectedIds.includes(newId)) todoConnectedIds.push(newId);
     saveTodoConnectedIds();
-    renderTodoList();
+    renderTodoList(true);
     clampTodoWidgetInViewport();
+    setTimeout(() => {
+      const ci = document.querySelector(`.todo-col-input[data-list-id="${newId}"]`);
+      if (ci) ci.focus();
+    }, 30);
   }
 }
 function toggleConnectTodoList(lid) {
