@@ -58,6 +58,7 @@
   body.compact .right-dock { top: auto; bottom: 52px; left: 50%; right: auto; gap: 4px; transform: translateX(-50%) scale(0.78); transform-origin: center bottom; max-width: calc(100vw - 12px); flex-wrap: nowrap; }
   body.compact .cam-hint { display: none !important; }
   body.compact .chat-dock { top: auto; bottom: 8px; left: 8px; transform: none; width: calc(100vw - 16px); }
+  body.compact .clock-corner-hud, body.compact .clock-tz-popover { display: none !important; }
   body.compact .agy-speech-card { top: 44px; left: 8px; right: 8px; width: auto; max-height: calc(100vh - 150px); font-size: 13px; padding: 10px 12px; }
   .pill {
     background: var(--paper-card);
@@ -110,6 +111,36 @@
     box-shadow: 0 3.5px 0 rgba(43, 66, 168, 0.55), 0 10px 22px rgba(76, 110, 245, 0.28);
   }
   .dock-pill.dock-primary:hover { filter: brightness(1.07); border-color: rgba(255, 255, 255, 0.5); }
+
+  .clock-corner-hud {
+    position: fixed; left: 16px; bottom: 14px; z-index: 25;
+    background: var(--paper-card); color: var(--ink);
+    border: 1.8px solid var(--ui-border); border-radius: 14px;
+    box-shadow: 0 3.5px 0 var(--ui-shadow), 0 10px 22px rgba(15, 23, 42, 0.10);
+    backdrop-filter: blur(10px);
+    padding: 8px 12px; pointer-events: auto; cursor: pointer;
+    display: flex; flex-direction: column; gap: 2px; min-width: 170px; max-width: 265px;
+    transition: transform 0.1s ease, border-color 0.14s ease, box-shadow 0.12s ease;
+  }
+  .clock-corner-hud:hover { transform: translateY(-1.5px); border-color: var(--accent); box-shadow: 0 5px 0 var(--ui-shadow), 0 12px 24px rgba(76, 110, 245, 0.16); }
+  .clock-time-line { font-size: 16px; font-weight: 900; letter-spacing: 0.4px; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
+  .clock-date-line { font-size: 11.5px; font-weight: 700; color: var(--ink); opacity: 0.86; }
+  .clock-tz-line { font-size: 10.6px; font-weight: 800; color: var(--accent-warm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .clock-tz-popover {
+    position: fixed; left: 16px; bottom: 92px; z-index: 32;
+    width: min(295px, calc(100vw - 32px));
+    background: var(--paper-card); color: var(--ink);
+    border: 1.8px solid var(--ui-border); border-radius: 15px;
+    box-shadow: 0 5px 0 var(--ui-shadow), 0 16px 34px rgba(10, 15, 32, 0.24);
+    backdrop-filter: blur(10px);
+    padding: 10px 12px; pointer-events: auto;
+    display: none; flex-direction: column; gap: 7px;
+  }
+  .clock-tz-popover.open { display: flex; }
+  @media (max-width: 1040px) {
+    .clock-corner-hud { bottom: 94px; left: 10px; padding: 6px 10px; min-width: 150px; }
+    .clock-tz-popover { bottom: 166px; left: 10px; }
+  }
 
   .agy-speech-card {
     position: fixed; top: 14px; right: 16px; z-index: 28;
@@ -918,6 +949,36 @@
 
 <div class="cam-hint">Left-drag / Q E = Rotate • Right-drag / WASD = Move • Scroll / +/- = Zoom</div>
 <div class="toast" id="toast"></div>
+<button type="button" class="clock-corner-hud" id="clockCornerHud" onclick="toggleClockPopover()" title="Live local time, date &amp; timezone (click to switch timezone)">
+  <div class="clock-time-line"><span>🕒</span><span id="clockTimeText">--:--:--</span></div>
+  <div class="clock-date-line" id="clockDateText">---</div>
+  <div class="clock-tz-line" id="clockTzText">Local Time</div>
+</button>
+<div class="clock-tz-popover" id="clockTzPopover">
+  <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; font-weight:900;">
+    <span>🌍 World Clock &amp; Timezone</span>
+    <span style="display:flex; gap:4px; align-items:center;">
+      <button type="button" class="sp-x" id="btnClock24h" onclick="toggleClock24h()" title="Switch 12h / 24h" style="font-size:10.5px; padding:2px 6px;">12h/24h</button>
+      <button type="button" class="sp-x" onclick="toggleClockPopover(false)">✕</button>
+    </span>
+  </div>
+  <select id="clockTzSelect" onchange="setClockTimezone(this.value)" style="width:100%; padding:6px 8px; border-radius:8px; border:1.5px solid var(--ui-border); background:var(--paper-card); color:var(--ink); font-family:inherit; font-size:12px; font-weight:700;">
+    <option value="auto">📍 Auto (My Local Timezone)</option>
+    <option value="America/New_York">🗽 New York (America/New_York)</option>
+    <option value="America/Los_Angeles">🌴 Los Angeles (America/Los_Angeles)</option>
+    <option value="Europe/London">🎡 London (Europe/London)</option>
+    <option value="Europe/Paris">🗼 Paris / Berlin (Europe/Paris)</option>
+    <option value="Europe/Athens">🏛️ Athens (Europe/Athens)</option>
+    <option value="Asia/Dubai">🏜️ Dubai (Asia/Dubai)</option>
+    <option value="Asia/Tokyo">🗻 Tokyo (Asia/Tokyo)</option>
+    <option value="Australia/Sydney">🦘 Sydney (Australia/Sydney)</option>
+    <option value="UTC">🌐 UTC / GMT</option>
+  </select>
+  <div style="display:flex; gap:5px;">
+    <input id="clockCustomTzInput" type="text" placeholder="Any timezone (e.g. Asia/Seoul)" onkeydown="if(event.key==='Enter')applyCustomTimezoneInput()" style="flex:1; min-width:0; padding:5px 8px; border-radius:8px; border:1.5px solid var(--ui-border); background:rgba(255,255,255,0.92); color:#1f2438; font-family:inherit; font-size:11.5px; font-weight:700;" />
+    <button type="button" class="btn-send" onclick="applyCustomTimezoneInput()" style="padding:5px 9px; font-size:11.5px;">Apply</button>
+  </div>
+</div>
 <div class="agy-speech-card" id="agySpeechCard">
   <div class="sp-head"><span id="agySpeechWho">Agy</span><button class="sp-x" onclick="dismissSpeechCard()" title="Dismiss">✕</button></div>
   <div id="agySpeechText"></div>
@@ -8616,6 +8677,129 @@ function toggleCompactMode(forceVal) {
   } catch(e) {}
 }
 try { if (localStorage.getItem('agy_compact') === '1') toggleCompactMode(true); } catch(e) {}
+
+// ==================== LIVE CORNER CLOCK, DATE & TIMEZONE ====================
+let clockTzPref = 'auto';
+let clockUse24h = null;
+try {
+  clockTzPref = localStorage.getItem('agyClockTz') || 'auto';
+  const h24 = localStorage.getItem('agyClock24h');
+  if (h24 === '1') clockUse24h = true;
+  else if (h24 === '0') clockUse24h = false;
+} catch {}
+
+function getResolvedClockTz() {
+  const sysTz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'UTC';
+  if (!clockTzPref || clockTzPref === 'auto') return sysTz;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: clockTzPref }).format(new Date());
+    return clockTzPref;
+  } catch {
+    return sysTz;
+  }
+}
+
+function getTzOffsetLabel(dateObj, tz) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(dateObj);
+    const p = parts.find(x => x.type === 'timeZoneName');
+    if (p && p.value) return p.value.replace('GMT', 'UTC');
+  } catch {}
+  if (!clockTzPref || clockTzPref === 'auto') {
+    const offMin = -dateObj.getTimezoneOffset();
+    const sign = offMin >= 0 ? '+' : '-';
+    const absM = Math.abs(offMin);
+    return `UTC${sign}${String(Math.floor(absM / 60)).padStart(2, '0')}:${String(absM % 60).padStart(2, '0')}`;
+  }
+  return '';
+}
+
+function getTzShortCode(dateObj, tz) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(dateObj);
+    const p = parts.find(x => x.type === 'timeZoneName');
+    if (p && p.value && !/^GMT/i.test(p.value)) return p.value;
+  } catch {}
+  return '';
+}
+
+function updateCornerClock() {
+  const tEl = document.getElementById('clockTimeText');
+  const dEl = document.getElementById('clockDateText');
+  const zEl = document.getElementById('clockTzText');
+  if (!tEl || !dEl || !zEl) return;
+  const now = new Date();
+  const tz = getResolvedClockTz();
+  const timeOpts = { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit' };
+  if (typeof clockUse24h === 'boolean') timeOpts.hour12 = !clockUse24h;
+  const dateOpts = { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' };
+  try {
+    tEl.textContent = new Intl.DateTimeFormat(undefined, timeOpts).format(now);
+    dEl.textContent = new Intl.DateTimeFormat(undefined, dateOpts).format(now);
+  } catch {
+    tEl.textContent = now.toLocaleTimeString();
+    dEl.textContent = now.toLocaleDateString();
+  }
+  const shortCode = getTzShortCode(now, tz);
+  const off = getTzOffsetLabel(now, tz);
+  const cityNice = tz.includes('/') ? tz.split('/').pop().replace(/_/g, ' ') : tz;
+  const bits = [cityNice, shortCode, off].filter((v, i, arr) => v && arr.indexOf(v) === i);
+  zEl.textContent = bits.join(' • ');
+}
+
+function toggleClockPopover(forceOpen) {
+  const pop = document.getElementById('clockTzPopover');
+  if (!pop) return;
+  const open = typeof forceOpen === 'boolean' ? forceOpen : !pop.classList.contains('open');
+  pop.classList.toggle('open', open);
+  if (open) {
+    const sel = document.getElementById('clockTzSelect');
+    if (sel) {
+      const hasOpt = Array.from(sel.options).some(o => o.value === clockTzPref);
+      sel.value = hasOpt ? clockTzPref : 'auto';
+    }
+    const b24 = document.getElementById('btnClock24h');
+    if (b24) b24.textContent = clockUse24h === true ? '24h' : (clockUse24h === false ? '12h' : '12h/24h');
+  }
+}
+
+function setClockTimezone(tz) {
+  clockTzPref = (tz || 'auto').trim() || 'auto';
+  try { localStorage.setItem('agyClockTz', clockTzPref); } catch {}
+  updateCornerClock();
+}
+
+function toggleClock24h() {
+  clockUse24h = clockUse24h === true ? false : true;
+  try { localStorage.setItem('agyClock24h', clockUse24h ? '1' : '0'); } catch {}
+  const b24 = document.getElementById('btnClock24h');
+  if (b24) b24.textContent = clockUse24h ? '24h' : '12h';
+  updateCornerClock();
+}
+
+function applyCustomTimezoneInput() {
+  const inp = document.getElementById('clockCustomTzInput');
+  const val = (inp ? inp.value : '').trim();
+  if (!val) return;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: val }).format(new Date());
+    setClockTimezone(val);
+    toast(`Clock set to ${val}`);
+    toggleClockPopover(false);
+  } catch {
+    toast('Unknown timezone — try e.g. America/New_York or Asia/Tokyo');
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const pop = document.getElementById('clockTzPopover');
+  const hud = document.getElementById('clockCornerHud');
+  if (!pop || !pop.classList.contains('open')) return;
+  if (pop.contains(e.target) || (hud && hud.contains(e.target))) return;
+  pop.classList.remove('open');
+});
+updateCornerClock();
+setInterval(updateCornerClock, 1000);
 
 saveAndApplyMixer();
 initSequencerUI();
