@@ -4777,18 +4777,21 @@ function drawOverlay() {
   if (showingTinyThinking) {
     drawSpeechBubble2D(headP.x, headP.y, '...', ink, paper);
   } else if (!headP) {
-    // AGY is on the other side of the 3D globe! Draw a subtle directional compass hint above the bottom bar
+    // AGY is on the other side of the 3D globe! Draw a subtle directional compass hint cleanly above the bottom dock
     const pl = PLACES[agy.currentPlace];
-    const nm = (typeof getChibiName === 'function') ? getChibiName() : 'agy';
-    const hintTxt = `${nm} is on the other side (${pl ? pl.name : 'wandering'}) — scroll globe to find them`;
-    octx.font = 'bold 12px "Courier New", monospace';
-    const hw = octx.measureText(hintTxt).width + 24;
-    const hx = W * 0.5, hy = H - 52;
+    const rawNm = (typeof getChibiName === 'function') ? getChibiName() : 'Agy';
+    const nm = rawNm ? (rawNm.charAt(0).toUpperCase() + rawNm.slice(1)) : 'Agy';
+    const hintTxt = `${nm} is on the other side (${pl ? pl.name : 'Wandering'}) — click Find Chibi or rotate globe`;
+    octx.font = '700 12px "Segoe UI", "Trebuchet MS", sans-serif';
+    const hw = octx.measureText(hintTxt).width + 26;
+    const dockEl = document.querySelector('.right-dock');
+    const dockTop = dockEl ? dockEl.getBoundingClientRect().top : (H - 86);
+    const hx = W * 0.5, hy = Math.min(H - 102, Math.max(155, dockTop - 22));
     octx.fillStyle = paper; octx.strokeStyle = ink; octx.lineWidth = 1.6;
-    octx.beginPath(); octx.roundRect(hx - hw/2, hy - 15, hw, 24, 5);
+    octx.beginPath(); octx.roundRect(hx - hw/2, hy - 14, hw, 26, 10);
     octx.fill(); octx.stroke();
     octx.fillStyle = ink; octx.textAlign = 'center';
-    octx.fillText(hintTxt, hx, hy + 1);
+    octx.fillText(hintTxt, hx, hy + 3);
   }
 }
 
