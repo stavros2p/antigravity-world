@@ -988,6 +988,10 @@
   <button class="dock-pill" id="btnTimerDock" onclick="openTimerModal()" title="Set custom timers anytime">
     <span>⏱️</span><span id="timerDockText">Timer</span>
   </button>
+  <button class="dock-pill" id="btnCalendarDock" onclick="openCalendarModal()" title="Open Calendar &amp; Google Calendar reminders">
+    <span>📅</span><span>Calendar</span>
+    <span class="dot ok" id="calDockDot" style="display:none;"></span>
+  </button>
 </div>
 
 <div class="cam-hint">Left-drag / Q E = Rotate • Right-drag / WASD = Move • Scroll / +/- = Zoom</div>
@@ -9134,6 +9138,10 @@ function renderCalendarUI() {
       appBadge.style.display = 'none';
     }
   }
+  const dockDot = document.getElementById('calDockDot');
+  const dockBtn = document.getElementById('btnCalendarDock');
+  if (dockDot) dockDot.style.display = todayCount > 0 ? 'inline-block' : 'none';
+  if (dockBtn) dockBtn.title = todayCount > 0 ? `Open Calendar (${todayCount} planned today)` : 'Open Calendar & Google Calendar reminders';
 
   const mNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const lbl = document.getElementById('calMonthLabel');
