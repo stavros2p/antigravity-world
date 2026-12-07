@@ -23,7 +23,7 @@ namespace AntigravityWorld
 {
     internal static partial class App
     {
-        internal const string AppVersion = "1.0.41";
+        internal const string AppVersion = "1.0.42";
         internal static readonly object FileLock = new object();
         internal static readonly object StateLock = new object();
         internal static readonly object CacheLock = new object();
@@ -475,6 +475,7 @@ namespace AntigravityWorld
                 { "emailRememberSession", EmailRememberSession },
                 { "emailSessionOnly", !EmailRememberSession },
                 { "outlookRedirectUri", "http://127.0.0.1:" + BoundPort + "/api/email/oauth-callback" },
+                { "calendarIcalUrl", Str(cfg, "calendarIcalUrl") },
                 { "memories", mem },
                 { "hoursAway", hoursAway },
                 { "localHour", DateTime.Now.Hour },
@@ -779,6 +780,12 @@ namespace AntigravityWorld
             {
                 var reqObj = FromJson(body);
                 SendJson(stream, InvokeTodoAction(Str(reqObj, "cmd"), Str(reqObj, "text"), Str(reqObj, "id"), Str(reqObj, "listId")));
+                return;
+            }
+            if (path == "/api/calendar")
+            {
+                var reqObj = FromJson(body);
+                SendJson(stream, InvokeCalendarAction(Str(reqObj, "cmd"), reqObj));
                 return;
             }
 
