@@ -1404,10 +1404,37 @@ class WorldHandler(BaseHTTPRequestHandler):
             return self._send_json(get_live_weather(city))
         if path == "/api/todo":
             mem = load_json(MEMORIES_PATH)
+            todo_lists = [x for x in (mem.get("todoLists") or []) if isinstance(x, dict) and x.get("id")]
+            if not todo_lists:
+                todo_lists = [{"id": "default", "name": "To-Do List"}]
             todos = list(mem.get("todos") or [])
             cmd = req.get("cmd", "")
-            if cmd == "add" and str(req.get("text", "")).strip():
-                todos.insert(0, {"id": "t_" + uuid.uuid4().hex[:6], "text": str(req["text"]).strip(), "done": False, "time": datetime.now().strftime("%H:%M")})
+            first_lid = str(todo_lists[0].get("id") or "default")
+            list_id = str(req.get("listId") or first_lid)
+            created_lid = ""
+            if cmd == "createList":
+                if len(todo_lists) < 12:
+                    created_lid = "l_" + uuid.uuid4().hex[:6]
+                    nm = (str(req.get("text") or "").strip() or f"List {len(todo_lists) + 1}")[:36]
+                    todo_lists.append({"id": created_lid, "name": nm})
+                    list_id = created_lid
+            elif cmd == "renameList" and req.get("listId") and str(req.get("text") or "").strip():
+                nm = str(req["text"]).strip()[:36]
+                for l in todo_lists:
+                    if l.get("id") == req.get("listId"):
+                        l["name"] = nm
+                        break
+            elif cmd == "deleteList" and req.get("listId") and len(todo_lists) > 1:
+                del_lid = str(req.get("listId"))
+                todo_lists = [l for l in todo_lists if l.get("id") != del_lid]
+                new_first = str(todo_lists[0].get("id") or "default")
+                todos = [t for t in todos if (str(t.get("listId") or first_lid)) != del_lid]
+                list_id = new_first
+            elif cmd == "add" and str(req.get("text", "")).strip():
+                valid_ids = {l.get("id") for l in todo_lists}
+                if list_id not in valid_ids:
+                    list_id = first_lid
+                todos.insert(0, {"id": "t_" + uuid.uuid4().hex[:6], "text": str(req["text"]).strip(), "done": False, "time": datetime.now().strftime("%H:%M"), "listId": list_id})
             elif cmd == "toggle":
                 for t in todos:
                     if t.get("id") == req.get("id"):
@@ -1415,10 +1442,12 @@ class WorldHandler(BaseHTTPRequestHandler):
             elif cmd == "delete":
                 todos = [t for t in todos if t.get("id") != req.get("id")]
             elif cmd == "clearDone":
-                todos = [t for t in todos if not t.get("done")]
-            mem["todos"] = todos[:25]
+                req_lid = str(req.get("listId") or "")
+                todos = [t for t in todos if not (t.get("done") and (not req_lid or str(t.get("listId") or first_lid) == req_lid))]
+            mem["todoLists"] = todo_lists
+            mem["todos"] = todos[:120]
             save_json(MEMORIES_PATH, mem)
-            return self._send_json({"ok": True, "todos": mem["todos"], "state": get_state_payload()})
+            return self._send_json({"ok": True, "listId": created_lid or list_id, "todoLists": mem["todoLists"], "todos": mem["todos"], "state": get_state_payload()})
 
         if path == "/api/room/join":
             return self._send_json(room_join(req.get("relayUrl", ""), req.get("roomCode", ""), bool(req.get("autoChibiChat", True)), req.get("mode", "")))
@@ -1479,7 +1508,7 @@ class WorldHandler(BaseHTTPRequestHandler):
                 return self._send_json({"ok": False, "error": "hl_catalog.json missing!"})
             g = (q.get("genre") or "mix").strip().lower()
             if g in ("mix", "all"):
-                g = random.choice(["music", "movies", "games", "countries", "animals"])
+                g = random.choice(["music", "movies", "tv", "games", "countries", "animals", "pokemon", "space", "cars", "landmarks", "youtube"])
             excl = {s.strip().lower() for s in (q.get("exclude") or "").split(",") if s.strip()}
             fb = [x for x in cat if x.get("genre") == g]
             pool = [x for x in fb if str(x.get("id", "")).lower() not in excl]
@@ -1490,9 +1519,11 @@ class WorldHandler(BaseHTTPRequestHandler):
                 src = it.get("src", "")
                 if src == "flag" and it.get("code"):
                     return f"https://flagcdn.com/w320/{str(it['code']).lower()}.png"
+                if src == "poke" and it.get("dex"):
+                    return f"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/{int(it['dex'])}.png"
                 img = ""
-                if src in ("itunes", "itunes_movie"):
-                    media = "movie" if src == "itunes_movie" else "music"
+                if src in ("itunes", "itunes_movie", "itunes_tv"):
+                    media = "movie" if src == "itunes_movie" else ("tvShow" if src == "itunes_tv" else "music")
                     ok_i, _, ir, _ = http_req_json("GET", f"https://itunes.apple.com/search?limit=1&media={media}&term=" + urllib.parse.quote(str(it.get("q") or it.get("name", ""))), timeout=6)
                     if ok_i and ir.get("results") and ir["results"][0].get("artworkUrl100"):
                         img = str(ir["results"][0]["artworkUrl100"]).replace("100x100bb", "400x400bb")
@@ -1500,6 +1531,15 @@ class WorldHandler(BaseHTTPRequestHandler):
                     ok_w, _, sm, _ = http_req_json("GET", "https://en.wikipedia.org/api/rest_v1/page/summary/" + str(it["wiki"]), timeout=6)
                     if ok_w:
                         img = str((sm.get("thumbnail") or {}).get("source") or (sm.get("originalimage") or {}).get("source") or "")
+                    if not img:
+                        wk_title = urllib.parse.unquote(str(it["wiki"])).replace("_", " ")
+                        ok_m, _, mw, _ = http_req_json("GET", "https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&piprop=thumbnail&pithumbsize=420&redirects=1&titles=" + urllib.parse.quote(wk_title), timeout=6)
+                        if ok_m:
+                            for pg in ((mw.get("query") or {}).get("pages") or {}).values():
+                                src_u = str(((pg or {}).get("thumbnail") or {}).get("source") or "")
+                                if src_u:
+                                    img = src_u
+                                    break
                 return img
 
             def _fmt(it, im):

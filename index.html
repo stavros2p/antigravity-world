@@ -755,7 +755,7 @@
 
   /* Floating On-Screen To-Do Checklist Widget */
   .todo-float-widget {
-    position: fixed; right: 16px; bottom: 96px; width: min(275px, calc(100vw - 24px));
+    position: fixed; right: 16px; bottom: 96px; width: auto; min-width: 278px; max-width: calc(100vw - 24px);
     background: var(--paper-card); color: var(--ink);
     border: 1.8px solid var(--ui-border); border-radius: 16px;
     box-shadow: 0 5px 0 var(--ui-shadow), 0 14px 32px rgba(10, 15, 32, 0.24);
@@ -765,7 +765,7 @@
   }
   .todo-float-widget.open { display: flex; }
   .todo-float-head {
-    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
     font-size: 13px; font-weight: 900;
     cursor: grab; touch-action: none; padding-bottom: 2px;
   }
@@ -773,8 +773,66 @@
   .todo-float-widget.dragging { box-shadow: 0 10px 28px rgba(10, 15, 32, 0.34); }
   .todo-float-body { display: flex; flex-direction: column; gap: 7px; }
   .todo-float-widget.collapsed .todo-float-body { display: none; }
+  .todo-lists-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+    padding-bottom: 5px; border-bottom: 1.2px dashed rgba(128, 138, 175, 0.32);
+  }
+  .todo-list-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border-radius: 999px;
+    border: 1.4px solid var(--ui-border);
+    background: rgba(128, 138, 175, 0.1); color: var(--ink);
+    font-size: 11.4px; font-weight: 800; cursor: pointer;
+    transition: transform 0.1s ease, background 0.12s ease;
+  }
+  .todo-list-pill:hover { transform: translateY(-1px); }
+  .todo-list-pill.connected {
+    background: var(--accent); color: #ffffff; border-color: var(--accent);
+  }
+  .todo-new-list-row {
+    display: none; gap: 5px; align-items: center;
+  }
+  .todo-new-list-row.open { display: flex; }
+  .todo-float-columns {
+    display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding-bottom: 2px;
+  }
+  .todo-col {
+    min-width: 236px; flex: 1 0 236px; max-width: 295px;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 8px 9px; border-radius: 12px;
+    border: 1.5px solid var(--ui-border);
+    background: rgba(128, 138, 175, 0.06);
+  }
+  .todo-col-bridge {
+    display: flex; align-items: center; justify-content: center;
+    width: 22px; flex-shrink: 0; position: relative;
+  }
+  .todo-col-bridge::before {
+    content: ""; position: absolute; top: 10px; bottom: 10px; left: 50%;
+    border-left: 2px dashed rgba(94, 114, 228, 0.5); transform: translateX(-50%);
+  }
+  .todo-col-bridge span {
+    position: relative; z-index: 1; font-size: 11px; line-height: 1;
+    padding: 3px 4px; border-radius: 999px;
+    background: var(--paper-card); border: 1.3px solid var(--ui-border);
+    box-shadow: 0 2px 0 var(--ui-shadow);
+  }
+  .todo-col-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 4px;
+    font-size: 12.2px; font-weight: 900; min-height: 24px;
+  }
+  .todo-col-title {
+    cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 1px 4px; border-radius: 6px;
+  }
+  .todo-col-title:hover { background: rgba(128, 138, 175, 0.16); }
+  .todo-col-rename-inp {
+    flex: 1; min-width: 0; padding: 2px 6px; border-radius: 6px;
+    border: 1.5px solid var(--accent); background: rgba(255,255,255,0.95);
+    color: #1f2438; font-family: inherit; font-size: 12px; font-weight: 800; user-select: text;
+  }
   .todo-float-list {
-    display: flex; flex-direction: column; gap: 5px; max-height: 185px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 5px; max-height: 205px; overflow-y: auto;
   }
   .todo-float-item {
     display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -784,12 +842,12 @@
   }
   .todo-float-item.done { opacity: 0.6; text-decoration: line-through; }
   .todo-float-add { display: flex; gap: 5px; }
-  .todo-float-add input {
+  .todo-float-add input, .todo-new-list-row input {
     flex: 1; min-width: 0; padding: 5px 9px; border-radius: 9px;
     border: 1.5px solid var(--ui-border); background: rgba(255,255,255,0.92);
     color: #1f2438; font-family: inherit; font-size: 12px; font-weight: 600; user-select: text;
   }
-  body.compact .todo-float-widget { bottom: 92px; right: 8px; width: 235px; padding: 8px 10px; }
+  body.compact .todo-float-widget { bottom: 92px; right: 8px; padding: 8px 10px; }
 </style>
 <script src="/three.min.js"></script>
 <script>
@@ -863,18 +921,21 @@
 </div>
 <div class="todo-float-widget" id="todoFloatWidget">
   <div class="todo-float-head" id="todoFloatHead" title="Drag to move anywhere (double-click to reset)">
-    <span>⋮⋮ ✅ To-Do List <span class="channel-badge" id="todoFloatCount" style="margin-left:3px;">0</span></span>
+    <span>⋮⋮ ✅ To-Do Lists <span class="channel-badge" id="todoFloatCount" style="margin-left:3px;">0</span></span>
     <span style="display:flex; gap:4px; align-items:center;">
+      <button class="sp-x" id="btnTodoNewList" onclick="toggleTodoNewListBar()" title="Create &amp; connect another To-Do list side-by-side" style="font-size:11px; padding:2px 7px;">+ List</button>
       <button class="sp-x" id="btnTodoFloatMin" onclick="toggleTodoFloatMin()" title="Minimize / Expand">—</button>
       <button class="sp-x" onclick="showTodoWidget(false)" title="Hide panel">✕</button>
     </span>
   </div>
   <div class="todo-float-body">
-    <div class="todo-float-add">
-      <input id="todoWidgetInput" type="text" placeholder="Type something to do..." onkeydown="if(event.key==='Enter')addTodoFromWidget()" />
-      <button class="btn-send" style="padding:5px 10px;" onclick="addTodoFromWidget()">Add</button>
+    <div class="todo-new-list-row" id="todoNewListRow">
+      <input id="todoNewListName" type="text" placeholder="List name (e.g. Living Room)..." onkeydown="if(event.key==='Enter')createTodoListFromBar()" />
+      <button class="btn-send" style="padding:5px 9px; font-size:11.5px;" onclick="createTodoListFromBar()" title="Create and connect next to active list">🔗 Connect</button>
+      <button class="sp-x" onclick="toggleTodoNewListBar(false)" title="Cancel">✕</button>
     </div>
-    <div class="todo-float-list" id="todoWidgetList"></div>
+    <div class="todo-lists-bar" id="todoListsBar"></div>
+    <div class="todo-float-columns" id="todoFloatColumns"></div>
   </div>
 </div>
 
@@ -1005,18 +1066,24 @@
 
 <!-- Higher or Lower Modal -->
 <div class="modal-backdrop" id="modalHL">
-  <div class="modal" style="width:min(660px, calc(100% - 28px));">
+  <div class="modal" style="width:min(720px, calc(100% - 28px));">
     <h3><span>Higher or Lower • Pick Your Genre</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
     <div id="hlGenreBar" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
       <button class="chip" data-genre="mix" onclick="setHLGenre('mix', this)" style="background:var(--ink);color:var(--paper);">🎲 All Mix</button>
       <button class="chip" data-genre="music" onclick="setHLGenre('music', this)">🎵 Spotify Plays</button>
       <button class="chip" data-genre="movies" onclick="setHLGenre('movies', this)">🎬 IMDb Ratings</button>
+      <button class="chip" data-genre="tv" onclick="setHLGenre('tv', this)">📺 TV &amp; Anime</button>
       <button class="chip" data-genre="games" onclick="setHLGenre('games', this)">🎮 Game Sales</button>
       <button class="chip" data-genre="countries" onclick="setHLGenre('countries', this)">🌍 Country Pop</button>
       <button class="chip" data-genre="animals" onclick="setHLGenre('animals', this)">🐆 Animal Speed</button>
+      <button class="chip" data-genre="pokemon" onclick="setHLGenre('pokemon', this)">⚡ Pokémon Stats</button>
+      <button class="chip" data-genre="space" onclick="setHLGenre('space', this)">🪐 Space Size</button>
+      <button class="chip" data-genre="cars" onclick="setHLGenre('cars', this)">🏎️ Car Speed</button>
+      <button class="chip" data-genre="landmarks" onclick="setHLGenre('landmarks', this)">🗼 Landmarks</button>
+      <button class="chip" data-genre="youtube" onclick="setHLGenre('youtube', this)">▶️ YouTube Subs</button>
     </div>
     <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:700;">
-      <span id="hlGenreSubtitle">Spotify streams, IMDb ratings, games, countries &amp; animals</span>
+      <span id="hlGenreSubtitle">Music, movies, TV, games, countries, animals, Pokémon, space, cars, landmarks &amp; YouTube</span>
       <span>Streak: <span id="hlStreak">0</span> (Best: <span id="hlBest">0</span>)</span>
     </div>
     <div id="hlContent" style="margin-top:10px; text-align:center;">Pick a genre above and click Deal Live Round!</div>
@@ -1430,6 +1497,7 @@
     </div>
     <div style="font-size:12.5px; font-weight:900; margin-bottom:5px;">Tasks &amp; Study Checklist:</div>
     <div class="field-row" style="margin:6px 0;">
+      <select id="todoModalListSelect" style="max-width:140px; padding:6px 8px; border-radius:8px; border:1.5px solid var(--ui-border); background:var(--paper-card); color:var(--ink); font-family:inherit; font-size:12px; font-weight:700;"></select>
       <input id="todoInput" type="text" placeholder="Add a task (or tell your chibi in chat)..." onkeydown="if(event.key==='Enter')addTodoFromUI()" />
       <button class="action-btn" onclick="addTodoFromUI()">Add</button>
     </div>
@@ -5047,31 +5115,101 @@ let currentHLPair = null;
 let currentHLGenre = 'mix';
 let hlRecentIds = [];
 const HL_GENRE_LABELS = {
-  mix: 'Shuffling across music, movies, games, countries & animals',
+  mix: 'Shuffling across all 11 trivia genres',
   music: 'Total Spotify plays (billions of streams)',
   movies: 'Official IMDb movie ratings (out of 10)',
+  tv: 'Top TV series & anime IMDb ratings (out of 10)',
   games: 'All-time video game sales (millions of copies)',
   countries: 'Country population (millions of people)',
-  animals: 'Wildlife top sprint / dive speed (km/h)'
+  animals: 'Wildlife top sprint / dive speed (km/h)',
+  pokemon: 'Official Pokémon Base Stat Total (BST)',
+  space: 'Celestial diameter across planets, moons & stars (km)',
+  cars: 'Supercar & hypercar top speed (km/h)',
+  landmarks: 'Famous monuments & skyscrapers height (meters)',
+  youtube: 'Most-subscribed YouTube channels (millions of subs)'
 };
-function makeHlFallbackPng(title, cat) {
+function makeHlFallbackPng(title, cat, genre) {
   const cv = document.createElement('canvas');
-  cv.width = 160; cv.height = 160;
+  cv.width = 240; cv.height = 240;
   const x = cv.getContext('2d');
-  x.fillStyle = '#262436'; x.fillRect(0, 0, 160, 160);
-  x.strokeStyle = '#f4f3ef'; x.lineWidth = 6; x.strokeRect(8, 8, 144, 144);
-  x.fillStyle = '#f7cb4d'; x.font = 'bold 16px Consolas, monospace'; x.textAlign = 'center';
-  x.fillText(String(cat || 'TRIVIA').slice(0, 14).toUpperCase(), 80, 42);
-  x.fillStyle = '#ffffff'; x.font = 'bold 15px Consolas, monospace';
-  const words = String(title || 'Item').split(' ').slice(0, 3);
-  words.forEach((w, i) => x.fillText(w.slice(0, 14), 80, 80 + i * 22));
+  const pal = {
+    music: ['#1b233a', '#4d7cfe', '#7fe3c2', 'vinyl'],
+    movies: ['#2b1b2d', '#e86888', '#ffd166', 'clapper'],
+    tv: ['#1d2939', '#6d8cff', '#8ce99a', 'tv'],
+    games: ['#231e3d', '#845ef7', '#ff922b', 'pad'],
+    countries: ['#173042', '#38b2ac', '#fbd38d', 'globe'],
+    animals: ['#1e3525', '#51cf66', '#ffe066', 'paw'],
+    pokemon: ['#331e24', '#ff595e', '#ffca3a', 'poke'],
+    space: ['#12142b', '#5c7cfa', '#fcc419', 'planet'],
+    cars: ['#2d1b1b', '#ff6b6b', '#f8f9fa', 'speed'],
+    landmarks: ['#202c39', '#4dabf7', '#ffd43b', 'tower'],
+    youtube: ['#36151e', '#ff3b5c', '#ffffff', 'play']
+  }[genre] || ['#262436', '#6c8eff', '#f7cb4d', 'star'];
+
+  const g = x.createLinearGradient(0, 0, 240, 240);
+  g.addColorStop(0, pal[0]);
+  g.addColorStop(1, '#141624');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 240, 240);
+
+  x.fillStyle = pal[1] + '33';
+  x.beginPath(); x.arc(120, 92, 62, 0, Math.PI * 2); x.fill();
+
+  x.strokeStyle = pal[2];
+  x.lineWidth = 4;
+  x.fillStyle = pal[1];
+  const icon = pal[3];
+  if (icon === 'poke') {
+    x.beginPath(); x.arc(120, 90, 36, Math.PI, 0); x.fillStyle = '#ff595e'; x.fill();
+    x.beginPath(); x.arc(120, 90, 36, 0, Math.PI); x.fillStyle = '#f8f9fa'; x.fill();
+    x.strokeStyle = '#1f2336'; x.lineWidth = 5; x.beginPath(); x.arc(120, 90, 36, 0, Math.PI * 2); x.stroke();
+    x.beginPath(); x.moveTo(84, 90); x.lineTo(156, 90); x.stroke();
+    x.beginPath(); x.arc(120, 90, 11, 0, Math.PI * 2); x.fillStyle = '#ffffff'; x.fill(); x.stroke();
+  } else if (icon === 'planet') {
+    x.beginPath(); x.arc(120, 90, 28, 0, Math.PI * 2); x.fill(); x.stroke();
+    x.strokeStyle = '#ffe066'; x.lineWidth = 4;
+    x.beginPath(); x.ellipse(120, 90, 52, 14, -0.35, 0, Math.PI * 2); x.stroke();
+  } else if (icon === 'play') {
+    x.fillStyle = '#ff3b5c';
+    x.fillRect(72, 58, 96, 62);
+    x.fillStyle = '#ffffff';
+    x.beginPath(); x.moveTo(108, 72); x.lineTo(108, 106); x.lineTo(142, 89); x.closePath(); x.fill();
+  } else if (icon === 'tower') {
+    x.fillStyle = pal[2];
+    x.beginPath(); x.moveTo(120, 42); x.lineTo(138, 126); x.lineTo(102, 126); x.closePath(); x.fill();
+    x.strokeStyle = '#ffffff'; x.lineWidth = 3; x.beginPath(); x.moveTo(92, 126); x.lineTo(148, 126); x.stroke();
+  } else if (icon === 'vinyl') {
+    x.beginPath(); x.arc(120, 90, 36, 0, Math.PI * 2); x.fillStyle = '#141624'; x.fill(); x.stroke();
+    x.beginPath(); x.arc(120, 90, 13, 0, Math.PI * 2); x.fillStyle = pal[2]; x.fill();
+  } else if (icon === 'speed') {
+    x.beginPath(); x.arc(120, 102, 38, Math.PI, 0); x.stroke();
+    x.strokeStyle = '#ff595e'; x.beginPath(); x.moveTo(120, 102); x.lineTo(146, 74); x.stroke();
+  } else {
+    x.beginPath(); if (x.roundRect) x.roundRect(82, 56, 76, 64, 12); else x.rect(82, 56, 76, 64); x.fill(); x.stroke();
+  }
+
+  x.strokeStyle = '#f4f3ef'; x.lineWidth = 6; x.strokeRect(8, 8, 224, 224);
+  x.fillStyle = pal[2]; x.font = 'bold 14px system-ui, sans-serif'; x.textAlign = 'center';
+  x.fillText(String(cat || 'TRIVIA').slice(0, 20).toUpperCase(), 120, 34);
+  x.fillStyle = '#ffffff'; x.font = 'bold 17px system-ui, sans-serif';
+  const words = String(title || 'Item').split(' ');
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (next.length > 18 && cur) { lines.push(cur); cur = w; } else cur = next;
+  }
+  if (cur) lines.push(cur);
+  lines.slice(0, 3).forEach((ln, i) => x.fillText(ln.slice(0, 22), 120, 166 + i * 22));
   return cv.toDataURL('image/png');
 }
 function hlCardImgTag(item) {
-  const fb = makeHlFallbackPng(item.name, item.game);
+  const fb = makeHlFallbackPng(item.name, item.game, item.genre);
   const src = item.imageUrl ? proxImg(item.imageUrl) : fb;
   const orig = escapeHtml(item.imageUrl || '');
-  return `<img src="${src}" data-orig="${orig}" data-fb="${fb}" style="width:128px;height:128px;object-fit:cover;border-radius:8px;border:2px solid var(--ink);margin:6px auto;" onerror="if(!this.dataset.raw&&this.dataset.orig){this.dataset.raw='1';this.src=this.dataset.orig;}else{this.onerror=null;this.src=this.dataset.fb;}" />`;
+  const isPngCutout = item.genre === 'pokemon';
+  const fit = isPngCutout ? 'object-fit:contain;padding:6px;background:radial-gradient(circle at 50% 45%,#ffffff 0%,#ece9de 100%);' : 'object-fit:cover;background:#f4f2eb;';
+  return `<img src="${src}" data-orig="${orig}" data-fb="${fb}" style="width:128px;height:128px;${fit}border-radius:10px;border:2px solid var(--ink);margin:6px auto;" onerror="if(!this.dataset.raw&&this.dataset.orig){this.dataset.raw='1';this.src=this.dataset.orig;}else{this.onerror=null;this.src=this.dataset.fb;}" />`;
 }
 function setHLGenre(g, btn) {
   currentHLGenre = g || 'mix';
@@ -7548,10 +7686,112 @@ function resetFocusTimer() {
 }
 
 let todoWidgetDismissed = false;
+let todoConnectedIds = [];
+let todoRenamingId = '';
+try {
+  const savedConn = JSON.parse(localStorage.getItem('agyTodoConnectedIds') || '[]');
+  if (Array.isArray(savedConn)) todoConnectedIds = savedConn.filter(x => typeof x === 'string' && x);
+} catch {}
+function saveTodoConnectedIds() {
+  try { localStorage.setItem('agyTodoConnectedIds', JSON.stringify(todoConnectedIds)); } catch {}
+}
+function getTodoListsNormalized() {
+  const mem = state.memories || (state.memories = {});
+  let lists = Array.isArray(mem.todoLists) ? mem.todoLists.filter(l => l && l.id) : [];
+  if (lists.length === 0) {
+    lists = [{ id: 'default', name: 'To-Do List' }];
+    mem.todoLists = lists;
+  }
+  const firstId = lists[0].id;
+  const validIds = new Set(lists.map(l => l.id));
+  todoConnectedIds = todoConnectedIds.filter(id => validIds.has(id));
+  if (todoConnectedIds.length === 0) todoConnectedIds = [firstId];
+  return { lists, firstId, validIds };
+}
+function getTodosForList(listId, listsInfo) {
+  const all = (state.memories && Array.isArray(state.memories.todos)) ? state.memories.todos.filter(Boolean) : [];
+  return all.filter(t => {
+    const lid = (t.listId && listsInfo.validIds.has(t.listId)) ? t.listId : listsInfo.firstId;
+    return lid === listId;
+  });
+}
+function toggleTodoNewListBar(forceState) {
+  const row = document.getElementById('todoNewListRow');
+  if (!row) return;
+  const next = typeof forceState === 'boolean' ? forceState : !row.classList.contains('open');
+  row.classList.toggle('open', next);
+  if (next) {
+    const inp = document.getElementById('todoNewListName');
+    if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 40); }
+  }
+  clampTodoWidgetInViewport();
+}
+async function createTodoListFromBar() {
+  const inp = document.getElementById('todoNewListName');
+  const nm = (inp ? inp.value : '').trim();
+  if (!nm) return;
+  if (inp) inp.value = '';
+  const row = document.getElementById('todoNewListRow');
+  if (row) row.classList.remove('open');
+  const r = await todoCmd('createList', nm, '', '');
+  const newId = r && r.listId ? r.listId : '';
+  if (newId) {
+    if (!todoConnectedIds.includes(newId)) todoConnectedIds.push(newId);
+    saveTodoConnectedIds();
+    renderTodoList();
+    clampTodoWidgetInViewport();
+  }
+}
+function toggleConnectTodoList(lid) {
+  if (!lid) return;
+  const idx = todoConnectedIds.indexOf(lid);
+  if (idx >= 0) {
+    if (todoConnectedIds.length <= 1) return;
+    todoConnectedIds.splice(idx, 1);
+  } else {
+    todoConnectedIds.push(lid);
+  }
+  saveTodoConnectedIds();
+  renderTodoList();
+  clampTodoWidgetInViewport();
+}
+function startRenameTodoList(lid) {
+  todoRenamingId = lid || '';
+  renderTodoList();
+  setTimeout(() => {
+    const inp = document.querySelector(`.todo-col-rename-inp[data-list-id="${todoRenamingId}"]`);
+    if (inp) { inp.focus(); inp.select(); }
+  }, 30);
+}
+async function commitRenameTodoList(lid, val) {
+  const nm = String(val || '').trim();
+  todoRenamingId = '';
+  if (nm) await todoCmd('renameList', nm, '', lid);
+  else renderTodoList();
+}
+async function deleteTodoListById(lid) {
+  const info = getTodoListsNormalized();
+  if (info.lists.length <= 1) return;
+  todoConnectedIds = todoConnectedIds.filter(x => x !== lid);
+  saveTodoConnectedIds();
+  await todoCmd('deleteList', '', '', lid);
+}
+async function addTodoFromColumn(lid) {
+  const inp = document.querySelector(`.todo-col-input[data-list-id="${lid}"]`);
+  const txt = (inp ? inp.value : '').trim();
+  if (!txt) return;
+  if (inp) inp.value = '';
+  todoWidgetDismissed = false;
+  await todoCmd('add', txt, '', lid);
+  setTimeout(() => {
+    const nxt = document.querySelector(`.todo-col-input[data-list-id="${lid}"]`);
+    if (nxt) nxt.focus();
+  }, 30);
+}
 function applyTodoWidgetPos(left, top) {
   const w = document.getElementById('todoFloatWidget');
   if (!w) return;
-  const maxL = Math.max(8, window.innerWidth - (w.offsetWidth || 275) - 8);
+  const maxL = Math.max(8, window.innerWidth - (w.offsetWidth || 278) - 8);
   const maxT = Math.max(8, window.innerHeight - (w.offsetHeight || 110) - 8);
   const clL = Math.max(8, Math.min(maxL, Math.round(left)));
   const clT = Math.max(8, Math.min(maxT, Math.round(top)));
@@ -7560,6 +7800,11 @@ function applyTodoWidgetPos(left, top) {
   w.style.right = 'auto';
   w.style.bottom = 'auto';
   return { left: clL, top: clT };
+}
+function clampTodoWidgetInViewport() {
+  const w = document.getElementById('todoFloatWidget');
+  if (!w || !w.style.left || !w.style.top) return;
+  applyTodoWidgetPos(parseFloat(w.style.left) || 0, parseFloat(w.style.top) || 0);
 }
 function restoreTodoWidgetPos() {
   try {
@@ -7607,11 +7852,7 @@ function restoreTodoWidgetPos() {
     try { localStorage.removeItem('agyTodoWidgetPos'); } catch {}
     toast('To-Do window position reset.');
   });
-  window.addEventListener('resize', () => {
-    if (w.style.left && w.style.top) {
-      applyTodoWidgetPos(parseFloat(w.style.left) || 0, parseFloat(w.style.top) || 0);
-    }
-  });
+  window.addEventListener('resize', clampTodoWidgetInViewport);
 })();
 
 function showTodoWidget(open, expand = false) {
@@ -7641,57 +7882,136 @@ function openTodoWidget() {
   renderTodoList();
   showTodoWidget(true, true);
   setTimeout(() => {
-    const inp = document.getElementById('todoWidgetInput');
+    const inp = document.querySelector('.todo-col-input');
     if (inp) inp.focus();
   }, 60);
 }
 
 async function addTodoFromWidget() {
-  const inp = document.getElementById('todoWidgetInput');
-  const txt = (inp ? inp.value : '').trim();
-  if (!txt) return;
-  if (inp) inp.value = '';
-  todoWidgetDismissed = false;
-  await todoCmd('add', txt, '');
+  const info = getTodoListsNormalized();
+  return addTodoFromColumn(todoConnectedIds[0] || info.firstId);
 }
 
 function renderTodoList() {
+  const info = getTodoListsNormalized();
   const list = (state.memories && Array.isArray(state.memories.todos)) ? state.memories.todos.filter(Boolean) : [];
   const box = document.getElementById('todoList');
+  const modSel = document.getElementById('todoModalListSelect');
+  if (modSel) {
+    const prevVal = modSel.value;
+    modSel.innerHTML = info.lists.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join('');
+    if (prevVal && info.validIds.has(prevVal)) modSel.value = prevVal;
+    else modSel.value = todoConnectedIds[0] || info.firstId;
+  }
+  const listNameById = Object.fromEntries(info.lists.map(l => [l.id, l.name]));
   if (box) {
     if (list.length === 0) {
       box.innerHTML = `<div style="font-size:12px; opacity:0.7; padding:6px;">No tasks yet — add one above or tell ${escapeHtml(getChibiName())} in chat!</div>`;
     } else {
-      box.innerHTML = list.map(t => `
+      box.innerHTML = list.map(t => {
+        const lid = (t.listId && info.validIds.has(t.listId)) ? t.listId : info.firstId;
+        const lName = listNameById[lid] || 'To-Do';
+        return `
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 9px; border:1.5px solid var(--ink); border-radius:6px; background:${t.done ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.5)'};">
           <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; font-size:12.6px; text-decoration:${t.done ? 'line-through' : 'none'}; opacity:${t.done ? 0.65 : 1};">
             <input type="checkbox" ${t.done ? 'checked' : ''} onchange="todoCmd('toggle','','${escapeHtml(t.id || '')}')" style="width:15px;height:15px;" />
-            <span>${escapeHtml(t.text || '')}</span>
+            <span>${info.lists.length > 1 ? `<span class="channel-badge" style="margin-right:5px;">${escapeHtml(lName)}</span>` : ''}${escapeHtml(t.text || '')}</span>
           </label>
           <button class="close-btn" style="padding:1px 7px; font-size:11px;" onclick="todoCmd('delete','','${escapeHtml(t.id || '')}')">✕</button>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
     }
   }
-  const wBox = document.getElementById('todoWidgetList');
+
   const wCnt = document.getElementById('todoFloatCount');
   const pending = list.filter(t => !t.done).length;
   if (wCnt) wCnt.textContent = `${pending} left`;
-  if (wBox) {
-    if (list.length === 0) {
-      wBox.innerHTML = '<div style="font-size:11.8px; color:var(--ink-soft); padding:4px 2px;">No tasks yet — type one above!</div>';
-    } else {
-      wBox.innerHTML = list.map(t => `
-        <div class="todo-float-item ${t.done ? 'done' : ''}">
-          <label style="display:flex; align-items:center; gap:7px; cursor:pointer; flex:1; min-width:0;">
-            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="todoCmd('toggle','','${escapeHtml(t.id || '')}')" style="width:14px;height:14px; flex-shrink:0;" />
-            <span style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(t.text || '')}</span>
-          </label>
-          <button class="sp-x" onclick="todoCmd('delete','','${escapeHtml(t.id || '')}')" title="Delete task">✕</button>
-        </div>
-      `).join('');
-    }
+
+  const bar = document.getElementById('todoListsBar');
+  if (bar) {
+    const connSet = new Set(todoConnectedIds);
+    bar.innerHTML = info.lists.map(l => {
+      const cnt = getTodosForList(l.id, info).filter(t => !t.done).length;
+      const isConn = connSet.has(l.id);
+      return `<button type="button" class="todo-list-pill ${isConn ? 'connected' : ''}" data-list-id="${escapeHtml(l.id)}" title="${isConn ? 'Connected side-by-side (click to unlink)' : 'Click to connect next to active lists'}">${isConn ? '🔗 ' : ''}${escapeHtml(l.name)} <span>(${cnt})</span></button>`;
+    }).join('') + (info.lists.length > 1 ? `<span style="font-size:10.5px; color:var(--ink-soft); margin-left:auto;">Click pills to connect side-by-side</span>` : '');
+    bar.querySelectorAll('.todo-list-pill').forEach(btn => {
+      btn.onclick = () => toggleConnectTodoList(btn.getAttribute('data-list-id'));
+    });
   }
+
+  const colsWrap = document.getElementById('todoFloatColumns');
+  if (colsWrap) {
+    const activeLists = todoConnectedIds.map(id => info.lists.find(l => l.id === id)).filter(Boolean);
+    const colsHtml = activeLists.map((l, idx) => {
+      const items = getTodosForList(l.id, info);
+      const leftCnt = items.filter(t => !t.done).length;
+      const isRen = todoRenamingId === l.id;
+      const headInner = isRen
+        ? `<input class="todo-col-rename-inp" data-list-id="${escapeHtml(l.id)}" type="text" value="${escapeHtml(l.name)}" maxlength="36" />`
+        : `<span class="todo-col-title" data-rename-id="${escapeHtml(l.id)}" title="Click to rename list">${escapeHtml(l.name)}</span>`;
+      const itemsHtml = items.length === 0
+        ? `<div style="font-size:11.5px; color:var(--ink-soft); padding:4px 2px;">Empty — add tasks below!</div>`
+        : items.map(t => `
+          <div class="todo-float-item ${t.done ? 'done' : ''}">
+            <label style="display:flex; align-items:center; gap:7px; cursor:pointer; flex:1; min-width:0;">
+              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="todoCmd('toggle','','${escapeHtml(t.id || '')}')" style="width:14px;height:14px; flex-shrink:0;" />
+              <span style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(t.text || '')}</span>
+            </label>
+            <button class="sp-x" onclick="todoCmd('delete','','${escapeHtml(t.id || '')}')" title="Delete task">✕</button>
+          </div>`).join('');
+      const colHtml = `
+        <div class="todo-col" data-col-id="${escapeHtml(l.id)}">
+          <div class="todo-col-head">
+            <span style="display:flex; align-items:center; gap:4px; flex:1; min-width:0;">
+              ${headInner}
+              <span class="channel-badge">${leftCnt}</span>
+            </span>
+            <span style="display:flex; gap:3px; align-items:center; flex-shrink:0;">
+              <button type="button" class="sp-x" data-edit-id="${escapeHtml(l.id)}" title="Rename list">✎</button>
+              ${activeLists.length > 1 ? `<button type="button" class="sp-x" data-unlink-id="${escapeHtml(l.id)}" title="Unlink from side-by-side">⊟</button>` : ''}
+              ${info.lists.length > 1 ? `<button type="button" class="sp-x" data-del-list-id="${escapeHtml(l.id)}" title="Delete entire list">✕</button>` : ''}
+            </span>
+          </div>
+          <div class="todo-float-add">
+            <input class="todo-col-input" data-list-id="${escapeHtml(l.id)}" type="text" placeholder="Add to ${escapeHtml(l.name)}..." />
+            <button type="button" class="btn-send todo-col-add-btn" data-list-id="${escapeHtml(l.id)}" style="padding:5px 9px; font-size:11.5px;">Add</button>
+          </div>
+          <div class="todo-float-list">${itemsHtml}</div>
+        </div>`;
+      return idx > 0 ? `<div class="todo-col-bridge" title="Connected side-by-side"><span>🔗</span></div>${colHtml}` : colHtml;
+    }).join('');
+    colsWrap.innerHTML = colsHtml;
+
+    colsWrap.querySelectorAll('.todo-col-title').forEach(el => {
+      el.onclick = () => startRenameTodoList(el.getAttribute('data-rename-id'));
+    });
+    colsWrap.querySelectorAll('[data-edit-id]').forEach(btn => {
+      btn.onclick = () => startRenameTodoList(btn.getAttribute('data-edit-id'));
+    });
+    colsWrap.querySelectorAll('.todo-col-rename-inp').forEach(inp => {
+      inp.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitRenameTodoList(inp.getAttribute('data-list-id'), inp.value); }
+        else if (e.key === 'Escape') { todoRenamingId = ''; renderTodoList(); }
+      };
+      inp.onblur = () => {
+        if (todoRenamingId === inp.getAttribute('data-list-id')) commitRenameTodoList(inp.getAttribute('data-list-id'), inp.value);
+      };
+    });
+    colsWrap.querySelectorAll('[data-unlink-id]').forEach(btn => {
+      btn.onclick = () => toggleConnectTodoList(btn.getAttribute('data-unlink-id'));
+    });
+    colsWrap.querySelectorAll('[data-del-list-id]').forEach(btn => {
+      btn.onclick = () => deleteTodoListById(btn.getAttribute('data-del-list-id'));
+    });
+    colsWrap.querySelectorAll('.todo-col-input').forEach(inp => {
+      inp.onkeydown = (e) => { if (e.key === 'Enter') addTodoFromColumn(inp.getAttribute('data-list-id')); };
+    });
+    colsWrap.querySelectorAll('.todo-col-add-btn').forEach(btn => {
+      btn.onclick = () => addTodoFromColumn(btn.getAttribute('data-list-id'));
+    });
+  }
+
   const fw = document.getElementById('todoFloatWidget');
   if (fw && list.length > 0 && !todoWidgetDismissed && !fw.classList.contains('open')) {
     fw.classList.add('open');
@@ -7699,20 +8019,58 @@ function renderTodoList() {
   }
 }
 
-async function todoCmd(cmd, text = '', id = '') {
+function applyLocalTodoFallback(cmd, text, id, listId) {
+  const info = getTodoListsNormalized();
+  const mem = state.memories;
+  let lists = info.lists.slice();
+  let todos = Array.isArray(mem.todos) ? mem.todos.slice() : [];
+  let outListId = listId || info.firstId;
+  if (cmd === 'createList') {
+    outListId = 'l_' + Math.random().toString(16).slice(2, 8);
+    lists.push({ id: outListId, name: (text || `List ${lists.length + 1}`).slice(0, 36) });
+  } else if (cmd === 'renameList' && listId && text) {
+    const tgt = lists.find(l => l.id === listId);
+    if (tgt) tgt.name = text.slice(0, 36);
+  } else if (cmd === 'deleteList' && listId && lists.length > 1) {
+    lists = lists.filter(l => l.id !== listId);
+    todos = todos.filter(t => ((t.listId && info.validIds.has(t.listId)) ? t.listId : info.firstId) !== listId);
+  } else if (cmd === 'add' && text) {
+    const targetLid = info.validIds.has(listId) ? listId : info.firstId;
+    todos.unshift({ id: 't_' + Math.random().toString(16).slice(2, 8), text, done: false, time: '', listId: targetLid });
+  } else if (cmd === 'toggle' && id) {
+    const it = todos.find(t => t.id === id);
+    if (it) it.done = !it.done;
+  } else if (cmd === 'delete' && id) {
+    todos = todos.filter(t => t.id !== id);
+  } else if (cmd === 'clearDone') {
+    todos = todos.filter(t => !t.done);
+  }
+  mem.todoLists = lists;
+  mem.todos = todos;
+  renderTodoList();
+  return { ok: true, listId: outListId };
+}
+
+async function todoCmd(cmd, text = '', id = '', listId = '') {
   const r = await fetch('/api/todo', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cmd, text, id })
+    body: JSON.stringify({ cmd, text, id, listId })
   }).then(x => x.json()).catch(() => null);
-  if (r && r.state) applyState(r.state);
+  if (r && r.state) {
+    applyState(r.state);
+    return r;
+  }
+  return applyLocalTodoFallback(cmd, text, id, listId);
 }
 
 async function addTodoFromUI() {
   const inp = document.getElementById('todoInput');
+  const sel = document.getElementById('todoModalListSelect');
   const txt = (inp.value || '').trim();
   if (!txt) return;
   inp.value = '';
-  await todoCmd('add', txt, '');
+  const lid = sel && sel.value ? sel.value : (todoConnectedIds[0] || '');
+  await todoCmd('add', txt, '', lid);
 }
 
 document.getElementById('btnFocus').onclick = () => { renderTodoList(); syncFocusUI(); openModal('modalFocus'); };
