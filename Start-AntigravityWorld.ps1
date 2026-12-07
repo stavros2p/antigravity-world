@@ -177,7 +177,7 @@ $handler = New-Object System.Net.Http.HttpClientHandler
 $handler.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate
 $Http = New-Object System.Net.Http.HttpClient($handler)
 $Http.Timeout = [TimeSpan]::FromSeconds(24)
-$null = $Http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "AntigravityCompanionWorld/2.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0")
+$null = $Http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "AntigravityWorld/1.0 (https://github.com/stavros2p/antigravity-world)")
 $null = $Http.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9")
 
 function Start-AppWindow([string]$url) {
@@ -1937,23 +1937,41 @@ function Get-HlCatalog {
   return ,@()
 }
 
+function Fetch-WikiPageImage([string]$wkTitle) {
+  if ([string]::IsNullOrWhiteSpace($wkTitle)) { return "" }
+  try {
+    $mw = $jss.DeserializeObject($Http.GetStringAsync("https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&piprop=thumbnail&pithumbsize=420&pilicense=any&redirects=1&titles=$([Uri]::EscapeDataString($wkTitle))").GetAwaiter().GetResult())
+    if ($mw["query"] -and $mw["query"]["pages"]) {
+      foreach ($kv in $mw["query"]["pages"].GetEnumerator()) {
+        $pg = $kv.Value
+        if ($pg -and $pg["thumbnail"] -and $pg["thumbnail"]["source"]) { return [string]$pg["thumbnail"]["source"] }
+      }
+    }
+  } catch {}
+  return ""
+}
+
 function Resolve-HlImage($it) {
   $id = [string]$it["id"]
   if ($id -and $script:hlImgCache.ContainsKey($id) -and $script:hlImgCache[$id]) { return $script:hlImgCache[$id] }
   $src = [string]$it["src"]
+  $genre = ([string]$it["genre"]).ToLowerInvariant()
+  $name = [string]$it["name"]
   $img = ""
   if ($src -eq "flag" -and $it["code"]) {
     $img = "https://flagcdn.com/w320/$(([string]$it['code']).ToLowerInvariant()).png"
-  } elseif ($src -eq "itunes" -or $src -eq "itunes_movie") {
-    $media = $(if ($src -eq "itunes_movie") { "movie" } else { "music" })
-    $qry = $(if ($it["q"]) { [string]$it["q"] } else { [string]$it["name"] })
+  } elseif ($src -eq "poke" -and $it["dex"]) {
+    $img = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/$([int]$it['dex']).png"
+  } elseif ($src -in @("itunes","itunes_movie","itunes_tv") -or $genre -in @("tv","movies","music")) {
+    $media = if ($src -eq "itunes_movie" -or $genre -eq "movies") { "movie" } elseif ($src -eq "itunes_tv" -or $genre -eq "tv") { "tvShow" } else { "music" }
+    $qry = $(if ($it["q"]) { [string]$it["q"] } else { $name })
     try {
       $ir = $jss.DeserializeObject($Http.GetStringAsync("https://itunes.apple.com/search?term=$([Uri]::EscapeDataString($qry))&media=$media&limit=1").GetAwaiter().GetResult())
       if ($ir["results"] -and $ir["results"].Count -gt 0 -and $ir["results"][0]["artworkUrl100"]) {
         $img = ([string]$ir["results"][0]["artworkUrl100"]) -replace '100x100bb', '400x400bb'
       }
     } catch {}
-    if (-not $img -and $src -eq "itunes") {
+    if (-not $img -and $media -eq "music") {
       try {
         $dz = $jss.DeserializeObject($Http.GetStringAsync("https://api.deezer.com/search?limit=1&q=$([Uri]::EscapeDataString($qry))").GetAwaiter().GetResult())
         if ($dz["data"] -and $dz["data"].Count -gt 0 -and $dz["data"][0]["album"]["cover_medium"]) {
@@ -1962,11 +1980,52 @@ function Resolve-HlImage($it) {
       } catch {}
     }
   }
-  if (-not $img -and $it["wiki"]) {
+  if (-not $img -and $genre -eq "games" -and $name) {
     try {
-      $sm = $jss.DeserializeObject($Http.GetStringAsync("https://en.wikipedia.org/api/rest_v1/page/summary/$([string]$it['wiki'])").GetAwaiter().GetResult())
+      $stObj = $jss.DeserializeObject($Http.GetStringAsync("https://store.steampowered.com/api/storesearch/?term=$([Uri]::EscapeDataString($name))&l=english&cc=US").GetAwaiter().GetResult())
+      if ($stObj["items"] -and $stObj["items"].Count -gt 0 -and $stObj["items"][0]["tiny_image"]) {
+        $img = ([string]$stObj["items"][0]["tiny_image"]) -replace 'capsule_sm_120', 'header'
+      }
+    } catch {}
+    if (-not $img) {
+      try {
+        $csArr = $jss.DeserializeObject($Http.GetStringAsync("https://www.cheapshark.com/api/1.0/games?title=$([Uri]::EscapeDataString($name))&limit=1").GetAwaiter().GetResult())
+        if ($csArr -and $csArr.Count -gt 0 -and $csArr[0]["thumb"]) { $img = [string]$csArr[0]["thumb"] }
+      } catch {}
+    }
+  }
+  if (-not $img -and $it["wiki"]) {
+    $wk = [string]$it["wiki"]
+    try {
+      $sm = $jss.DeserializeObject($Http.GetStringAsync("https://en.wikipedia.org/api/rest_v1/page/summary/$wk").GetAwaiter().GetResult())
       if ($sm["thumbnail"] -and $sm["thumbnail"]["source"]) { $img = [string]$sm["thumbnail"]["source"] }
       elseif ($sm["originalimage"] -and $sm["originalimage"]["source"]) { $img = [string]$sm["originalimage"]["source"] }
+    } catch {}
+    if (-not $img) { $img = Fetch-WikiPageImage ([Uri]::UnescapeDataString($wk).Replace("_", " ")) }
+  }
+  if (-not $img -and $name) {
+    try {
+      $sr = $jss.DeserializeObject($Http.GetStringAsync("https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=$([Uri]::EscapeDataString($name))").GetAwaiter().GetResult())
+      if ($sr["query"] -and $sr["query"]["search"] -and $sr["query"]["search"].Count -gt 0) {
+        $img = Fetch-WikiPageImage ([string]$sr["query"]["search"][0]["title"])
+      }
+    } catch {}
+  }
+  if (-not $img -and $name) {
+    try {
+      $cm = $jss.DeserializeObject($Http.GetStringAsync("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=4&prop=imageinfo&iiprop=url|mime&iiurlwidth=420&format=json&gsrsearch=$([Uri]::EscapeDataString($name))").GetAwaiter().GetResult())
+      if ($cm["query"] -and $cm["query"]["pages"]) {
+        foreach ($kv in $cm["query"]["pages"].GetEnumerator()) {
+          $ii = $kv.Value["imageinfo"]
+          if ($ii -and $ii.Count -gt 0) {
+            $mime = ([string]$ii[0]["mime"]).ToLowerInvariant()
+            if ($mime.StartsWith("image/") -and -not $mime.Contains("svg") -and -not $mime.Contains("tiff")) {
+              $u = if ($ii[0]["thumburl"]) { [string]$ii[0]["thumburl"] } else { [string]$ii[0]["url"] }
+              if ($u) { $img = $u; break }
+            }
+          }
+        }
+      }
     } catch {}
   }
   if ($id -and $img) { $script:hlImgCache[$id] = $img }
@@ -1978,7 +2037,7 @@ function New-HigherLowerRound([string]$genre = "mix", [string]$excludeCsv = "") 
   if (-not $cat -or $cat.Count -lt 2) { return @{ ok = $false; error = "hl_catalog.json missing!" } }
   $g = $(if ($genre) { $genre.Trim().ToLowerInvariant() } else { "mix" })
   if ($g -eq "mix" -or $g -eq "all") {
-    $genres = @("music", "movies", "games", "countries", "animals")
+    $genres = @("music", "movies", "tv", "games", "countries", "animals", "pokemon", "space", "cars", "landmarks", "youtube")
     $g = $genres[(Get-Random -Minimum 0 -Maximum $genres.Count)]
   }
   $excl = @{}
@@ -3994,7 +4053,8 @@ while ($script:running) {
             break
           }
           "/api/img" {
-            $iu = [string]$q["url"]
+            $iu = ([string]$q["url"]).Trim()
+            if ($iu -match '^http://') { $iu = 'https://' + $iu.Substring(7) }
             if ($iu -match '^https://') {
               try {
                 $resp = $Http.GetAsync($iu).GetAwaiter().GetResult()

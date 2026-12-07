@@ -41,7 +41,7 @@ STEAM_ICONS_PATH = os.path.join(DATA_DIR, "steam_icons.json")
 MAIL_VAULT_PATH = os.path.join(DATA_DIR, "mail_session.json")
 
 FILE_LOCK = threading.Lock()
-UA = "AntigravityCompanionWorld/2.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0"
+UA = "AntigravityWorld/1.0 (https://github.com/stavros2p/antigravity-world)"
 
 BOUND_PORT = 45777
 RUNNING = True
@@ -1788,8 +1788,10 @@ class WorldHandler(BaseHTTPRequestHandler):
                     pass
             return self._send(404, "application/javascript", b"// three missing")
         if path == "/api/img":
-            iu = q.get("url", "")
-            if iu.startswith("https://"):
+            iu = (q.get("url") or "").strip()
+            if iu.lower().startswith("http://"):
+                iu = "https://" + iu[7:]
+            if iu.lower().startswith("https://"):
                 try:
                     st, ct, b = http_get_bytes(iu, 10)
                     if st == 200:
@@ -1975,30 +1977,69 @@ class WorldHandler(BaseHTTPRequestHandler):
             if len(pool) < 4:
                 pool = fb or cat
 
+            def _fetch_wiki_img(wk_title):
+                if not wk_title:
+                    return ""
+                ok_m, _, mw, _ = http_req_json("GET", "https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&piprop=thumbnail&pithumbsize=420&pilicense=any&redirects=1&titles=" + urllib.parse.quote(wk_title), timeout=6)
+                if ok_m:
+                    for pg in ((mw.get("query") or {}).get("pages") or {}).values():
+                        src_u = str(((pg or {}).get("thumbnail") or {}).get("source") or "")
+                        if src_u:
+                            return src_u
+                return ""
+
             def _resolve_img(it):
                 src = it.get("src", "")
+                genre = str(it.get("genre") or "").lower()
+                name = str(it.get("name") or "")
                 if src == "flag" and it.get("code"):
                     return f"https://flagcdn.com/w320/{str(it['code']).lower()}.png"
                 if src == "poke" and it.get("dex"):
                     return f"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/{int(it['dex'])}.png"
                 img = ""
-                if src in ("itunes", "itunes_movie", "itunes_tv"):
-                    media = "movie" if src == "itunes_movie" else ("tvShow" if src == "itunes_tv" else "music")
-                    ok_i, _, ir, _ = http_req_json("GET", f"https://itunes.apple.com/search?limit=1&media={media}&term=" + urllib.parse.quote(str(it.get("q") or it.get("name", ""))), timeout=6)
+                if src in ("itunes", "itunes_movie", "itunes_tv") or genre in ("tv", "movies", "music"):
+                    media = "movie" if (src == "itunes_movie" or genre == "movies") else ("tvShow" if (src == "itunes_tv" or genre == "tv") else "music")
+                    ok_i, _, ir, _ = http_req_json("GET", f"https://itunes.apple.com/search?limit=1&media={media}&term=" + urllib.parse.quote(str(it.get("q") or name)), timeout=6)
                     if ok_i and ir.get("results") and ir["results"][0].get("artworkUrl100"):
                         img = str(ir["results"][0]["artworkUrl100"]).replace("100x100bb", "400x400bb")
+                    if not img and media == "music":
+                        ok_d, _, dz, _ = http_req_json("GET", "https://api.deezer.com/search?limit=1&q=" + urllib.parse.quote(str(it.get("q") or name)), timeout=6)
+                        if ok_d and dz.get("data"):
+                            img = str(((dz["data"][0].get("album") or {}).get("cover_medium")) or "")
+                if not img and genre == "games" and name:
+                    ok_s, _, st_obj, _ = http_req_json("GET", "https://store.steampowered.com/api/storesearch/?l=english&cc=US&term=" + urllib.parse.quote(name), timeout=6)
+                    if ok_s and isinstance(st_obj, dict) and st_obj.get("items"):
+                        ti = str(st_obj["items"][0].get("tiny_image") or "")
+                        if ti:
+                            img = ti.replace("capsule_sm_120", "header")
+                    if not img:
+                        ok_c, _, cs_arr, _ = http_req_json("GET", "https://www.cheapshark.com/api/1.0/games?limit=1&title=" + urllib.parse.quote(name), timeout=6)
+                        if ok_c and isinstance(cs_arr, list) and cs_arr and cs_arr[0].get("thumb"):
+                            img = str(cs_arr[0]["thumb"])
                 if not img and it.get("wiki"):
                     ok_w, _, sm, _ = http_req_json("GET", "https://en.wikipedia.org/api/rest_v1/page/summary/" + str(it["wiki"]), timeout=6)
                     if ok_w:
                         img = str((sm.get("thumbnail") or {}).get("source") or (sm.get("originalimage") or {}).get("source") or "")
                     if not img:
-                        wk_title = urllib.parse.unquote(str(it["wiki"])).replace("_", " ")
-                        ok_m, _, mw, _ = http_req_json("GET", "https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&piprop=thumbnail&pithumbsize=420&redirects=1&titles=" + urllib.parse.quote(wk_title), timeout=6)
-                        if ok_m:
-                            for pg in ((mw.get("query") or {}).get("pages") or {}).values():
-                                src_u = str(((pg or {}).get("thumbnail") or {}).get("source") or "")
-                                if src_u:
-                                    img = src_u
+                        img = _fetch_wiki_img(urllib.parse.unquote(str(it["wiki"])).replace("_", " "))
+                if not img and name:
+                    ok_sr, _, sr, _ = http_req_json("GET", "https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=" + urllib.parse.quote(name), timeout=6)
+                    if ok_sr:
+                        hits = (sr.get("query") or {}).get("search") or []
+                        if hits:
+                            img = _fetch_wiki_img(str(hits[0].get("title") or ""))
+                if not img and name:
+                    ok_cm, _, cm, _ = http_req_json("GET", "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=4&prop=imageinfo&iiprop=url|mime&iiurlwidth=420&format=json&gsrsearch=" + urllib.parse.quote(name), timeout=6)
+                    if ok_cm:
+                        for pg in ((cm.get("query") or {}).get("pages") or {}).values():
+                            ii = (pg or {}).get("imageinfo") or []
+                            if not ii:
+                                continue
+                            mime = str(ii[0].get("mime") or "").lower()
+                            if mime.startswith("image/") and "svg" not in mime and "tiff" not in mime:
+                                u = str(ii[0].get("thumburl") or ii[0].get("url") or "")
+                                if u:
+                                    img = u
                                     break
                 return img
 
