@@ -878,8 +878,8 @@
   <button class="pill" id="btnRoom" onclick="openRoomModal()" title="8-Player Shared Worlds">
     🌐 <span id="roomHudText">Solo</span>
   </button>
-  <button class="pill" id="btnFocus" title="Pomodoro Focus Timer & To-Do Checklist">
-    ⏱ <span id="focusHudText">Focus</span>
+  <button class="pill" id="btnFocus" title="Open Custom Timer &amp; Tasks">
+    ⏱ <span id="focusHudText">Timer</span>
   </button>
   <button class="pill" id="btnCompact" onclick="toggleCompactMode()" title="Toggle Compact Desktop Widget Mode">
     ◱ Compact
@@ -910,6 +910,9 @@
   </button>
   <button class="dock-pill" id="btnMusic" title="Spotify &amp; 3D Music Machine">
     <span>🎶</span><span>Music</span>
+  </button>
+  <button class="dock-pill" id="btnTimerDock" onclick="openTimerModal()" title="Set custom timers anytime">
+    <span>⏱️</span><span id="timerDockText">Timer</span>
   </button>
 </div>
 
@@ -1452,21 +1455,30 @@
   </div>
 </div>
 
-<!-- Focus Timer (Pomodoro) & To-Do List Modal -->
+<!-- Custom Timer & Tasks Modal -->
 <div class="modal-backdrop" id="modalFocus">
-  <div class="modal" style="width:min(540px, calc(100% - 28px));">
-    <h3><span>⏱ Focus Study Buddy &amp; Tasks</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
-    <div style="border:2px solid var(--ink); border-radius:8px; padding:14px; text-align:center; background:rgba(0,0,0,0.03); margin-bottom:12px;">
+  <div class="modal" style="width:min(550px, calc(100% - 28px));">
+    <h3><span>⏱ Custom Timer &amp; Tasks</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
+    <div style="border:2px solid var(--ink); border-radius:10px; padding:14px; text-align:center; background:rgba(0,0,0,0.03); margin-bottom:12px;">
       <div id="focusTimerDisplay" style="font-size:38px; font-weight:900; letter-spacing:2px; font-variant-numeric:tabular-nums;">25:00</div>
-      <div id="focusModeLabel" style="font-size:12px; color:var(--ink-soft); margin:4px 0 10px 0;">Ready to lock in together at the 3D desk</div>
+      <div id="focusModeLabel" style="font-size:12px; color:var(--ink-soft); margin:4px 0 10px 0;">Set any custom timer or pick a quick preset</div>
+      <div style="display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+        <input id="customTimerLabel" type="text" placeholder="Label (optional)" maxlength="28" style="width:128px; padding:5px 8px; border-radius:8px; border:1.5px solid var(--ui-border); background:rgba(255,255,255,0.92); color:#1f2438; font-family:inherit; font-size:12px; font-weight:700;" />
+        <label style="font-size:11.5px; font-weight:800; display:inline-flex; align-items:center; gap:3px;"><input id="customTimerH" type="number" min="0" max="23" value="0" style="width:46px; padding:5px 6px; border-radius:8px; border:1.5px solid var(--ui-border); background:rgba(255,255,255,0.92); color:#1f2438; font-family:inherit; font-size:12px; font-weight:800;" />h</label>
+        <label style="font-size:11.5px; font-weight:800; display:inline-flex; align-items:center; gap:3px;"><input id="customTimerM" type="number" min="0" max="999" value="10" style="width:52px; padding:5px 6px; border-radius:8px; border:1.5px solid var(--ui-border); background:rgba(255,255,255,0.92); color:#1f2438; font-family:inherit; font-size:12px; font-weight:800;" />m</label>
+        <label style="font-size:11.5px; font-weight:800; display:inline-flex; align-items:center; gap:3px;"><input id="customTimerS" type="number" min="0" max="59" value="0" style="width:46px; padding:5px 6px; border-radius:8px; border:1.5px solid var(--ui-border); background:rgba(255,255,255,0.92); color:#1f2438; font-family:inherit; font-size:12px; font-weight:800;" />s</label>
+        <button type="button" class="action-btn" id="btnSetCustomTimer" onclick="applyCustomTimer(true)" style="padding:5px 11px; font-size:12px;">Start Custom</button>
+        <button type="button" class="action-btn secondary" onclick="applyCustomTimer(false)" style="padding:5px 10px; font-size:12px;">Set</button>
+      </div>
       <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:9px;">
-        <button class="chip" onclick="setFocusPreset(25, 'Focus')">25m Focus</button>
-        <button class="chip" onclick="setFocusPreset(50, 'Deep Work')">50m Deep</button>
+        <button class="chip" onclick="setFocusPreset(1, '1m Quick')">1m Quick</button>
         <button class="chip" onclick="setFocusPreset(5, 'Short Break')">5m Break</button>
         <button class="chip" onclick="setFocusPreset(15, 'Long Break')">15m Break</button>
+        <button class="chip" onclick="setFocusPreset(25, 'Focus')">25m Focus</button>
+        <button class="chip" onclick="setFocusPreset(50, 'Deep Work')">50m Deep</button>
       </div>
       <div style="display:flex; gap:8px; justify-content:center;">
-        <button class="action-btn" id="btnFocusToggle" onclick="toggleFocusTimer()">Start Session</button>
+        <button class="action-btn" id="btnFocusToggle" onclick="toggleFocusTimer()">Start Timer</button>
         <button class="action-btn secondary" onclick="resetFocusTimer()">Reset</button>
       </div>
     </div>
@@ -1671,6 +1683,12 @@
         <div class="channel-ico" style="background:rgba(47,168,110,0.16);">✅</div>
         <div class="channel-title"><span>To-Do List</span></div>
         <div class="channel-sub">Pop up your on-screen checklist to add &amp; tick tasks right away.</div>
+      </button>
+
+      <button class="channel-tile" id="btnTimerApp" onclick="closeModals(); openTimerModal();">
+        <div class="channel-ico" style="background:rgba(240,101,149,0.18);">⏱️</div>
+        <div class="channel-title"><span>Timer</span></div>
+        <div class="channel-sub">Set custom countdown timers (hours, minutes, seconds) or presets anytime.</div>
       </button>
 
       <button class="channel-tile" id="btnMiiMaker">
@@ -7398,12 +7416,15 @@ document.getElementById('btnWeather').onclick = async () => {
   await syncLiveWeatherNow(state.weatherCity || '', false);
 };
 
-// ==================== POMODORO FOCUS TIMER & TO-DO CHECKLIST ====================
-const focusState = { running: false, totalSec: 1500, remainSec: 1500, modeLabel: 'focus', interval: null };
+// ==================== CUSTOM TIMER & TO-DO CHECKLIST ====================
+const focusState = { running: false, totalSec: 1500, remainSec: 1500, modeLabel: 'Timer', interval: null };
 
 function formatFocusClock(sec) {
-  const m = Math.floor(Math.max(0, sec) / 60);
-  const s = Math.max(0, sec) % 60;
+  const sAll = Math.max(0, Math.round(sec));
+  const h = Math.floor(sAll / 3600);
+  const m = Math.floor((sAll % 3600) / 60);
+  const s = sAll % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
@@ -7412,20 +7433,44 @@ function syncFocusUI() {
   const l = document.getElementById('focusModeLabel');
   const b = document.getElementById('btnFocusToggle');
   const h = document.getElementById('focusHudText');
+  const dt = document.getElementById('timerDockText');
   const txt = formatFocusClock(focusState.remainSec);
   if (d) d.textContent = txt;
-  if (l) l.textContent = focusState.running ? `${focusState.modeLabel} running — ${getChibiName()} is studying at the desk!` : `${focusState.modeLabel} (${Math.round(focusState.totalSec/60)}m)`;
-  if (b) b.textContent = focusState.running ? 'Pause' : 'Start Session';
-  if (h) h.textContent = focusState.running ? txt : 'Focus';
+  if (l) l.textContent = focusState.running ? `${focusState.modeLabel} running (${txt} left)` : `${focusState.modeLabel} ready (${formatFocusClock(focusState.totalSec)})`;
+  if (b) b.textContent = focusState.running ? 'Pause' : 'Start Timer';
+  if (h) h.textContent = focusState.running ? txt : 'Timer';
+  if (dt) dt.textContent = focusState.running ? txt : 'Timer';
+}
+
+function setTimerSeconds(totalSecs, label) {
+  if (focusState.interval) { clearInterval(focusState.interval); focusState.interval = null; }
+  focusState.running = false;
+  focusState.totalSec = Math.max(1, Math.round(totalSecs));
+  focusState.remainSec = focusState.totalSec;
+  focusState.modeLabel = (label || 'Custom Timer').trim() || 'Custom Timer';
+  syncFocusUI();
 }
 
 function setFocusPreset(mins, label) {
-  if (focusState.interval) { clearInterval(focusState.interval); focusState.interval = null; }
-  focusState.running = false;
-  focusState.totalSec = Math.max(60, Math.round(mins * 60));
-  focusState.remainSec = focusState.totalSec;
-  focusState.modeLabel = label || 'focus';
+  setTimerSeconds(Math.max(1, Math.round(mins * 60)), label || 'Timer');
+}
+
+function applyCustomTimer(startNow = true) {
+  const h = Math.max(0, parseInt((document.getElementById('customTimerH') || {}).value, 10) || 0);
+  const m = Math.max(0, parseInt((document.getElementById('customTimerM') || {}).value, 10) || 0);
+  const s = Math.max(0, parseInt((document.getElementById('customTimerS') || {}).value, 10) || 0);
+  const rawLbl = String((document.getElementById('customTimerLabel') || {}).value || '').trim();
+  const total = h * 3600 + m * 60 + s;
+  if (total <= 0) { toast('Enter at least 1 second!'); return; }
+  setTimerSeconds(total, rawLbl || `Custom (${formatFocusClock(total)})`);
+  if (startNow) toggleFocusTimer();
+  else toast(`Timer set to ${formatFocusClock(total)}`);
+}
+
+function openTimerModal() {
+  renderTodoList();
   syncFocusUI();
+  openModal('modalFocus');
 }
 
 function startFocusMinutes(mins, label = 'focus') {
@@ -7441,6 +7486,7 @@ function toggleFocusTimer() {
     syncFocusUI();
     return;
   }
+  if (focusState.remainSec <= 0) focusState.remainSec = focusState.totalSec;
   focusState.running = true;
   walkAgyTo('desk', 'thinking');
   flyCameraToPlace('desk');
@@ -7453,8 +7499,8 @@ function toggleFocusTimer() {
       focusState.remainSec = 0;
       syncFocusUI();
       playMelodyArray([67, 72, 76, 79]);
-      setBubble(`${focusState.modeLabel} session complete! stretch & take a breather~`, 'happy', 12);
-      toast(`${focusState.modeLabel} complete!`);
+      setBubble(`${focusState.modeLabel} complete!`, 'happy', 12);
+      toast(`${focusState.modeLabel} finished!`);
       return;
     }
     syncFocusUI();
@@ -7463,7 +7509,7 @@ function toggleFocusTimer() {
 }
 
 function resetFocusTimer() {
-  setFocusPreset(Math.round(focusState.totalSec / 60), focusState.modeLabel);
+  setTimerSeconds(focusState.totalSec, focusState.modeLabel);
 }
 
 let todoWidgetDismissed = false;
@@ -7854,7 +7900,7 @@ async function addTodoFromUI() {
   await todoCmd('add', txt, '', lid);
 }
 
-document.getElementById('btnFocus').onclick = () => { renderTodoList(); syncFocusUI(); openModal('modalFocus'); };
+document.getElementById('btnFocus').onclick = () => { openTimerModal(); };
 
 // ==================== TOMODACHI VOICE BLIPS, MII SHARE CODES & CROWD MODE ====================
 function speakMiiBlips(text, emote = 'curious') {
