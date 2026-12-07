@@ -571,9 +571,13 @@ namespace AntigravityWorld
             {
                 imgUrl = "https://flagcdn.com/w320/" + Str(it, "code").ToLowerInvariant() + ".png";
             }
-            else if (src == "itunes" || src == "itunes_movie")
+            else if (src == "poke" && !string.IsNullOrEmpty(Str(it, "dex")))
             {
-                string media = src == "itunes_movie" ? "movie" : "music";
+                imgUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/" + Str(it, "dex") + ".png";
+            }
+            else if (src == "itunes" || src == "itunes_movie" || src == "itunes_tv")
+            {
+                string media = src == "itunes_movie" ? "movie" : (src == "itunes_tv" ? "tvShow" : "music");
                 string q = Str(it, "q", Str(it, "name"));
                 try
                 {
@@ -619,6 +623,26 @@ namespace AntigravityWorld
                     }
                 }
                 catch { }
+                if (string.IsNullOrEmpty(imgUrl))
+                {
+                    try
+                    {
+                        string wkTitle = Uri.UnescapeDataString(wk).Replace("_", " ");
+                        var mw = FromJson(Http.GetStringAsync("https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&piprop=thumbnail&pithumbsize=420&redirects=1&titles=" + Uri.EscapeDataString(wkTitle)).GetAwaiter().GetResult());
+                        var qObj = mw.ContainsKey("query") ? mw["query"] as Dictionary<string, object> : null;
+                        var pages = qObj != null && qObj.ContainsKey("pages") ? qObj["pages"] as Dictionary<string, object> : null;
+                        if (pages != null)
+                        {
+                            foreach (var kv in pages)
+                            {
+                                var pg = kv.Value as Dictionary<string, object>;
+                                var th = pg != null && pg.ContainsKey("thumbnail") ? pg["thumbnail"] as Dictionary<string, object> : null;
+                                if (th != null && !string.IsNullOrEmpty(Str(th, "source"))) { imgUrl = Str(th, "source"); break; }
+                            }
+                        }
+                    }
+                    catch { }
+                }
             }
 
             if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(imgUrl))
@@ -648,7 +672,7 @@ namespace AntigravityWorld
             string g = (genre ?? "mix").Trim().ToLowerInvariant();
             if (g == "mix" || g == "all")
             {
-                var genres = new[] { "music", "movies", "games", "countries", "animals" };
+                var genres = new[] { "music", "movies", "tv", "games", "countries", "animals", "pokemon", "space", "cars", "landmarks", "youtube" };
                 g = genres[Rng.Next(genres.Length)];
             }
             var excl = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1045,21 +1069,68 @@ namespace AntigravityWorld
             catch { return new Dictionary<string, object> { { "ok", false }, { "error", "Weather lookup failed" }, { "condition", "clear" } }; }
         }
 
-        internal static Dictionary<string, object> InvokeTodoAction(string cmd, string text = "", string todoId = "")
+        internal static Dictionary<string, object> InvokeTodoAction(string cmd, string text = "", string todoId = "", string listId = "")
         {
             lock (StateLock)
             {
                 try
                 {
                     var mem = LoadJsonFile(MemoriesPath);
+                    var lists = new List<Dictionary<string, object>>();
+                    if (mem.ContainsKey("todoLists") && mem["todoLists"] is ArrayList)
+                        foreach (var x in (ArrayList)mem["todoLists"]) { var d = x as Dictionary<string, object>; if (d != null && !string.IsNullOrEmpty(Str(d, "id"))) lists.Add(d); }
+                    if (lists.Count == 0)
+                        lists.Add(new Dictionary<string, object> { { "id", "default" }, { "name", "To-Do List" } });
+
                     var list = new List<Dictionary<string, object>>();
                     if (mem.ContainsKey("todos") && mem["todos"] is ArrayList)
                         foreach (var x in (ArrayList)mem["todos"]) { var d = x as Dictionary<string, object>; if (d != null) list.Add(d); }
 
-                    if (cmd == "add" && !string.IsNullOrWhiteSpace(text))
+                    string firstListId = Str(lists[0], "id", "default");
+                    string targetListId = string.IsNullOrEmpty(listId) ? firstListId : listId;
+                    string createdListId = "";
+
+                    if (cmd == "createList")
                     {
-                        list.Insert(0, new Dictionary<string, object> { { "id", "t_" + Guid.NewGuid().ToString("N").Substring(0, 6) }, { "text", text.Trim() }, { "done", false }, { "time", DateTime.Now.ToString("HH:mm") } });
-                        while (list.Count > 25) list.RemoveAt(list.Count - 1);
+                        if (lists.Count < 12)
+                        {
+                            createdListId = "l_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                            string nm = string.IsNullOrWhiteSpace(text) ? ("List " + (lists.Count + 1)) : text.Trim();
+                            if (nm.Length > 36) nm = nm.Substring(0, 36);
+                            lists.Add(new Dictionary<string, object> { { "id", createdListId }, { "name", nm } });
+                            targetListId = createdListId;
+                        }
+                    }
+                    else if (cmd == "renameList" && !string.IsNullOrEmpty(listId) && !string.IsNullOrWhiteSpace(text))
+                    {
+                        string nm = text.Trim();
+                        if (nm.Length > 36) nm = nm.Substring(0, 36);
+                        foreach (var l in lists) if (Str(l, "id") == listId) { l["name"] = nm; break; }
+                    }
+                    else if (cmd == "deleteList" && !string.IsNullOrEmpty(listId) && lists.Count > 1)
+                    {
+                        lists.RemoveAll(l => Str(l, "id") == listId);
+                        string newFirst = Str(lists[0], "id", "default");
+                        list.RemoveAll(x => {
+                            string xLid = Str(x, "listId");
+                            if (string.IsNullOrEmpty(xLid)) xLid = firstListId;
+                            return xLid == listId;
+                        });
+                        targetListId = newFirst;
+                    }
+                    else if (cmd == "add" && !string.IsNullOrWhiteSpace(text))
+                    {
+                        bool exists = false;
+                        foreach (var l in lists) if (Str(l, "id") == targetListId) { exists = true; break; }
+                        if (!exists) targetListId = firstListId;
+                        list.Insert(0, new Dictionary<string, object> {
+                            { "id", "t_" + Guid.NewGuid().ToString("N").Substring(0, 6) },
+                            { "text", text.Trim() },
+                            { "done", false },
+                            { "time", DateTime.Now.ToString("HH:mm") },
+                            { "listId", targetListId }
+                        });
+                        while (list.Count > 120) list.RemoveAt(list.Count - 1);
                     }
                     else if (cmd == "toggle" && !string.IsNullOrEmpty(todoId))
                     {
@@ -1071,11 +1142,12 @@ namespace AntigravityWorld
                     }
                     else if (cmd == "clearDone")
                     {
-                        list.RemoveAll(x => Bool(x, "done"));
+                        list.RemoveAll(x => Bool(x, "done") && (string.IsNullOrEmpty(listId) || (string.IsNullOrEmpty(Str(x, "listId")) ? firstListId : Str(x, "listId")) == listId));
                     }
+                    mem["todoLists"] = lists.ToArray();
                     mem["todos"] = list.ToArray();
                     SaveJsonFile(MemoriesPath, mem);
-                    return new Dictionary<string, object> { { "ok", true }, { "todos", mem["todos"] }, { "state", GetStatePayload() } };
+                    return new Dictionary<string, object> { { "ok", true }, { "listId", string.IsNullOrEmpty(createdListId) ? targetListId : createdListId }, { "todoLists", mem["todoLists"] }, { "todos", mem["todos"] }, { "state", GetStatePayload() } };
                 }
                 catch { return new Dictionary<string, object> { { "ok", false } }; }
             }
