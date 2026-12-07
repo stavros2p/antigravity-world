@@ -7681,15 +7681,26 @@ async function syncLiveWeatherNow(city, silent = false) {
       }
       applyWeatherVisuals(r.condition, `${r.city} ${r.tempC}°C`);
       if (!silent) toast(`Weather synced: ${r.city} (${r.label})`);
+      return true;
     } else if (!silent) {
-      toast((r && r.error) || 'Could not detect local weather.');
+      toast((r && r.error) || 'Could not detect local weather — set your city in Brain Settings!');
     }
-  } catch (e) { if (!silent) toast('Weather lookup failed.'); }
+    return false;
+  } catch (e) {
+    if (!silent) toast('Weather lookup failed — enter your city in Brain Settings.');
+    return false;
+  }
 }
 
 document.getElementById('btnWeather').onclick = async () => {
   toast('Syncing weather for your location...');
-  await syncLiveWeatherNow(state.weatherCity || '', false);
+  const ok = await syncLiveWeatherNow(state.weatherCity || '', false);
+  if (!ok) {
+    closeModals();
+    openModal('modalBrain');
+    const wc = document.getElementById('cfgWeatherCity');
+    if (wc) { wc.focus(); wc.select(); }
+  }
 };
 
 // ==================== CUSTOM TIMER & TO-DO CHECKLIST ====================

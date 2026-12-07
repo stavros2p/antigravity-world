@@ -575,6 +575,30 @@ def _build_city_candidates(c):
     return cands
 
 
+def _fetch_wttr_weather(query, city_fallback, is_auto):
+    path = "https://wttr.in/?format=j1" if not query else ("https://wttr.in/" + urllib.parse.quote(str(query)) + "?format=j1")
+    ok_w, _, wj, _ = http_req_json("GET", path, timeout=9)
+    cc_list = (wj.get("current_condition") or []) if ok_w and isinstance(wj, dict) else []
+    if not cc_list:
+        return None
+    cc = cc_list[0]
+    t_c = round(float(cc.get("temp_C", 0)), 1)
+    w_code = int(cc.get("weatherCode", 0))
+    w_desc = str(((cc.get("weatherDesc") or [{}])[0]).get("value", "Clear"))
+    area_city = city_fallback
+    if not area_city:
+        na = wj.get("nearest_area") or []
+        if na and isinstance(na[0], dict):
+            an = na[0].get("areaName") or []
+            if an and isinstance(an[0], dict):
+                area_city = str(an[0].get("value") or "")
+    if not area_city:
+        area_city = "Local Area" if is_auto else str(query)
+    dl = w_desc.lower()
+    cond = "storm" if (w_code >= 386 or "thunder" in dl) else ("snow" if ("snow" in dl or w_code in (179, 227, 230) or 317 <= w_code <= 377) else ("rain" if ("rain" in dl or "drizzle" in dl or 176 <= w_code <= 365) else ("cloudy" if 116 <= w_code <= 143 else "clear")))
+    return {"ok": True, "city": area_city, "auto": is_auto, "tempC": t_c, "code": w_code, "condition": cond, "label": f"{w_desc} • {t_c}°C"}
+
+
 def get_live_weather(city):
     c = (city or "").strip()
     key = c.lower() if c else "__auto__"
@@ -587,11 +611,18 @@ def get_live_weather(city):
         if ok_ip and ipo.get("success") and ipo.get("latitude") is not None:
             lat, lon, disp = ipo["latitude"], ipo["longitude"], ipo.get("city") or "Local Area"
         if lat is None:
+            ok_gip, _, gip, _ = http_req_json("GET", "https://get.geojs.io/v1/ip/geo.json", timeout=8)
+            if ok_gip and gip.get("latitude") and gip.get("longitude"):
+                lat, lon, disp = gip["latitude"], gip["longitude"], gip.get("city") or "Local Area"
+        if lat is None:
+            ok_inf, _, inf, _ = http_req_json("GET", "https://ipinfo.io/json", timeout=8)
+            if ok_inf and "," in str(inf.get("loc") or ""):
+                pts = str(inf["loc"]).split(",", 1)
+                lat, lon, disp = pts[0].strip(), pts[1].strip(), inf.get("city") or "Local Area"
+        if lat is None:
             ok_ip2, _, ip2, _ = http_req_json("GET", "http://ip-api.com/json/?fields=status,city,lat,lon", timeout=8)
             if ok_ip2 and ip2.get("status") == "success" and ip2.get("lat") is not None:
                 lat, lon, disp = ip2["lat"], ip2["lon"], ip2.get("city") or "Local Area"
-        if lat is None:
-            return {"ok": False, "error": "Could not detect your location", "condition": "clear", "label": "Location unavailable"}
     else:
         cands = _build_city_candidates(c)
         for cand in cands:
@@ -630,22 +661,22 @@ def get_live_weather(city):
             out = {"ok": True, "city": disp, "auto": is_auto, "tempC": temp, "code": wc, "condition": cond, "label": f"{desc} • {temp}°C"}
             WEATHER_CACHE[key] = (time.time(), out)
             return out
+        wt_coord = _fetch_wttr_weather(f"{lat},{lon}", disp, is_auto)
+        if wt_coord:
+            WEATHER_CACHE[key] = (time.time(), wt_coord)
+            return wt_coord
     if c:
         for cand in _build_city_candidates(c):
-            ok_w, _, wj, _ = http_req_json("GET", "https://wttr.in/" + urllib.parse.quote(cand) + "?format=j1", timeout=8)
-            cc_list = (wj.get("current_condition") or []) if ok_w and isinstance(wj, dict) else []
-            if cc_list:
-                cc = cc_list[0]
-                t_c = round(float(cc.get("temp_C", 0)), 1)
-                w_code = int(cc.get("weatherCode", 0))
-                w_desc = str(((cc.get("weatherDesc") or [{}])[0]).get("value", "Clear"))
-                dl = w_desc.lower()
-                cond = "storm" if (w_code >= 386 or "thunder" in dl) else ("snow" if ("snow" in dl or w_code in (179, 227, 230)) else ("rain" if ("rain" in dl or "drizzle" in dl or 176 <= w_code <= 365) else ("cloudy" if 116 <= w_code <= 143 else "clear")))
-                out = {"ok": True, "city": disp or cand, "auto": False, "tempC": t_c, "code": w_code, "condition": cond, "label": f"{w_desc} • {t_c}°C"}
-                WEATHER_CACHE[key] = (time.time(), out)
-                return out
+            wt_city = _fetch_wttr_weather(cand, disp, False)
+            if wt_city:
+                WEATHER_CACHE[key] = (time.time(), wt_city)
+                return wt_city
         return {"ok": False, "error": f"City '{c}' not found (try Skydra, Greece)", "condition": "clear"}
-    return {"ok": False, "error": "Weather lookup failed", "condition": "clear"}
+    wt_auto = _fetch_wttr_weather("", "", True)
+    if wt_auto:
+        WEATHER_CACHE[key] = (time.time(), wt_auto)
+        return wt_auto
+    return {"ok": False, "error": "Could not auto-detect weather — try setting your city in AI Brain settings", "condition": "clear"}
 
 
 def parse_price_number(s):

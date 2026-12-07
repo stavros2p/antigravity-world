@@ -2209,6 +2209,47 @@ function Invoke-AiChat($cfg, [string]$sysPrompt, $contents, [bool]$withSearch) {
   return (Invoke-GeminiCall $apiKey $model $sysPrompt $contents $withSearch)
 }
 
+function Build-CityCandidates([string]$c) {
+  $list = New-Object System.Collections.Generic.List[string]
+  $s = ($c + "").Trim()
+  if (-not $s) { return $list }
+  $add = { param($v) if ($v -and -not ($list -contains $v)) { [void]$list.Add($v) } }
+  & $add $s
+  if ($s -match '[uU]') { & $add ([Regex]::Replace($s, 'u', 'y', 'IgnoreCase')) }
+  if ($s -match '[yY]') { & $add ([Regex]::Replace($s, 'y', 'u', 'IgnoreCase')) }
+  & $add ([Regex]::Replace($s, 'ou', 'u', 'IgnoreCase'))
+  & $add ([Regex]::Replace($s, 'ph', 'f', 'IgnoreCase'))
+  return $list
+}
+
+function Fetch-WttrWeather([string]$query, [string]$cityFallback, [bool]$isAuto) {
+  try {
+    $path = if ($query) { "https://wttr.in/$([Uri]::EscapeDataString($query))?format=j1" } else { "https://wttr.in/?format=j1" }
+    $wRaw = $Http.GetStringAsync($path).GetAwaiter().GetResult()
+    $wObj = $jss.DeserializeObject($wRaw)
+    $ccArr = $wObj["current_condition"]
+    if (-not $ccArr -or $ccArr.Count -eq 0) { return $null }
+    $cc = $ccArr[0]
+    $tC = [math]::Round([double]$cc["temp_C"], 1)
+    $wCode = [int]$cc["weatherCode"]
+    $wDesc = "Clear"
+    if ($cc["weatherDesc"] -and $cc["weatherDesc"].Count -gt 0) { $wDesc = [string]$cc["weatherDesc"][0]["value"] }
+    $areaCity = $cityFallback
+    if (-not $areaCity -and $wObj["nearest_area"] -and $wObj["nearest_area"].Count -gt 0) {
+      $na = $wObj["nearest_area"][0]
+      if ($na["areaName"] -and $na["areaName"].Count -gt 0) { $areaCity = [string]$na["areaName"][0]["value"] }
+    }
+    if (-not $areaCity) { $areaCity = $(if ($isAuto) { "Local Area" } else { $query }) }
+    $dl = $wDesc.ToLowerInvariant()
+    $cond = "clear"
+    if ($wCode -ge 386 -or $dl.Contains("thunder")) { $cond = "storm" }
+    elseif (($wCode -ge 317 -and $wCode -le 377) -or $wCode -in @(179,227,230) -or $dl.Contains("snow")) { $cond = "snow" }
+    elseif (($wCode -ge 176 -and $wCode -le 365) -or $dl.Contains("rain") -or $dl.Contains("drizzle")) { $cond = "rain" }
+    elseif ($wCode -ge 116 -and $wCode -le 143) { $cond = "cloudy" }
+    return @{ ok = $true; city = $areaCity; auto = $isAuto; tempC = $tC; code = $wCode; condition = $cond; label = "$wDesc • ${tC}°C" }
+  } catch { return $null }
+}
+
 $script:weatherCache = @{}
 function Get-LiveWeather([string]$cityName) {
   $c = ($cityName + "").Trim()
@@ -2222,8 +2263,7 @@ function Get-LiveWeather([string]$cityName) {
     if (-not $c) {
       $isAuto = $true
       try {
-        $ipRaw = $Http.GetStringAsync("https://ipwho.is/").GetAwaiter().GetResult()
-        $ipObj = $jss.DeserializeObject($ipRaw)
+        $ipObj = $jss.DeserializeObject($Http.GetStringAsync("https://ipwho.is/").GetAwaiter().GetResult())
         if ($ipObj["success"] -and $null -ne $ipObj["latitude"] -and $null -ne $ipObj["longitude"]) {
           $lat = [Convert]::ToString($ipObj["latitude"], [Globalization.CultureInfo]::InvariantCulture)
           $lon = [Convert]::ToString($ipObj["longitude"], [Globalization.CultureInfo]::InvariantCulture)
@@ -2232,8 +2272,23 @@ function Get-LiveWeather([string]$cityName) {
       } catch {}
       if (-not $lat) {
         try {
-          $ip2Raw = $Http.GetStringAsync("http://ip-api.com/json/?fields=status,city,lat,lon").GetAwaiter().GetResult()
-          $ip2Obj = $jss.DeserializeObject($ip2Raw)
+          $gIp = $jss.DeserializeObject($Http.GetStringAsync("https://get.geojs.io/v1/ip/geo.json").GetAwaiter().GetResult())
+          if ($gIp["latitude"] -and $gIp["longitude"]) {
+            $lat = [string]$gIp["latitude"]; $lon = [string]$gIp["longitude"]; $disp = [string]$gIp["city"]
+          }
+        } catch {}
+      }
+      if (-not $lat) {
+        try {
+          $iIp = $jss.DeserializeObject($Http.GetStringAsync("https://ipinfo.io/json").GetAwaiter().GetResult())
+          if ($iIp["loc"] -match ',') {
+            $pts = ([string]$iIp["loc"]).Split(','); $lat = $pts[0].Trim(); $lon = $pts[1].Trim(); $disp = [string]$iIp["city"]
+          }
+        } catch {}
+      }
+      if (-not $lat) {
+        try {
+          $ip2Obj = $jss.DeserializeObject($Http.GetStringAsync("http://ip-api.com/json/?fields=status,city,lat,lon").GetAwaiter().GetResult())
           if ($ip2Obj["status"] -eq "success" -and $null -ne $ip2Obj["lat"]) {
             $lat = [Convert]::ToString($ip2Obj["lat"], [Globalization.CultureInfo]::InvariantCulture)
             $lon = [Convert]::ToString($ip2Obj["lon"], [Globalization.CultureInfo]::InvariantCulture)
@@ -2241,35 +2296,69 @@ function Get-LiveWeather([string]$cityName) {
           }
         } catch {}
       }
-      if (-not $lat) { return @{ ok = $false; error = "Could not detect your location"; condition = "clear"; label = "Location unavailable" } }
     } else {
-      $gRaw = $Http.GetStringAsync("https://geocoding-api.open-meteo.com/v1/search?name=$([Uri]::EscapeDataString($c))&count=1&language=en&format=json").GetAwaiter().GetResult()
-      $gObj = $jss.DeserializeObject($gRaw)
-      if (-not $gObj["results"] -or $gObj["results"].Count -eq 0) {
-        return @{ ok = $false; error = "City '$c' not found"; condition = "clear" }
+      $cands = Build-CityCandidates $c
+      foreach ($cand in $cands) {
+        try {
+          $gObj = $jss.DeserializeObject($Http.GetStringAsync("https://geocoding-api.open-meteo.com/v1/search?name=$([Uri]::EscapeDataString($cand))&count=1&language=en&format=json").GetAwaiter().GetResult())
+          if ($gObj["results"] -and $gObj["results"].Count -gt 0) {
+            $hit = $gObj["results"][0]
+            $lat = [Convert]::ToString($hit["latitude"], [Globalization.CultureInfo]::InvariantCulture)
+            $lon = [Convert]::ToString($hit["longitude"], [Globalization.CultureInfo]::InvariantCulture)
+            $disp = [string]$hit["name"]
+            break
+          }
+        } catch {}
       }
-      $hit = $gObj["results"][0]
-      $lat = [Convert]::ToString($hit["latitude"], [Globalization.CultureInfo]::InvariantCulture)
-      $lon = [Convert]::ToString($hit["longitude"], [Globalization.CultureInfo]::InvariantCulture)
-      $disp = [string]$hit["name"]
+      if (-not $lat) {
+        foreach ($cand in $cands) {
+          try {
+            $nArr = $jss.DeserializeObject($Http.GetStringAsync("https://nominatim.openstreetmap.org/search?q=$([Uri]::EscapeDataString($cand))&format=json&limit=1").GetAwaiter().GetResult())
+            if ($nArr -and $nArr.Count -gt 0 -and $nArr[0]["lat"]) {
+              $lat = [string]$nArr[0]["lat"]; $lon = [string]$nArr[0]["lon"]
+              $dn = [string]$nArr[0]["display_name"]
+              $disp = if ($dn) { ($dn -split ',')[0].Trim() } else { $cand }
+              break
+            }
+          } catch {}
+        }
+      }
     }
-    $fRaw = $Http.GetStringAsync("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,is_day").GetAwaiter().GetResult()
-    $fObj = $jss.DeserializeObject($fRaw)
-    $cur = $fObj["current"]
-    $temp = [math]::Round([double]$cur["temperature_2m"], 1)
-    $wc = [int]$cur["weather_code"]
-    $cond = "clear"
-    $desc = "Clear skies"
-    if ($wc -ge 95) { $cond = "storm"; $desc = "Thunderstorm" }
-    elseif (($wc -ge 71 -and $wc -le 77) -or $wc -eq 85 -or $wc -eq 86) { $cond = "snow"; $desc = "Snowy" }
-    elseif (($wc -ge 51 -and $wc -le 67) -or ($wc -ge 80 -and $wc -le 82)) { $cond = "rain"; $desc = "Rainy" }
-    elseif ($wc -eq 45 -or $wc -eq 48 -or ($wc -ge 2 -and $wc -le 3)) { $cond = "cloudy"; $desc = "Cloudy" }
-    elseif ($wc -eq 1) { $cond = "clear"; $desc = "Mainly clear" }
-    $out = @{ ok = $true; city = $(if ($disp) { $disp } else { "Local Area" }); auto = $isAuto; tempC = $temp; code = $wc; condition = $cond; label = "$desc • ${temp}°C" }
-    $script:weatherCache[$key] = @{ utc = [DateTime]::UtcNow; data = $out }
-    return $out
+    if ($lat -and $lon) {
+      try {
+        $fRaw = $Http.GetStringAsync("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,is_day").GetAwaiter().GetResult()
+        $fObj = $jss.DeserializeObject($fRaw)
+        $cur = $fObj["current"]
+        if ($cur) {
+          $temp = [math]::Round([double]$cur["temperature_2m"], 1)
+          $wc = [int]$cur["weather_code"]
+          $cond = "clear"; $desc = "Clear skies"
+          if ($wc -ge 95) { $cond = "storm"; $desc = "Thunderstorm" }
+          elseif (($wc -ge 71 -and $wc -le 77) -or $wc -eq 85 -or $wc -eq 86) { $cond = "snow"; $desc = "Snowy" }
+          elseif (($wc -ge 51 -and $wc -le 67) -or ($wc -ge 80 -and $wc -le 82)) { $cond = "rain"; $desc = "Rainy" }
+          elseif ($wc -eq 45 -or $wc -eq 48 -or ($wc -ge 2 -and $wc -le 3)) { $cond = "cloudy"; $desc = "Cloudy" }
+          elseif ($wc -eq 1) { $cond = "clear"; $desc = "Mainly clear" }
+          $out = @{ ok = $true; city = $(if ($disp) { $disp } else { "Local Area" }); auto = $isAuto; tempC = $temp; code = $wc; condition = $cond; label = "$desc • ${temp}°C" }
+          $script:weatherCache[$key] = @{ utc = [DateTime]::UtcNow; data = $out }
+          return $out
+        }
+      } catch {}
+      $wtCoord = Fetch-WttrWeather "$lat,$lon" $disp $isAuto
+      if ($wtCoord) { $script:weatherCache[$key] = @{ utc = [DateTime]::UtcNow; data = $wtCoord }; return $wtCoord }
+    }
+    if ($c) {
+      foreach ($cand in (Build-CityCandidates $c)) {
+        $wtCity = Fetch-WttrWeather $cand $disp $false
+        if ($wtCity) { $script:weatherCache[$key] = @{ utc = [DateTime]::UtcNow; data = $wtCity }; return $wtCity }
+      }
+      return @{ ok = $false; error = "City '$c' not found (try Skydra, Greece)"; condition = "clear" }
+    } else {
+      $wtAuto = Fetch-WttrWeather "" "" $true
+      if ($wtAuto) { $script:weatherCache[$key] = @{ utc = [DateTime]::UtcNow; data = $wtAuto }; return $wtAuto }
+    }
+    return @{ ok = $false; error = "Could not auto-detect weather — try setting your city in AI Brain settings"; condition = "clear" }
   } catch {
-    return @{ ok = $false; error = "Weather lookup failed"; condition = "clear" }
+    return @{ ok = $false; error = "Could not auto-detect weather — try setting your city in AI Brain settings"; condition = "clear" }
   }
 }
 
