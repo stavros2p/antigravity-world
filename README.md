@@ -12,28 +12,30 @@ Create your own custom **Wii-style Mii Chibi**, pick their personality vibe, wat
 - **Multi-Genre Higher or Lower (124 Cards)**: Trivia across Music (Spotify plays), Movies (IMDb ratings), Games, Countries, Animals, or shuffled Mix with images.
 - **Encrypted Local Email Vault (`Mailbox`)**: Connect Gmail, Outlook (OAuth), Yahoo, or Custom IMAP/SMTP with optional `"stay logged in"` (Windows DPAPI `data/mail_vault.bin` / Linux `0600`). See [SECURITY.md](SECURITY.md).
 
-## 🚀 Quick Start (Windows 10 / 11)
+## 🚀 Download & Play (Super Simple!)
 
+Pick just **one** download on the [Releases](../../releases/latest) page based on your PC:
+
+- **Windows 10 / 11:** Download **`AntigravityWorld-Win.zip`**, unzip the **`AntigravityWorld`** folder, and double-click **`AntigravityWorld.exe`** inside it!
+- **Linux / macOS:** Download **`AntigravityWorld-Linux.zip`**, unzip the **`AntigravityWorld-Linux`** folder, and run `./Launch-Linux.sh` (or `python3 server.py`).
+
+### Optional: Building From Source (Windows)
 1. Clone or download this repository.
-2. Double-click **`Launch Antigravity World.bat`** (recommended on Windows with Smart App Control enabled).  
-   Optional: compile a self-contained single-file **`AntigravityWorld.exe`** (embeds runtime scripts & `world.ico`) or create shareable release zips:
+2. Double-click **`Launch Antigravity World.bat`**, or run `package_release.ps1` to rebuild `dist/AntigravityWorld-Win.zip` and `dist/AntigravityWorld-Linux.zip`:
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\package_release.ps1
    ```
-   - `dist/AntigravityWorld.exe`: standalone `.exe` (can be shared directly — unpacks cleanly into `%LOCALAPPDATA%\AntigravityWorld\app\` on first run)
-   - `dist/AntigravityWorld-Win.zip`: clean full bundle for friends (includes `Launch Antigravity World.bat` and `Launch Relay Server.bat`)
-3. On your first launch, the **Wii Mii Studio** opens automatically so you can design, name, and choose a hobby vibe for your chibi.
+3. On your first launch, the **Wii Mii Studio** opens automatically so you can design, name, and pick up to 5 interests for your chibi.
 
-## 🐧 Quick Start (Linux / macOS — Zero Extra Installs)
+## 🐧 Running Linux / macOS Commands
 
 Requires only standard **Python 3** (`python3`, no `pip install` needed):
-1. Download **`AntigravityWorld-Linux.zip`** from [Releases](../../releases) (or clone the repo).
-2. Extract and run:
-   ```bash
-   chmod +x Launch-Linux.sh Launch-Linux-Relay.sh
-   ./Launch-Linux.sh
-   ```
-   *(Or run `python3 server.py` directly! Use `./Launch-Linux-Relay.sh` or `python3 server.py --relay` to host an 8-player room relay on port `45888`.)*
+```bash
+cd AntigravityWorld-Linux
+chmod +x Launch-Linux.sh Launch-Linux-Relay.sh
+./Launch-Linux.sh
+```
+*(Use `./Launch-Linux-Relay.sh` or `python3 server.py --relay` to host an 8-player room relay on port `45888`.)*
 
 ## 🌐 Testing Multiple Worlds with Friends
 

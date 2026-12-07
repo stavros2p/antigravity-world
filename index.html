@@ -767,7 +767,10 @@
   .todo-float-head {
     display: flex; justify-content: space-between; align-items: center; gap: 6px;
     font-size: 13px; font-weight: 900;
+    cursor: grab; touch-action: none; padding-bottom: 2px;
   }
+  .todo-float-widget.dragging .todo-float-head { cursor: grabbing; }
+  .todo-float-widget.dragging { box-shadow: 0 10px 28px rgba(10, 15, 32, 0.34); }
   .todo-float-body { display: flex; flex-direction: column; gap: 7px; }
   .todo-float-widget.collapsed .todo-float-body { display: none; }
   .todo-float-list {
@@ -859,8 +862,8 @@
   <div id="agySpeechText"></div>
 </div>
 <div class="todo-float-widget" id="todoFloatWidget">
-  <div class="todo-float-head">
-    <span>✅ To-Do List <span class="channel-badge" id="todoFloatCount" style="margin-left:3px;">0</span></span>
+  <div class="todo-float-head" id="todoFloatHead" title="Drag to move anywhere (double-click to reset)">
+    <span>⋮⋮ ✅ To-Do List <span class="channel-badge" id="todoFloatCount" style="margin-left:3px;">0</span></span>
     <span style="display:flex; gap:4px; align-items:center;">
       <button class="sp-x" id="btnTodoFloatMin" onclick="toggleTodoFloatMin()" title="Minimize / Expand">—</button>
       <button class="sp-x" onclick="showTodoWidget(false)" title="Hide panel">✕</button>
@@ -941,7 +944,7 @@
   </div>
 </div>
 
-<!-- Chess Modal (3D Board + 10 Chess.com Elo Bots) -->
+<!-- Chess Modal (3D Board + 10 Elo Bots Inspired by Chess.com) -->
 <div class="modal-backdrop" id="modalChess">
   <div class="modal" style="width:min(920px, calc(100% - 28px));">
     <h3>
@@ -951,6 +954,9 @@
         <button class="close-btn" onclick="closeModals()">✕</button>
       </div>
     </h3>
+    <div style="font-size:11.6px; color:var(--ink-soft); margin:-4px 0 8px 0;">
+      Built-in 100% original offline AI • Elo rating system inspired by Chess.com (unaffiliated).
+    </div>
     <div class="chess-elo-bar">
       <label for="chessBotSelect" style="font-size:13px; font-weight:900;">ELO:</label>
       <select id="chessBotSelect" class="chess-elo-select" onchange="selectChessBot(parseInt(this.value, 10))"></select>
@@ -1593,8 +1599,8 @@
 
       <button class="channel-tile" id="btnChess" onclick="closeModals(); openChessModal();">
         <div class="channel-ico" style="background:rgba(118,150,86,0.22);">♟️</div>
-        <div class="channel-title"><span>Chess • 10 Elo Bots</span><span class="channel-badge" id="chChessRecord">250–2400+</span></div>
-        <div class="channel-sub">Play full chess across 10 Chess.com Elo ratings from beginner to GM!</div>
+        <div class="channel-title"><span>3D Chess • 10 Elo Bots</span><span class="channel-badge" id="chChessRecord">250–2400+</span></div>
+        <div class="channel-sub">Play full 3D chess across 10 tiers (250–2400+ Elo rating system inspired by Chess.com).</div>
       </button>
     </div>
 
@@ -7542,15 +7548,84 @@ function resetFocusTimer() {
 }
 
 let todoWidgetDismissed = false;
+function applyTodoWidgetPos(left, top) {
+  const w = document.getElementById('todoFloatWidget');
+  if (!w) return;
+  const maxL = Math.max(8, window.innerWidth - (w.offsetWidth || 275) - 8);
+  const maxT = Math.max(8, window.innerHeight - (w.offsetHeight || 110) - 8);
+  const clL = Math.max(8, Math.min(maxL, Math.round(left)));
+  const clT = Math.max(8, Math.min(maxT, Math.round(top)));
+  w.style.left = clL + 'px';
+  w.style.top = clT + 'px';
+  w.style.right = 'auto';
+  w.style.bottom = 'auto';
+  return { left: clL, top: clT };
+}
+function restoreTodoWidgetPos() {
+  try {
+    const raw = localStorage.getItem('agyTodoWidgetPos');
+    if (!raw) return;
+    const pos = JSON.parse(raw);
+    if (pos && typeof pos.left === 'number' && typeof pos.top === 'number') {
+      applyTodoWidgetPos(pos.left, pos.top);
+    }
+  } catch {}
+}
+(function initTodoWidgetDrag() {
+  const w = document.getElementById('todoFloatWidget');
+  const h = document.getElementById('todoFloatHead');
+  if (!w || !h) return;
+  let dragging = false, offX = 0, offY = 0;
+  h.addEventListener('pointerdown', (e) => {
+    if (e.target && e.target.closest && e.target.closest('button')) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const r = w.getBoundingClientRect();
+    offX = e.clientX - r.left;
+    offY = e.clientY - r.top;
+    dragging = true;
+    w.classList.add('dragging');
+    applyTodoWidgetPos(r.left, r.top);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    applyTodoWidgetPos(e.clientX - offX, e.clientY - offY);
+  });
+  const finishDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    w.classList.remove('dragging');
+    const r = w.getBoundingClientRect();
+    const saved = applyTodoWidgetPos(r.left, r.top);
+    try { localStorage.setItem('agyTodoWidgetPos', JSON.stringify(saved)); } catch {}
+  };
+  window.addEventListener('pointerup', finishDrag);
+  window.addEventListener('pointercancel', finishDrag);
+  h.addEventListener('dblclick', (e) => {
+    if (e.target && e.target.closest && e.target.closest('button')) return;
+    w.style.left = ''; w.style.top = ''; w.style.right = ''; w.style.bottom = '';
+    try { localStorage.removeItem('agyTodoWidgetPos'); } catch {}
+    toast('To-Do window position reset.');
+  });
+  window.addEventListener('resize', () => {
+    if (w.style.left && w.style.top) {
+      applyTodoWidgetPos(parseFloat(w.style.left) || 0, parseFloat(w.style.top) || 0);
+    }
+  });
+})();
+
 function showTodoWidget(open, expand = false) {
   const w = document.getElementById('todoFloatWidget');
   if (!w) return;
   todoWidgetDismissed = !open;
   w.classList.toggle('open', !!open);
-  if (open && expand) {
-    w.classList.remove('collapsed');
-    const b = document.getElementById('btnTodoFloatMin');
-    if (b) b.textContent = '—';
+  if (open) {
+    if (expand) {
+      w.classList.remove('collapsed');
+      const b = document.getElementById('btnTodoFloatMin');
+      if (b) b.textContent = '—';
+    }
+    restoreTodoWidgetPos();
   }
 }
 
@@ -7620,6 +7695,7 @@ function renderTodoList() {
   const fw = document.getElementById('todoFloatWidget');
   if (fw && list.length > 0 && !todoWidgetDismissed && !fw.classList.contains('open')) {
     fw.classList.add('open');
+    restoreTodoWidgetPos();
   }
 }
 
@@ -8365,18 +8441,18 @@ syncRealTimeTheme();
 setInterval(syncRealTimeTheme, 15000);
 refreshState().then(() => { pollSpotify(); if (typeof updateScoreUI === 'function') updateScoreUI(); });
 
-// ==================== CHESS MINI-GAME (10 CHESS.COM ELO TIERS) ====================
+// ==================== CHESS MINI-GAME (10 ELO TIERS INSPIRED BY CHESS.COM) ====================
 const CHESS_BOTS = [
-  { elo: 250,  name: 'Martin',   ico: '🌱', title: 'Complete Beginner',  desc: 'Misses free captures & drops pieces often.', depth: 1, quiesce: 0, pst: 0.15, mob: 0,   pawn: 0,   endgame: 0,   noise: 650, blunder: 0.56, hangIgnore: 0.72, book: false, tt: false, budget: 60 },
-  { elo: 400,  name: 'Elani',    ico: '🐣', title: 'Novice',             desc: 'Notices obvious captures but falls for simple traps.', depth: 1, quiesce: 0, pst: 0.35, mob: 0,   pawn: 0,   endgame: 0,   noise: 380, blunder: 0.36, hangIgnore: 0.40, book: false, tt: false, budget: 80 },
-  { elo: 600,  name: 'Filip',    ico: '🪵', title: 'Casual Player',      desc: 'Finds basic captures yet misses multi-move replies.', depth: 2, quiesce: 0, pst: 0.55, mob: 0,   pawn: 0,   endgame: 0,   noise: 230, blunder: 0.24, hangIgnore: 0.15, book: false, tt: false, budget: 110 },
-  { elo: 800,  name: 'Sven',     ico: '🎯', title: 'Developing',         desc: 'Develops pieces toward the center & avoids 1-move drops.', depth: 2, quiesce: 1, pst: 0.75, mob: 0.2, pawn: 0,   endgame: 0,   noise: 145, blunder: 0.14, hangIgnore: 0,    book: false, tt: false, budget: 140 },
-  { elo: 1000, name: 'Antonio',  ico: '📘', title: 'Intermediate',       desc: 'Plays solid exchanges, castles early & punishes blunders.', depth: 2, quiesce: 3, pst: 0.90, mob: 0.4, pawn: 0.3, endgame: 0.2, noise: 80,  blunder: 0.06, hangIgnore: 0,    book: false, tt: false, budget: 180 },
-  { elo: 1200, name: 'Isabel',   ico: '🥉', title: 'Club Player',        desc: 'Searches 3 plies deep with exchange awareness.', depth: 3, quiesce: 4, pst: 1.0,  mob: 0.6, pawn: 0.5, endgame: 0.4, noise: 42,  blunder: 0.02, hangIgnore: 0,    book: false, tt: false, budget: 240 },
-  { elo: 1500, name: 'Li',       ico: '🥈', title: 'Strong Club',        desc: 'Uses Chess.com opening theory, mobility & tactical vision.', depth: 3, quiesce: 6, pst: 1.0,  mob: 0.8, pawn: 0.7, endgame: 0.7, noise: 22,  blunder: 0,    hangIgnore: 0,    book: true,  tt: false, budget: 320 },
-  { elo: 1800, name: 'Wally',    ico: '🥇', title: 'Tournament',         desc: 'Deep iterative calculation, king safety & pawn structure.', depth: 4, quiesce: 6, pst: 1.0,  mob: 1.0, pawn: 1.0, endgame: 1.0, noise: 10,  blunder: 0,    hangIgnore: 0,    book: true,  tt: true,  budget: 500 },
-  { elo: 2100, name: 'Nadia',    ico: '💎', title: 'Candidate Master',   desc: 'Calculates 5 plies deep with transposition memory & endgames.', depth: 5, quiesce: 8, pst: 1.0,  mob: 1.0, pawn: 1.0, endgame: 1.1, noise: 3,   blunder: 0,    hangIgnore: 0,    book: true,  tt: true,  budget: 820 },
-  { elo: 2400, name: 'GM Bot',   ico: '👑', title: '2400+ Grandmaster',  desc: 'Full master search, tactical pruning & precision endgames.', depth: 6, quiesce: 10, pst: 1.0, mob: 1.0, pawn: 1.0, endgame: 1.25, noise: 0,  blunder: 0,    hangIgnore: 0,    book: true,  tt: true,  budget: 1200 }
+  { elo: 250,  name: 'Pip',     ico: '🌱', title: 'Complete Beginner',  desc: 'Misses free captures & drops pieces often.', depth: 1, quiesce: 0, pst: 0.15, mob: 0,   pawn: 0,   endgame: 0,   noise: 650, blunder: 0.56, hangIgnore: 0.72, book: false, tt: false, budget: 60 },
+  { elo: 400,  name: 'Breeze',  ico: '🐣', title: 'Novice',             desc: 'Notices obvious captures but falls for simple traps.', depth: 1, quiesce: 0, pst: 0.35, mob: 0,   pawn: 0,   endgame: 0,   noise: 380, blunder: 0.36, hangIgnore: 0.40, book: false, tt: false, budget: 80 },
+  { elo: 600,  name: 'Twig',    ico: '🪵', title: 'Casual Player',      desc: 'Finds basic captures yet misses multi-move replies.', depth: 2, quiesce: 0, pst: 0.55, mob: 0,   pawn: 0,   endgame: 0,   noise: 230, blunder: 0.24, hangIgnore: 0.15, book: false, tt: false, budget: 110 },
+  { elo: 800,  name: 'Scout',   ico: '🎯', title: 'Developing',         desc: 'Develops pieces toward the center & avoids 1-move drops.', depth: 2, quiesce: 1, pst: 0.75, mob: 0.2, pawn: 0,   endgame: 0,   noise: 145, blunder: 0.14, hangIgnore: 0,    book: false, tt: false, budget: 140 },
+  { elo: 1000, name: 'Atlas',   ico: '📘', title: 'Intermediate',       desc: 'Plays solid exchanges, castles early & punishes blunders.', depth: 2, quiesce: 3, pst: 0.90, mob: 0.4, pawn: 0.3, endgame: 0.2, noise: 80,  blunder: 0.06, hangIgnore: 0,    book: false, tt: false, budget: 180 },
+  { elo: 1200, name: 'Clara',   ico: '🥉', title: 'Club Player',        desc: 'Searches 3 plies deep with exchange awareness.', depth: 3, quiesce: 4, pst: 1.0,  mob: 0.6, pawn: 0.5, endgame: 0.4, noise: 42,  blunder: 0.02, hangIgnore: 0,    book: false, tt: false, budget: 240 },
+  { elo: 1500, name: 'Milo',    ico: '🥈', title: 'Strong Club',        desc: 'Uses classic opening theory, mobility & tactical vision.', depth: 3, quiesce: 6, pst: 1.0,  mob: 0.8, pawn: 0.7, endgame: 0.7, noise: 22,  blunder: 0,    hangIgnore: 0,    book: true,  tt: false, budget: 320 },
+  { elo: 1800, name: 'Rook',    ico: '🥇', title: 'Tournament',         desc: 'Deep iterative calculation, king safety & pawn structure.', depth: 4, quiesce: 6, pst: 1.0,  mob: 1.0, pawn: 1.0, endgame: 1.0, noise: 10,  blunder: 0,    hangIgnore: 0,    book: true,  tt: true,  budget: 500 },
+  { elo: 2100, name: 'Vega',    ico: '💎', title: 'Candidate Master',   desc: 'Calculates 5 plies deep with transposition memory & endgames.', depth: 5, quiesce: 8, pst: 1.0,  mob: 1.0, pawn: 1.0, endgame: 1.1, noise: 3,   blunder: 0,    hangIgnore: 0,    book: true,  tt: true,  budget: 820 },
+  { elo: 2400, name: 'GM Agy',  ico: '👑', title: '2400+ Grandmaster',  desc: 'Full master search, tactical pruning & precision endgames.', depth: 6, quiesce: 10, pst: 1.0, mob: 1.0, pawn: 1.0, endgame: 1.25, noise: 0,  blunder: 0,    hangIgnore: 0,    book: true,  tt: true,  budget: 1200 }
 ];
 
 const CHESS_SVGS = (() => {
