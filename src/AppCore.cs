@@ -23,7 +23,7 @@ namespace AntigravityWorld
 {
     internal static partial class App
     {
-        internal const string AppVersion = "1.0.28";
+        internal const string AppVersion = "1.0.29";
         internal static readonly object FileLock = new object();
         internal static readonly object StateLock = new object();
         internal static readonly object CacheLock = new object();
@@ -260,7 +260,7 @@ namespace AntigravityWorld
                     { "mood", "curious" },
                     { "moodReason", "Just woke up on your little 3D planet!" },
                     { "notes", new[] {
-                        "Lives on a cozy 3D miniature globe with a cottage, pond, campfire, observatory, and study desk.",
+                        "Lives on a cozy 3D miniature globe with a cottage, pond, campfire, picnic blanket, and study desk.",
                         "Loves gaming trivia, music, stargazing, cozy hangouts, and helping out with email & focus tasks!"
                     }},
                     { "score", new Dictionary<string, object> { { "player", 0 }, { "ai", 0 }, { "draws", 0 }, { "hlStreak", 0 }, { "hlBest", 0 } } },
