@@ -23,7 +23,7 @@ namespace AntigravityWorld
 {
     internal static partial class App
     {
-        internal const string AppVersion = "1.0.40";
+        internal const string AppVersion = "1.0.41";
         internal static readonly object FileLock = new object();
         internal static readonly object StateLock = new object();
         internal static readonly object CacheLock = new object();
@@ -69,15 +69,51 @@ namespace AntigravityWorld
 
         internal static string ToJson(object obj) { return NewJss().Serialize(obj); }
 
+        internal static object NormalizeJsonValue(object v)
+        {
+            if (v is ArrayList)
+            {
+                var src = (ArrayList)v;
+                var outList = new ArrayList(src.Count);
+                for (int i = 0; i < src.Count; i++) outList.Add(NormalizeJsonValue(src[i]));
+                return outList;
+            }
+            if (v is object[])
+            {
+                var src = (object[])v;
+                var outList = new ArrayList(src.Length);
+                for (int i = 0; i < src.Length; i++) outList.Add(NormalizeJsonValue(src[i]));
+                return outList;
+            }
+            if (v is Dictionary<string, object>)
+            {
+                var d = (Dictionary<string, object>)v;
+                var keys = new List<string>(d.Keys);
+                foreach (var k in keys) d[k] = NormalizeJsonValue(d[k]);
+                return d;
+            }
+            return v;
+        }
+
         internal static Dictionary<string, object> FromJson(string json)
         {
             if (string.IsNullOrWhiteSpace(json)) return new Dictionary<string, object>();
             try
             {
                 var obj = NewJss().DeserializeObject(json) as Dictionary<string, object>;
-                return obj ?? new Dictionary<string, object>();
+                return obj != null ? (Dictionary<string, object>)NormalizeJsonValue(obj) : new Dictionary<string, object>();
             }
             catch { return new Dictionary<string, object>(); }
+        }
+
+        internal static ArrayList FromJsonList(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return new ArrayList();
+            try
+            {
+                return NormalizeJsonValue(NewJss().DeserializeObject(json)) as ArrayList ?? new ArrayList();
+            }
+            catch { return new ArrayList(); }
         }
 
         internal static string Str(IDictionary d, string key, string defVal = "")
@@ -343,10 +379,28 @@ namespace AntigravityWorld
             {
                 string prof = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AntigravityWorld", "WindowProfile");
                 Directory.CreateDirectory(prof);
+                try
+                {
+                    string defDir = Path.Combine(prof, "Default");
+                    Directory.CreateDirectory(defDir);
+                    string prefPath = Path.Combine(defDir, "Preferences");
+                    var pref = File.Exists(prefPath) ? FromJson(File.ReadAllText(prefPath, Encoding.UTF8)) : new Dictionary<string, object>();
+                    pref["credentials_enable_service"] = false;
+                    var pSec = (pref.ContainsKey("profile") && pref["profile"] is Dictionary<string, object>) ? (Dictionary<string, object>)pref["profile"] : new Dictionary<string, object>();
+                    pSec["password_manager_enabled"] = false;
+                    pSec["password_manager_leak_detection"] = false;
+                    pref["profile"] = pSec;
+                    var aSec = (pref.ContainsKey("autofill") && pref["autofill"] is Dictionary<string, object>) ? (Dictionary<string, object>)pref["autofill"] : new Dictionary<string, object>();
+                    aSec["profile_enabled"] = false;
+                    aSec["credit_card_enabled"] = false;
+                    pref["autofill"] = aSec;
+                    File.WriteAllText(prefPath, ToJson(pref), Encoding.UTF8);
+                }
+                catch { }
                 var psi = new ProcessStartInfo
                 {
                     FileName = browser,
-                    Arguments = string.Format("--app=\"{0}\" --user-data-dir=\"{1}\" --start-maximized --disable-features=msEdgeSidebarV2,Translate", url, prof),
+                    Arguments = string.Format("--app=\"{0}\" --user-data-dir=\"{1}\" --start-maximized --disable-save-password-bubble --disable-features=msEdgeSidebarV2,Translate", url, prof),
                     UseShellExecute = true
                 };
                 Process.Start(psi);

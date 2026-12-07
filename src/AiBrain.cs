@@ -159,7 +159,7 @@ namespace AntigravityWorld
                     {
                         var built = new Dictionary<string, string>();
                         string sRaw = Http.GetStringAsync("https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/skins.json").GetAwaiter().GetResult();
-                        var arr = NewJss().DeserializeObject(sRaw) as ArrayList;
+                        var arr = FromJsonList(sRaw);
                         if (arr != null)
                         {
                             foreach (var o in arr)
@@ -468,7 +468,7 @@ namespace AntigravityWorld
                 string cleanName = Regex.Replace(Regex.Replace(Regex.Replace(baseSearch, @"\s*\([^)]*\)", ""), @"#?\b\d+/\d+\b", ""), @"\s+-?\s*\b\d{1,3}\b$", "").Trim();
                 if (string.IsNullOrEmpty(cleanName)) cleanName = query;
                 string listJson = Http.GetStringAsync("https://api.tcgdex.net/v2/en/cards?name=" + Uri.EscapeDataString(cleanName)).GetAwaiter().GetResult();
-                var arr = NewJss().DeserializeObject(listJson) as ArrayList;
+                var arr = FromJsonList(listJson);
                 if (arr != null && arr.Count > 0)
                 {
                     Dictionary<string, object> chosen = null;
@@ -544,7 +544,7 @@ namespace AntigravityWorld
                 byte[] b = ReadAssetBytes(File.Exists(fp) ? fp : null, "hl_catalog.json");
                 if (b != null)
                 {
-                    var arr = NewJss().DeserializeObject(Encoding.UTF8.GetString(b)) as ArrayList;
+                    var arr = FromJsonList(Encoding.UTF8.GetString(b));
                     if (arr != null)
                         foreach (var x in arr) { var d = x as Dictionary<string, object>; if (d != null) HlCatalogCache.Add(d); }
                 }
@@ -743,7 +743,7 @@ namespace AntigravityWorld
                 {
                     var opResp = Http.GetAsync("https://en.wikipedia.org/w/api.php?action=opensearch&search=" + Uri.EscapeDataString(qc) + "&limit=2&namespace=0&format=json", cts.Token).GetAwaiter().GetResult();
                     if (!opResp.IsSuccessStatusCode) return "";
-                    var arr = NewJss().DeserializeObject(opResp.Content.ReadAsStringAsync().GetAwaiter().GetResult()) as ArrayList;
+                    var arr = FromJsonList(opResp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
                     if (arr != null && arr.Count >= 2 && arr[1] is ArrayList && ((ArrayList)arr[1]).Count > 0)
                     {
                         string title = Convert.ToString(((ArrayList)arr[1])[0]);
@@ -1217,11 +1217,13 @@ namespace AntigravityWorld
                             targetListId = createdListId;
                         }
                     }
-                    else if (cmd == "renameList" && !string.IsNullOrEmpty(listId) && !string.IsNullOrWhiteSpace(text))
+                    else if (cmd == "renameList" && !string.IsNullOrWhiteSpace(text))
                     {
                         string nm = text.Trim();
                         if (nm.Length > 36) nm = nm.Substring(0, 36);
-                        foreach (var l in lists) if (Str(l, "id") == listId) { l["name"] = nm; break; }
+                        bool renamed = false;
+                        foreach (var l in lists) if (Str(l, "id") == listId) { l["name"] = nm; renamed = true; break; }
+                        if (!renamed && (string.IsNullOrEmpty(listId) || lists.Count == 1)) lists[0]["name"] = nm;
                     }
                     else if (cmd == "deleteList" && !string.IsNullOrEmpty(listId) && lists.Count > 1)
                     {
