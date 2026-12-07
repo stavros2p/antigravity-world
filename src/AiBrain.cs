@@ -553,6 +553,28 @@ namespace AntigravityWorld
             return HlCatalogCache;
         }
 
+        private static string FetchWikiPageImage(string wkTitle)
+        {
+            if (string.IsNullOrWhiteSpace(wkTitle)) return "";
+            try
+            {
+                var mw = FromJson(Http.GetStringAsync("https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&piprop=thumbnail&pithumbsize=420&pilicense=any&redirects=1&titles=" + Uri.EscapeDataString(wkTitle)).GetAwaiter().GetResult());
+                var qObj = mw.ContainsKey("query") ? mw["query"] as Dictionary<string, object> : null;
+                var pages = qObj != null && qObj.ContainsKey("pages") ? qObj["pages"] as Dictionary<string, object> : null;
+                if (pages != null)
+                {
+                    foreach (var kv in pages)
+                    {
+                        var pg = kv.Value as Dictionary<string, object>;
+                        var th = pg != null && pg.ContainsKey("thumbnail") ? pg["thumbnail"] as Dictionary<string, object> : null;
+                        if (th != null && !string.IsNullOrEmpty(Str(th, "source"))) return Str(th, "source");
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
         private static string ResolveHlImage(Dictionary<string, object> it)
         {
             string id = Str(it, "id");
@@ -566,6 +588,8 @@ namespace AntigravityWorld
             }
 
             string src = Str(it, "src");
+            string genre = Str(it, "genre").ToLowerInvariant();
+            string name = Str(it, "name");
             string imgUrl = "";
             if (src == "flag" && !string.IsNullOrEmpty(Str(it, "code")))
             {
@@ -575,10 +599,10 @@ namespace AntigravityWorld
             {
                 imgUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/" + Str(it, "dex") + ".png";
             }
-            else if (src == "itunes" || src == "itunes_movie" || src == "itunes_tv")
+            else if (src == "itunes" || src == "itunes_movie" || src == "itunes_tv" || genre == "tv" || genre == "movies" || genre == "music")
             {
-                string media = src == "itunes_movie" ? "movie" : (src == "itunes_tv" ? "tvShow" : "music");
-                string q = Str(it, "q", Str(it, "name"));
+                string media = (src == "itunes_movie" || genre == "movies") ? "movie" : ((src == "itunes_tv" || genre == "tv") ? "tvShow" : "music");
+                string q = Str(it, "q", name);
                 try
                 {
                     var itObj = FromJson(Http.GetStringAsync("https://itunes.apple.com/search?term=" + Uri.EscapeDataString(q) + "&media=" + media + "&limit=1").GetAwaiter().GetResult());
@@ -591,7 +615,7 @@ namespace AntigravityWorld
                     }
                 }
                 catch { }
-                if (string.IsNullOrEmpty(imgUrl) && src == "itunes")
+                if (string.IsNullOrEmpty(imgUrl) && media == "music")
                 {
                     try
                     {
@@ -602,6 +626,35 @@ namespace AntigravityWorld
                             var d0 = da[0] as Dictionary<string, object>;
                             var alb = d0 != null && d0.ContainsKey("album") ? d0["album"] as Dictionary<string, object> : null;
                             if (alb != null) imgUrl = Str(alb, "cover_medium");
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            if (string.IsNullOrEmpty(imgUrl) && genre == "games" && !string.IsNullOrEmpty(name))
+            {
+                try
+                {
+                    var stObj = FromJson(Http.GetStringAsync("https://store.steampowered.com/api/storesearch/?term=" + Uri.EscapeDataString(name) + "&l=english&cc=US").GetAwaiter().GetResult());
+                    var items = stObj.ContainsKey("items") ? stObj["items"] as ArrayList : null;
+                    if (items != null && items.Count > 0)
+                    {
+                        var s0 = items[0] as Dictionary<string, object>;
+                        string ti = s0 != null ? Str(s0, "tiny_image") : "";
+                        if (!string.IsNullOrEmpty(ti)) imgUrl = ti.Replace("capsule_sm_120", "header");
+                    }
+                }
+                catch { }
+                if (string.IsNullOrEmpty(imgUrl))
+                {
+                    try
+                    {
+                        var csArr = FromJsonList(Http.GetStringAsync("https://www.cheapshark.com/api/1.0/games?title=" + Uri.EscapeDataString(name) + "&limit=1").GetAwaiter().GetResult());
+                        if (csArr != null && csArr.Count > 0 && csArr[0] is Dictionary<string, object>)
+                        {
+                            string th = Str((Dictionary<string, object>)csArr[0], "thumb");
+                            if (!string.IsNullOrEmpty(th)) imgUrl = th;
                         }
                     }
                     catch { }
@@ -624,25 +677,47 @@ namespace AntigravityWorld
                 }
                 catch { }
                 if (string.IsNullOrEmpty(imgUrl))
+                    imgUrl = FetchWikiPageImage(Uri.UnescapeDataString(wk).Replace("_", " "));
+            }
+
+            if (string.IsNullOrEmpty(imgUrl) && !string.IsNullOrEmpty(name))
+            {
+                try
                 {
-                    try
+                    var srObj = FromJson(Http.GetStringAsync("https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=" + Uri.EscapeDataString(name)).GetAwaiter().GetResult());
+                    var qObj = srObj.ContainsKey("query") ? srObj["query"] as Dictionary<string, object> : null;
+                    var sArr = qObj != null && qObj.ContainsKey("search") ? qObj["search"] as ArrayList : null;
+                    if (sArr != null && sArr.Count > 0 && sArr[0] is Dictionary<string, object>)
+                        imgUrl = FetchWikiPageImage(Str((Dictionary<string, object>)sArr[0], "title"));
+                }
+                catch { }
+            }
+
+            if (string.IsNullOrEmpty(imgUrl) && !string.IsNullOrEmpty(name))
+            {
+                try
+                {
+                    var cmObj = FromJson(Http.GetStringAsync("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=4&prop=imageinfo&iiprop=url|mime&iiurlwidth=420&format=json&gsrsearch=" + Uri.EscapeDataString(name)).GetAwaiter().GetResult());
+                    var qObj = cmObj.ContainsKey("query") ? cmObj["query"] as Dictionary<string, object> : null;
+                    var pages = qObj != null && qObj.ContainsKey("pages") ? qObj["pages"] as Dictionary<string, object> : null;
+                    if (pages != null)
                     {
-                        string wkTitle = Uri.UnescapeDataString(wk).Replace("_", " ");
-                        var mw = FromJson(Http.GetStringAsync("https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&piprop=thumbnail&pithumbsize=420&redirects=1&titles=" + Uri.EscapeDataString(wkTitle)).GetAwaiter().GetResult());
-                        var qObj = mw.ContainsKey("query") ? mw["query"] as Dictionary<string, object> : null;
-                        var pages = qObj != null && qObj.ContainsKey("pages") ? qObj["pages"] as Dictionary<string, object> : null;
-                        if (pages != null)
+                        foreach (var kv in pages)
                         {
-                            foreach (var kv in pages)
+                            var pg = kv.Value as Dictionary<string, object>;
+                            var ii = pg != null && pg.ContainsKey("imageinfo") ? pg["imageinfo"] as ArrayList : null;
+                            if (ii == null || ii.Count == 0 || !(ii[0] is Dictionary<string, object>)) continue;
+                            var inf = (Dictionary<string, object>)ii[0];
+                            string mime = Str(inf, "mime").ToLowerInvariant();
+                            if (mime.StartsWith("image/") && !mime.Contains("svg") && !mime.Contains("tiff"))
                             {
-                                var pg = kv.Value as Dictionary<string, object>;
-                                var th = pg != null && pg.ContainsKey("thumbnail") ? pg["thumbnail"] as Dictionary<string, object> : null;
-                                if (th != null && !string.IsNullOrEmpty(Str(th, "source"))) { imgUrl = Str(th, "source"); break; }
+                                string u = Str(inf, "thumburl", Str(inf, "url"));
+                                if (!string.IsNullOrEmpty(u)) { imgUrl = u; break; }
                             }
                         }
                     }
-                    catch { }
                 }
+                catch { }
             }
 
             if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(imgUrl))

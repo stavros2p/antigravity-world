@@ -23,7 +23,7 @@ namespace AntigravityWorld
 {
     internal static partial class App
     {
-        internal const string AppVersion = "1.0.45";
+        internal const string AppVersion = "1.0.46";
         internal static readonly object FileLock = new object();
         internal static readonly object StateLock = new object();
         internal static readonly object CacheLock = new object();
@@ -56,7 +56,7 @@ namespace AntigravityWorld
             };
             Http = new HttpClient(handler);
             Http.Timeout = TimeSpan.FromSeconds(24);
-            Http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "AntigravityCompanionWorld/2.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0");
+            Http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "AntigravityWorld/1.0 (https://github.com/stavros2p/antigravity-world)");
             Http.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
         }
 
@@ -704,7 +704,8 @@ namespace AntigravityWorld
             }
             if (path == "/api/img")
             {
-                string iu = q.ContainsKey("url") ? q["url"] : "";
+                string iu = (q.ContainsKey("url") ? q["url"] : "").Trim();
+                if (iu.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) iu = "https://" + iu.Substring(7);
                 if (iu.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 {
                     try
