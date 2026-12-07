@@ -979,7 +979,7 @@
   </div>
   <div class="todo-float-body">
     <div class="todo-new-list-row" id="todoNewListRow">
-      <input id="todoNewListName" type="text" placeholder="List name (e.g. Living Room)..." onkeydown="if(event.key==='Enter')createTodoListFromBar()" />
+      <input id="todoNewListName" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="List name (e.g. Living Room)..." onkeydown="if(event.key==='Enter')createTodoListFromBar()" />
       <button class="btn-send" style="padding:5px 9px; font-size:11.5px;" onclick="createTodoListFromBar()" title="Create and connect next to active list">🔗 Connect</button>
       <button class="sp-x" onclick="toggleTodoNewListBar(false)" title="Cancel">✕</button>
     </div>
@@ -1274,7 +1274,7 @@
         <div id="emailPassForm">
           <div class="field-row" style="margin:6px 0;">
             <input id="emAddrInput" type="email" autocomplete="off" placeholder="Your email (e.g. you@gmail.com)" />
-            <input id="emPassInput" type="password" autocomplete="new-password" placeholder="16-char App Password" />
+            <input id="emPassInput" type="text" style="-webkit-text-security:disc;" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" placeholder="16-char App Password" />
           </div>
           <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:11.8px; font-weight:800; margin:2px 0 4px 0;">
             <input type="checkbox" id="chkEmailRemember" checked onchange="toggleRememberEmail(this.checked)" style="width:14px; height:14px;" />
@@ -1399,7 +1399,7 @@
 
     <div id="cfgGeminiGroup">
       <div class="field-row">
-        <input id="cfgApiKey" type="password" placeholder="Paste AIza... or AQ.... key from aistudio.google.com" />
+        <input id="cfgApiKey" type="text" style="-webkit-text-security:disc;" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" placeholder="Paste AIza... or AQ.... key from aistudio.google.com" />
       </div>
       <div class="field-row">
         <select id="cfgModel">
@@ -1524,7 +1524,7 @@
     <div style="font-size:12.5px; font-weight:900; margin-bottom:5px;">Tasks &amp; Study Checklist:</div>
     <div class="field-row" style="margin:6px 0;">
       <select id="todoModalListSelect" style="max-width:140px; padding:6px 8px; border-radius:8px; border:1.5px solid var(--ui-border); background:var(--paper-card); color:var(--ink); font-family:inherit; font-size:12px; font-weight:700;"></select>
-      <input id="todoInput" type="text" placeholder="Add a task (or tell your chibi in chat)..." onkeydown="if(event.key==='Enter')addTodoFromUI()" />
+      <input id="todoInput" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Add a task (or tell your chibi in chat)..." onkeydown="if(event.key==='Enter')addTodoFromUI()" />
       <button class="action-btn" onclick="addTodoFromUI()">Add</button>
     </div>
     <div id="todoList" style="display:flex; flex-direction:column; gap:6px; max-height:210px; overflow-y:auto;"></div>
@@ -7622,6 +7622,7 @@ function resetFocusTimer() {
 let todoWidgetDismissed = false;
 let todoConnectedIds = [];
 let todoRenamingId = '';
+let todoRenameCommitting = false;
 try {
   const savedConn = JSON.parse(localStorage.getItem('agyTodoConnectedIds') || '[]');
   if (Array.isArray(savedConn)) todoConnectedIds = savedConn.filter(x => typeof x === 'string' && x);
@@ -7698,10 +7699,16 @@ function startRenameTodoList(lid) {
   }, 30);
 }
 async function commitRenameTodoList(lid, val) {
+  if (todoRenameCommitting) return;
   const nm = String(val || '').trim();
   todoRenamingId = '';
-  if (nm) await todoCmd('renameList', nm, '', lid);
-  else renderTodoList();
+  if (!nm) { renderTodoList(); return; }
+  todoRenameCommitting = true;
+  try {
+    await todoCmd('renameList', nm, '', lid);
+  } finally {
+    todoRenameCommitting = false;
+  }
 }
 async function deleteTodoListById(lid) {
   const info = getTodoListsNormalized();
@@ -7882,7 +7889,7 @@ function renderTodoList() {
       const leftCnt = items.filter(t => !t.done).length;
       const isRen = todoRenamingId === l.id;
       const headInner = isRen
-        ? `<input class="todo-col-rename-inp" data-list-id="${escapeHtml(l.id)}" type="text" value="${escapeHtml(l.name)}" maxlength="36" />`
+        ? `<input class="todo-col-rename-inp" data-list-id="${escapeHtml(l.id)}" type="text" name="todo_list_rename" autocomplete="off" data-lpignore="true" data-form-type="other" value="${escapeHtml(l.name)}" maxlength="36" />`
         : `<span class="todo-col-title" data-rename-id="${escapeHtml(l.id)}" title="Click to rename list">${escapeHtml(l.name)}</span>`;
       const itemsHtml = items.length === 0
         ? `<div style="font-size:11.5px; color:var(--ink-soft); padding:4px 2px;">Empty — add tasks below!</div>`
@@ -7908,7 +7915,7 @@ function renderTodoList() {
             </span>
           </div>
           <div class="todo-float-add">
-            <input class="todo-col-input" data-list-id="${escapeHtml(l.id)}" type="text" placeholder="Add to ${escapeHtml(l.name)}..." />
+            <input class="todo-col-input" data-list-id="${escapeHtml(l.id)}" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Add to ${escapeHtml(l.name)}..." />
             <button type="button" class="btn-send todo-col-add-btn" data-list-id="${escapeHtml(l.id)}" style="padding:5px 9px; font-size:11.5px;">Add</button>
           </div>
           <div class="todo-float-list">${itemsHtml}</div>
@@ -7918,15 +7925,17 @@ function renderTodoList() {
     colsWrap.innerHTML = colsHtml;
 
     colsWrap.querySelectorAll('.todo-col-title').forEach(el => {
-      el.onclick = () => startRenameTodoList(el.getAttribute('data-rename-id'));
+      el.onclick = (e) => { e.stopPropagation(); startRenameTodoList(el.getAttribute('data-rename-id')); };
     });
     colsWrap.querySelectorAll('[data-edit-id]').forEach(btn => {
-      btn.onclick = () => startRenameTodoList(btn.getAttribute('data-edit-id'));
+      btn.onclick = (e) => { e.stopPropagation(); startRenameTodoList(btn.getAttribute('data-edit-id')); };
     });
     colsWrap.querySelectorAll('.todo-col-rename-inp').forEach(inp => {
+      inp.onmousedown = (e) => e.stopPropagation();
+      inp.onclick = (e) => e.stopPropagation();
       inp.onkeydown = (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); commitRenameTodoList(inp.getAttribute('data-list-id'), inp.value); }
-        else if (e.key === 'Escape') { todoRenamingId = ''; renderTodoList(); }
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); commitRenameTodoList(inp.getAttribute('data-list-id'), inp.value); }
+        else if (e.key === 'Escape') { e.stopPropagation(); todoRenamingId = ''; renderTodoList(); }
       };
       inp.onblur = () => {
         if (todoRenamingId === inp.getAttribute('data-list-id')) commitRenameTodoList(inp.getAttribute('data-list-id'), inp.value);

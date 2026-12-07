@@ -1535,12 +1535,17 @@ class WorldHandler(BaseHTTPRequestHandler):
                     nm = (str(req.get("text") or "").strip() or f"List {len(todo_lists) + 1}")[:36]
                     todo_lists.append({"id": created_lid, "name": nm})
                     list_id = created_lid
-            elif cmd == "renameList" and req.get("listId") and str(req.get("text") or "").strip():
+            elif cmd == "renameList" and str(req.get("text") or "").strip():
                 nm = str(req["text"]).strip()[:36]
+                req_lid = str(req.get("listId") or "")
+                renamed = False
                 for l in todo_lists:
-                    if l.get("id") == req.get("listId"):
+                    if l.get("id") == req_lid:
                         l["name"] = nm
+                        renamed = True
                         break
+                if not renamed and (not req_lid or len(todo_lists) == 1):
+                    todo_lists[0]["name"] = nm
             elif cmd == "deleteList" and req.get("listId") and len(todo_lists) > 1:
                 del_lid = str(req.get("listId"))
                 todo_lists = [l for l in todo_lists if l.get("id") != del_lid]
