@@ -7473,6 +7473,11 @@ async function syncLiveWeatherNow(city, silent = false) {
     if (r && r.ok) {
       weatherState.tempC = r.tempC;
       weatherState.city = r.city;
+      if (r.city) {
+        state.weatherCity = r.city;
+        const wcInp = document.getElementById('cfgWeatherCity');
+        if (wcInp && document.activeElement !== wcInp) wcInp.value = r.city;
+      }
       applyWeatherVisuals(r.condition, `${r.city} ${r.tempC}°C`);
       if (!silent) toast(`Weather synced: ${r.city} (${r.label})`);
     } else if (!silent) {

@@ -557,6 +557,23 @@ def invoke_ai_chat(cfg, sys_prompt, contents, with_search):
     return None
 
 
+def _build_city_candidates(c):
+    s = (c or "").strip()
+    cands = []
+    def _add(v):
+        v = (v or "").strip()
+        if v and v.lower() not in [x.lower() for x in cands]:
+            cands.append(v)
+    _add(s)
+    if "u" in s.lower():
+        _add(re.sub("u", "y", s, flags=re.I))
+    if "y" in s.lower():
+        _add(re.sub("y", "u", s, flags=re.I))
+    _add(re.sub("ou", "u", s, flags=re.I))
+    _add(re.sub("ph", "f", s, flags=re.I))
+    return cands
+
+
 def get_live_weather(city):
     c = (city or "").strip()
     key = c.lower() if c else "__auto__"
@@ -565,42 +582,69 @@ def get_live_weather(city):
     lat, lon, disp, is_auto = None, None, c, False
     if not c:
         is_auto = True
-        ok_ip, _, ipo, _ = http_req_json("GET", "https://ipwho.is/", timeout=6)
+        ok_ip, _, ipo, _ = http_req_json("GET", "https://ipwho.is/", timeout=8)
         if ok_ip and ipo.get("success") and ipo.get("latitude") is not None:
             lat, lon, disp = ipo["latitude"], ipo["longitude"], ipo.get("city") or "Local Area"
         if lat is None:
-            ok_ip2, _, ip2, _ = http_req_json("GET", "http://ip-api.com/json/?fields=status,city,lat,lon", timeout=6)
+            ok_ip2, _, ip2, _ = http_req_json("GET", "http://ip-api.com/json/?fields=status,city,lat,lon", timeout=8)
             if ok_ip2 and ip2.get("status") == "success" and ip2.get("lat") is not None:
                 lat, lon, disp = ip2["lat"], ip2["lon"], ip2.get("city") or "Local Area"
         if lat is None:
             return {"ok": False, "error": "Could not detect your location", "condition": "clear", "label": "Location unavailable"}
     else:
-        ok, _, g, _ = http_req_json("GET", "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=" + urllib.parse.quote(c), timeout=8)
-        results = g.get("results") or []
-        if not ok or not results:
-            return {"ok": False, "error": f"City '{c}' not found", "condition": "clear"}
-        hit = results[0]
-        lat, lon, disp = hit["latitude"], hit["longitude"], hit.get("name", c)
-    ok2, _, f, _ = http_req_json("GET", f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code,is_day", timeout=8)
-    if not ok2 or not isinstance(f.get("current"), dict):
-        return {"ok": False, "error": "Weather lookup failed", "condition": "clear"}
-    cur = f["current"]
-    temp = round(float(cur.get("temperature_2m", 0)), 1)
-    wc = int(cur.get("weather_code", 0))
-    cond, desc = "clear", "Clear skies"
-    if wc >= 95:
-        cond, desc = "storm", "Thunderstorm"
-    elif 71 <= wc <= 77 or wc in (85, 86):
-        cond, desc = "snow", "Snowy"
-    elif 51 <= wc <= 67 or 80 <= wc <= 82:
-        cond, desc = "rain", "Rainy"
-    elif wc in (45, 48) or 2 <= wc <= 3:
-        cond, desc = "cloudy", "Cloudy"
-    elif wc == 1:
-        cond, desc = "clear", "Mainly clear"
-    out = {"ok": True, "city": disp, "auto": is_auto, "tempC": temp, "code": wc, "condition": cond, "label": f"{desc} • {temp}°C"}
-    WEATHER_CACHE[key] = (time.time(), out)
-    return out
+        cands = _build_city_candidates(c)
+        for cand in cands:
+            ok, _, g, _ = http_req_json("GET", "https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name=" + urllib.parse.quote(cand), timeout=8)
+            results = (g.get("results") or []) if ok else []
+            if results:
+                hit = results[0]
+                lat, lon, disp = hit.get("latitude"), hit.get("longitude"), hit.get("name", cand)
+                break
+        if lat is None or lon is None:
+            for cand in cands:
+                ok_n, _, n_raw, _ = http_req_json("GET", "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + urllib.parse.quote(cand), timeout=8)
+                if ok_n and isinstance(n_raw, list) and n_raw:
+                    lat = n_raw[0].get("lat")
+                    lon = n_raw[0].get("lon")
+                    dn = str(n_raw[0].get("display_name", ""))
+                    disp = dn.split(",")[0].strip() if dn else cand
+                    break
+    if lat is not None and lon is not None:
+        ok2, _, f, _ = http_req_json("GET", f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code,is_day", timeout=9)
+        if ok2 and isinstance(f.get("current"), dict):
+            cur = f["current"]
+            temp = round(float(cur.get("temperature_2m", 0)), 1)
+            wc = int(cur.get("weather_code", 0))
+            cond, desc = "clear", "Clear skies"
+            if wc >= 95:
+                cond, desc = "storm", "Thunderstorm"
+            elif 71 <= wc <= 77 or wc in (85, 86):
+                cond, desc = "snow", "Snowy"
+            elif 51 <= wc <= 67 or 80 <= wc <= 82:
+                cond, desc = "rain", "Rainy"
+            elif wc in (45, 48) or 2 <= wc <= 3:
+                cond, desc = "cloudy", "Cloudy"
+            elif wc == 1:
+                cond, desc = "clear", "Mainly clear"
+            out = {"ok": True, "city": disp, "auto": is_auto, "tempC": temp, "code": wc, "condition": cond, "label": f"{desc} • {temp}°C"}
+            WEATHER_CACHE[key] = (time.time(), out)
+            return out
+    if c:
+        for cand in _build_city_candidates(c):
+            ok_w, _, wj, _ = http_req_json("GET", "https://wttr.in/" + urllib.parse.quote(cand) + "?format=j1", timeout=8)
+            cc_list = (wj.get("current_condition") or []) if ok_w and isinstance(wj, dict) else []
+            if cc_list:
+                cc = cc_list[0]
+                t_c = round(float(cc.get("temp_C", 0)), 1)
+                w_code = int(cc.get("weatherCode", 0))
+                w_desc = str(((cc.get("weatherDesc") or [{}])[0]).get("value", "Clear"))
+                dl = w_desc.lower()
+                cond = "storm" if (w_code >= 386 or "thunder" in dl) else ("snow" if ("snow" in dl or w_code in (179, 227, 230)) else ("rain" if ("rain" in dl or "drizzle" in dl or 176 <= w_code <= 365) else ("cloudy" if 116 <= w_code <= 143 else "clear")))
+                out = {"ok": True, "city": disp or cand, "auto": False, "tempC": t_c, "code": w_code, "condition": cond, "label": f"{w_desc} • {t_c}°C"}
+                WEATHER_CACHE[key] = (time.time(), out)
+                return out
+        return {"ok": False, "error": f"City '{c}' not found (try Skydra, Greece)", "condition": "clear"}
+    return {"ok": False, "error": "Weather lookup failed", "condition": "clear"}
 
 
 def parse_price_number(s):
@@ -1398,10 +1442,11 @@ class WorldHandler(BaseHTTPRequestHandler):
             cfg = load_json(CONFIG_PATH)
             if not city:
                 city = str(cfg.get("weatherCity", ""))
-            else:
-                cfg["weatherCity"] = city
+            w_res = get_live_weather(city)
+            if city and w_res.get("ok"):
+                cfg["weatherCity"] = str(w_res.get("city") or city)
                 save_json(CONFIG_PATH, cfg)
-            return self._send_json(get_live_weather(city))
+            return self._send_json(w_res)
         if path == "/api/todo":
             mem = load_json(MEMORIES_PATH)
             todo_lists = [x for x in (mem.get("todoLists") or []) if isinstance(x, dict) and x.get("id")]
