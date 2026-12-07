@@ -985,6 +985,31 @@ namespace AntigravityWorld
             return InvokeGeminiCall(Str(cfg, "apiKey").Trim(), Str(cfg, "model").Trim(), sysPrompt, contents, withSearch);
         }
 
+        private static List<string> BuildCityCandidates(string c)
+        {
+            var list = new List<string>();
+            if (string.IsNullOrWhiteSpace(c)) return list;
+            string s = c.Trim();
+            Action<string> add = v => { if (!string.IsNullOrWhiteSpace(v) && !list.Exists(x => string.Equals(x, v, StringComparison.OrdinalIgnoreCase))) list.Add(v); };
+            add(s);
+            if (s.IndexOf('u') >= 0 || s.IndexOf('U') >= 0) add(Regex.Replace(s, "u", "y", RegexOptions.IgnoreCase));
+            if (s.IndexOf('y') >= 0 || s.IndexOf('Y') >= 0) add(Regex.Replace(s, "y", "u", RegexOptions.IgnoreCase));
+            add(Regex.Replace(s, "ou", "u", RegexOptions.IgnoreCase));
+            add(Regex.Replace(s, "ph", "f", RegexOptions.IgnoreCase));
+            return list;
+        }
+
+        private static Dictionary<string, object> MapWmoWeather(string cityLabel, bool isAuto, double temp, int wc)
+        {
+            string cond = "clear", desc = "Clear skies";
+            if (wc >= 95) { cond = "storm"; desc = "Thunderstorm"; }
+            else if ((wc >= 71 && wc <= 77) || wc == 85 || wc == 86) { cond = "snow"; desc = "Snowy"; }
+            else if ((wc >= 51 && wc <= 67) || (wc >= 80 && wc <= 82)) { cond = "rain"; desc = "Rainy"; }
+            else if (wc == 45 || wc == 48 || (wc >= 2 && wc <= 3)) { cond = "cloudy"; desc = "Cloudy"; }
+            else if (wc == 1) { cond = "clear"; desc = "Mainly clear"; }
+            return new Dictionary<string, object> { { "ok", true }, { "city", cityLabel }, { "auto", isAuto }, { "tempC", Math.Round(temp, 1) }, { "code", wc }, { "condition", cond }, { "label", desc + " • " + Math.Round(temp, 1) + "°C" } };
+        }
+
         internal static Dictionary<string, object> GetLiveWeather(string cityName)
         {
             string c = (cityName ?? "").Trim();
@@ -998,7 +1023,7 @@ namespace AntigravityWorld
             {
                 string lat = "", lon = "", disp = c;
                 bool isAuto = false;
-                using (var cts = new CancellationTokenSource(8000))
+                using (var cts = new CancellationTokenSource(14000))
                 {
                     if (string.IsNullOrEmpty(c))
                     {
@@ -1041,29 +1066,120 @@ namespace AntigravityWorld
                     }
                     else
                     {
-                        var gResp = Http.GetAsync("https://geocoding-api.open-meteo.com/v1/search?name=" + Uri.EscapeDataString(c) + "&count=1&language=en&format=json", cts.Token).GetAwaiter().GetResult();
-                        var gObj = FromJson(gResp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
-                        var resArr = gObj.ContainsKey("results") ? gObj["results"] as ArrayList : null;
-                        if (resArr == null || resArr.Count == 0) return new Dictionary<string, object> { { "ok", false }, { "error", "City '" + c + "' not found" }, { "condition", "clear" } };
-                        var hit = (Dictionary<string, object>)resArr[0];
-                        lat = Convert.ToString(hit["latitude"], CultureInfo.InvariantCulture);
-                        lon = Convert.ToString(hit["longitude"], CultureInfo.InvariantCulture);
-                        disp = Str(hit, "name", c);
+                        var cands = BuildCityCandidates(c);
+                        foreach (string cand in cands)
+                        {
+                            try
+                            {
+                                var gResp = Http.GetAsync("https://geocoding-api.open-meteo.com/v1/search?name=" + Uri.EscapeDataString(cand) + "&count=1&format=json", cts.Token).GetAwaiter().GetResult();
+                                if (gResp.IsSuccessStatusCode)
+                                {
+                                    var gObj = FromJson(gResp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                                    var resArr = gObj.ContainsKey("results") ? gObj["results"] as ArrayList : null;
+                                    if (resArr != null && resArr.Count > 0)
+                                    {
+                                        var hit = resArr[0] as Dictionary<string, object>;
+                                        if (hit != null && hit.ContainsKey("latitude") && hit.ContainsKey("longitude"))
+                                        {
+                                            lat = Convert.ToString(hit["latitude"], CultureInfo.InvariantCulture);
+                                            lon = Convert.ToString(hit["longitude"], CultureInfo.InvariantCulture);
+                                            disp = Str(hit, "name", cand);
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
+                        if (string.IsNullOrEmpty(lat) || string.IsNullOrEmpty(lon))
+                        {
+                            foreach (string cand in cands)
+                            {
+                                try
+                                {
+                                    var nResp = Http.GetAsync("https://nominatim.openstreetmap.org/search?q=" + Uri.EscapeDataString(cand) + "&format=json&limit=1", cts.Token).GetAwaiter().GetResult();
+                                    if (nResp.IsSuccessStatusCode)
+                                    {
+                                        string nRaw = nResp.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                                        var arr = NewJss().DeserializeObject(nRaw) as ArrayList;
+                                        if (arr != null && arr.Count > 0)
+                                        {
+                                            var hit = arr[0] as Dictionary<string, object>;
+                                            if (hit != null && hit.ContainsKey("lat") && hit.ContainsKey("lon"))
+                                            {
+                                                lat = Str(hit, "lat");
+                                                lon = Str(hit, "lon");
+                                                string dName = Str(hit, "display_name");
+                                                disp = !string.IsNullOrEmpty(dName) ? dName.Split(',')[0].Trim() : cand;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                catch { }
+                            }
+                        }
                     }
-                    var fResp = Http.GetAsync("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,weather_code,is_day", cts.Token).GetAwaiter().GetResult();
-                    var fObj = FromJson(fResp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
-                    var cur = (Dictionary<string, object>)fObj["current"];
-                    double temp = Math.Round(DblVal(cur, "temperature_2m"), 1);
-                    int wc = IntVal(cur, "weather_code");
-                    string cond = "clear", desc = "Clear skies";
-                    if (wc >= 95) { cond = "storm"; desc = "Thunderstorm"; }
-                    else if ((wc >= 71 && wc <= 77) || wc == 85 || wc == 86) { cond = "snow"; desc = "Snowy"; }
-                    else if ((wc >= 51 && wc <= 67) || (wc >= 80 && wc <= 82)) { cond = "rain"; desc = "Rainy"; }
-                    else if (wc == 45 || wc == 48 || (wc >= 2 && wc <= 3)) { cond = "cloudy"; desc = "Cloudy"; }
-                    else if (wc == 1) { cond = "clear"; desc = "Mainly clear"; }
-                    var outD = new Dictionary<string, object> { { "ok", true }, { "city", disp }, { "auto", isAuto }, { "tempC", temp }, { "code", wc }, { "condition", cond }, { "label", desc + " • " + temp + "°C" } };
-                    lock (CacheLock) { WeatherCache[key] = Tuple.Create(DateTime.UtcNow, outD); }
-                    return outD;
+
+                    if (!string.IsNullOrEmpty(lat) && !string.IsNullOrEmpty(lon))
+                    {
+                        try
+                        {
+                            var fResp = Http.GetAsync("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,weather_code,is_day", cts.Token).GetAwaiter().GetResult();
+                            if (fResp.IsSuccessStatusCode)
+                            {
+                                var fObj = FromJson(fResp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                                var cur = fObj.ContainsKey("current") ? fObj["current"] as Dictionary<string, object> : null;
+                                if (cur != null)
+                                {
+                                    var outD = MapWmoWeather(disp, isAuto, DblVal(cur, "temperature_2m"), IntVal(cur, "weather_code"));
+                                    lock (CacheLock) { WeatherCache[key] = Tuple.Create(DateTime.UtcNow, outD); }
+                                    return outD;
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+
+                    if (!string.IsNullOrEmpty(c))
+                    {
+                        foreach (string cand in BuildCityCandidates(c))
+                        {
+                            try
+                            {
+                                var wResp = Http.GetAsync("https://wttr.in/" + Uri.EscapeDataString(cand) + "?format=j1", cts.Token).GetAwaiter().GetResult();
+                                if (wResp.IsSuccessStatusCode)
+                                {
+                                    var wObj = FromJson(wResp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                                    var ccArr = wObj.ContainsKey("current_condition") ? wObj["current_condition"] as ArrayList : null;
+                                    if (ccArr != null && ccArr.Count > 0)
+                                    {
+                                        var cc = ccArr[0] as Dictionary<string, object>;
+                                        if (cc != null)
+                                        {
+                                            double tC = DblVal(cc, "temp_C");
+                                            int wCode = IntVal(cc, "weatherCode");
+                                            string wDesc = "Clear";
+                                            var wdArr = cc.ContainsKey("weatherDesc") ? cc["weatherDesc"] as ArrayList : null;
+                                            if (wdArr != null && wdArr.Count > 0 && wdArr[0] is Dictionary<string, object>)
+                                                wDesc = Str((Dictionary<string, object>)wdArr[0], "value", wDesc);
+                                            string cond = "clear";
+                                            if (wCode >= 386 || wDesc.ToLowerInvariant().Contains("thunder")) cond = "storm";
+                                            else if ((wCode >= 317 && wCode <= 377) || wCode == 179 || wCode == 227 || wCode == 230 || wDesc.ToLowerInvariant().Contains("snow")) cond = "snow";
+                                            else if (wCode >= 176 && wCode <= 365 || wDesc.ToLowerInvariant().Contains("rain") || wDesc.ToLowerInvariant().Contains("drizzle")) cond = "rain";
+                                            else if (wCode >= 116 && wCode <= 143) cond = "cloudy";
+                                            var outD = new Dictionary<string, object> { { "ok", true }, { "city", string.IsNullOrEmpty(disp) ? cand : disp }, { "auto", false }, { "tempC", Math.Round(tC, 1) }, { "code", wCode }, { "condition", cond }, { "label", wDesc + " • " + Math.Round(tC, 1) + "°C" } };
+                                            lock (CacheLock) { WeatherCache[key] = Tuple.Create(DateTime.UtcNow, outD); }
+                                            return outD;
+                                        }
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
+                        return new Dictionary<string, object> { { "ok", false }, { "error", "City '" + c + "' not found (try Skydra, Greece)" }, { "condition", "clear" } };
+                    }
+                    return new Dictionary<string, object> { { "ok", false }, { "error", "Weather lookup failed" }, { "condition", "clear" } };
                 }
             }
             catch { return new Dictionary<string, object> { { "ok", false }, { "error", "Weather lookup failed" }, { "condition", "clear" } }; }

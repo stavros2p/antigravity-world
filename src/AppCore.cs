@@ -23,7 +23,7 @@ namespace AntigravityWorld
 {
     internal static partial class App
     {
-        internal const string AppVersion = "1.0.33";
+        internal const string AppVersion = "1.0.34";
         internal static readonly object FileLock = new object();
         internal static readonly object StateLock = new object();
         internal static readonly object CacheLock = new object();
@@ -712,8 +712,13 @@ namespace AntigravityWorld
                 string city = q.ContainsKey("city") ? q["city"].Trim() : "";
                 var cfgW = LoadJsonFile(ConfigPath);
                 if (string.IsNullOrEmpty(city)) city = Str(cfgW, "weatherCity");
-                else { cfgW["weatherCity"] = city; SaveJsonFile(ConfigPath, cfgW); }
-                SendJson(stream, GetLiveWeather(city));
+                var wRes = GetLiveWeather(city);
+                if (!string.IsNullOrEmpty(city) && Bool(wRes, "ok"))
+                {
+                    cfgW["weatherCity"] = Str(wRes, "city", city);
+                    SaveJsonFile(ConfigPath, cfgW);
+                }
+                SendJson(stream, wRes);
                 return;
             }
             if (path == "/api/todo")
