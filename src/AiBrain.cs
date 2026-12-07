@@ -1010,6 +1010,61 @@ namespace AntigravityWorld
             return new Dictionary<string, object> { { "ok", true }, { "city", cityLabel }, { "auto", isAuto }, { "tempC", Math.Round(temp, 1) }, { "code", wc }, { "condition", cond }, { "label", desc + " • " + Math.Round(temp, 1) + "°C" } };
         }
 
+        private static Dictionary<string, object> FetchWttrWeather(string query, string cityFallback, bool isAuto, CancellationToken tok)
+        {
+            try
+            {
+                string path = string.IsNullOrEmpty(query) ? "https://wttr.in/?format=j1" : ("https://wttr.in/" + Uri.EscapeDataString(query) + "?format=j1");
+                var wResp = Http.GetAsync(path, tok).GetAwaiter().GetResult();
+                if (!wResp.IsSuccessStatusCode) return null;
+                var wObj = FromJson(wResp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                var ccArr = wObj.ContainsKey("current_condition") ? wObj["current_condition"] as ArrayList : null;
+                if (ccArr == null || ccArr.Count == 0) return null;
+                var cc = ccArr[0] as Dictionary<string, object>;
+                if (cc == null) return null;
+
+                double tC = DblVal(cc, "temp_C");
+                int wCode = IntVal(cc, "weatherCode");
+                string wDesc = "Clear";
+                var wdArr = cc.ContainsKey("weatherDesc") ? cc["weatherDesc"] as ArrayList : null;
+                if (wdArr != null && wdArr.Count > 0 && wdArr[0] is Dictionary<string, object>)
+                    wDesc = Str((Dictionary<string, object>)wdArr[0], "value", wDesc);
+
+                string areaCity = cityFallback;
+                if (string.IsNullOrEmpty(areaCity))
+                {
+                    var naArr = wObj.ContainsKey("nearest_area") ? wObj["nearest_area"] as ArrayList : null;
+                    if (naArr != null && naArr.Count > 0 && naArr[0] is Dictionary<string, object>)
+                    {
+                        var na = (Dictionary<string, object>)naArr[0];
+                        var anArr = na.ContainsKey("areaName") ? na["areaName"] as ArrayList : null;
+                        if (anArr != null && anArr.Count > 0 && anArr[0] is Dictionary<string, object>)
+                            areaCity = Str((Dictionary<string, object>)anArr[0], "value");
+                    }
+                }
+                if (string.IsNullOrEmpty(areaCity)) areaCity = isAuto ? "Local Area" : query;
+
+                string cond = "clear";
+                string dl = wDesc.ToLowerInvariant();
+                if (wCode >= 386 || dl.Contains("thunder")) cond = "storm";
+                else if ((wCode >= 317 && wCode <= 377) || wCode == 179 || wCode == 227 || wCode == 230 || dl.Contains("snow")) cond = "snow";
+                else if ((wCode >= 176 && wCode <= 365) || dl.Contains("rain") || dl.Contains("drizzle")) cond = "rain";
+                else if (wCode >= 116 && wCode <= 143) cond = "cloudy";
+
+                return new Dictionary<string, object>
+                {
+                    { "ok", true },
+                    { "city", areaCity },
+                    { "auto", isAuto },
+                    { "tempC", Math.Round(tC, 1) },
+                    { "code", wCode },
+                    { "condition", cond },
+                    { "label", wDesc + " • " + Math.Round(tC, 1) + "°C" }
+                };
+            }
+            catch { return null; }
+        }
+
         internal static Dictionary<string, object> GetLiveWeather(string cityName)
         {
             string c = (cityName ?? "").Trim();
@@ -1023,7 +1078,7 @@ namespace AntigravityWorld
             {
                 string lat = "", lon = "", disp = c;
                 bool isAuto = false;
-                using (var cts = new CancellationTokenSource(14000))
+                using (var cts = new CancellationTokenSource(16000))
                 {
                     if (string.IsNullOrEmpty(c))
                     {
@@ -1047,6 +1102,43 @@ namespace AntigravityWorld
                         {
                             try
                             {
+                                var gIpResp = Http.GetAsync("https://get.geojs.io/v1/ip/geo.json", cts.Token).GetAwaiter().GetResult();
+                                if (gIpResp.IsSuccessStatusCode)
+                                {
+                                    var gIpObj = FromJson(gIpResp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                                    if (!string.IsNullOrEmpty(Str(gIpObj, "latitude")) && !string.IsNullOrEmpty(Str(gIpObj, "longitude")))
+                                    {
+                                        lat = Str(gIpObj, "latitude");
+                                        lon = Str(gIpObj, "longitude");
+                                        disp = Str(gIpObj, "city", "Local Area");
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
+                        if (string.IsNullOrEmpty(lat) || string.IsNullOrEmpty(lon))
+                        {
+                            try
+                            {
+                                var infoResp = Http.GetAsync("https://ipinfo.io/json", cts.Token).GetAwaiter().GetResult();
+                                if (infoResp.IsSuccessStatusCode)
+                                {
+                                    var infoObj = FromJson(infoResp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                                    string loc = Str(infoObj, "loc");
+                                    if (loc.Contains(","))
+                                    {
+                                        var pts = loc.Split(',');
+                                        lat = pts[0].Trim(); lon = pts[1].Trim();
+                                        disp = Str(infoObj, "city", "Local Area");
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
+                        if (string.IsNullOrEmpty(lat) || string.IsNullOrEmpty(lon))
+                        {
+                            try
+                            {
                                 var ip2Resp = Http.GetAsync("http://ip-api.com/json/?fields=status,city,lat,lon", cts.Token).GetAwaiter().GetResult();
                                 if (ip2Resp.IsSuccessStatusCode)
                                 {
@@ -1061,8 +1153,6 @@ namespace AntigravityWorld
                             }
                             catch { }
                         }
-                        if (string.IsNullOrEmpty(lat) || string.IsNullOrEmpty(lon))
-                            return new Dictionary<string, object> { { "ok", false }, { "error", "Could not detect your location" }, { "condition", "clear" }, { "label", "Location unavailable" } };
                     }
                     else
                     {
@@ -1101,7 +1191,7 @@ namespace AntigravityWorld
                                     if (nResp.IsSuccessStatusCode)
                                     {
                                         string nRaw = nResp.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-                                        var arr = NewJss().DeserializeObject(nRaw) as ArrayList;
+                                        var arr = FromJsonList(nRaw);
                                         if (arr != null && arr.Count > 0)
                                         {
                                             var hit = arr[0] as Dictionary<string, object>;
@@ -1139,50 +1229,40 @@ namespace AntigravityWorld
                             }
                         }
                         catch { }
+                        var wtCoord = FetchWttrWeather(lat + "," + lon, disp, isAuto, cts.Token);
+                        if (wtCoord != null)
+                        {
+                            lock (CacheLock) { WeatherCache[key] = Tuple.Create(DateTime.UtcNow, wtCoord); }
+                            return wtCoord;
+                        }
                     }
 
                     if (!string.IsNullOrEmpty(c))
                     {
                         foreach (string cand in BuildCityCandidates(c))
                         {
-                            try
+                            var wtCity = FetchWttrWeather(cand, disp, false, cts.Token);
+                            if (wtCity != null)
                             {
-                                var wResp = Http.GetAsync("https://wttr.in/" + Uri.EscapeDataString(cand) + "?format=j1", cts.Token).GetAwaiter().GetResult();
-                                if (wResp.IsSuccessStatusCode)
-                                {
-                                    var wObj = FromJson(wResp.Content.ReadAsStringAsync().GetAwaiter().GetResult());
-                                    var ccArr = wObj.ContainsKey("current_condition") ? wObj["current_condition"] as ArrayList : null;
-                                    if (ccArr != null && ccArr.Count > 0)
-                                    {
-                                        var cc = ccArr[0] as Dictionary<string, object>;
-                                        if (cc != null)
-                                        {
-                                            double tC = DblVal(cc, "temp_C");
-                                            int wCode = IntVal(cc, "weatherCode");
-                                            string wDesc = "Clear";
-                                            var wdArr = cc.ContainsKey("weatherDesc") ? cc["weatherDesc"] as ArrayList : null;
-                                            if (wdArr != null && wdArr.Count > 0 && wdArr[0] is Dictionary<string, object>)
-                                                wDesc = Str((Dictionary<string, object>)wdArr[0], "value", wDesc);
-                                            string cond = "clear";
-                                            if (wCode >= 386 || wDesc.ToLowerInvariant().Contains("thunder")) cond = "storm";
-                                            else if ((wCode >= 317 && wCode <= 377) || wCode == 179 || wCode == 227 || wCode == 230 || wDesc.ToLowerInvariant().Contains("snow")) cond = "snow";
-                                            else if (wCode >= 176 && wCode <= 365 || wDesc.ToLowerInvariant().Contains("rain") || wDesc.ToLowerInvariant().Contains("drizzle")) cond = "rain";
-                                            else if (wCode >= 116 && wCode <= 143) cond = "cloudy";
-                                            var outD = new Dictionary<string, object> { { "ok", true }, { "city", string.IsNullOrEmpty(disp) ? cand : disp }, { "auto", false }, { "tempC", Math.Round(tC, 1) }, { "code", wCode }, { "condition", cond }, { "label", wDesc + " • " + Math.Round(tC, 1) + "°C" } };
-                                            lock (CacheLock) { WeatherCache[key] = Tuple.Create(DateTime.UtcNow, outD); }
-                                            return outD;
-                                        }
-                                    }
-                                }
+                                lock (CacheLock) { WeatherCache[key] = Tuple.Create(DateTime.UtcNow, wtCity); }
+                                return wtCity;
                             }
-                            catch { }
                         }
                         return new Dictionary<string, object> { { "ok", false }, { "error", "City '" + c + "' not found (try Skydra, Greece)" }, { "condition", "clear" } };
                     }
-                    return new Dictionary<string, object> { { "ok", false }, { "error", "Weather lookup failed" }, { "condition", "clear" } };
+                    else
+                    {
+                        var wtAuto = FetchWttrWeather("", "", true, cts.Token);
+                        if (wtAuto != null)
+                        {
+                            lock (CacheLock) { WeatherCache[key] = Tuple.Create(DateTime.UtcNow, wtAuto); }
+                            return wtAuto;
+                        }
+                    }
+                    return new Dictionary<string, object> { { "ok", false }, { "error", "Could not auto-detect weather — try setting your city in AI Brain settings" }, { "condition", "clear" } };
                 }
             }
-            catch { return new Dictionary<string, object> { { "ok", false }, { "error", "Weather lookup failed" }, { "condition", "clear" } }; }
+            catch { return new Dictionary<string, object> { { "ok", false }, { "error", "Could not auto-detect weather — try setting your city in AI Brain settings" }, { "condition", "clear" } }; }
         }
 
         internal static Dictionary<string, object> InvokeTodoAction(string cmd, string text = "", string todoId = "", string listId = "")
