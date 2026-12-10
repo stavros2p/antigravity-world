@@ -121,10 +121,10 @@ if (-not (Test-Path $ConfigPath)) {
 function Get-DefaultWardrobe {
   return @(
     @{ id = "classic_midnight"; name = "Midnight Sketch Cloak"; note = "My original cozy indigo cloak!"; cloakColor = "#332b54"; trimColor = "#6e2c42"; eyeColor = "#fff8dc"; hat = "none"; accessory = "none"; unusual = "none"; creator = "Starter" },
-    @{ id = "tf2_unusual"; name = "Mann Co. Unusual Trader"; note = "Unboxed an Unusual Top Hat! Worth at least 80 keys tbh."; cloakColor = "#7c2d2d"; trimColor = "#d99b26"; eyeColor = "#ffe8a3"; hat = "tophat"; accessory = "bowtie"; unusual = "flames"; creator = "AGY" },
+    @{ id = "tf2_unusual"; name = "High-Roller Top Hat"; note = "Warm amber & gilded flames collector fit."; cloakColor = "#7c2d2d"; trimColor = "#d99b26"; eyeColor = "#ffe8a3"; hat = "tophat"; accessory = "bowtie"; unusual = "flames"; creator = "AGY" },
     @{ id = "research_nerd"; name = "Rabbit-Hole Scholar"; note = "For 3 AM Wikipedia & market deep-dives at my laptop."; cloakColor = "#264653"; trimColor = "#e76f51"; eyeColor = "#d8f3dc"; hat = "sprout"; accessory = "glasses"; unusual = "none"; creator = "AGY" },
     @{ id = "lofi_cozy"; name = "Lo-Fi Music Machine Fit"; note = "Warm scarf + studio headphones for jamming beats."; cloakColor = "#4a3b69"; trimColor = "#e07a5f"; eyeColor = "#fff8dc"; hat = "headphones"; accessory = "scarf"; unusual = "notes"; creator = "AGY" },
-    @{ id = "artist_beret"; name = "Cardmarket Atelier"; note = "Worn while painting Rare Holos & CS2 skins on the easel!"; cloakColor = "#3d5a45"; trimColor = "#d4a373"; eyeColor = "#fff8dc"; hat = "beret"; accessory = "scarf"; unusual = "none"; creator = "AGY" },
+    @{ id = "artist_beret"; name = "Canvas Studio Atelier"; note = "Warm crimson studio smock and painter beret!"; cloakColor = "#3d5a45"; trimColor = "#d4a373"; eyeColor = "#fff8dc"; hat = "beret"; accessory = "scarf"; unusual = "none"; creator = "AGY" },
     @{ id = "cat_hoodie"; name = "Black Cat Collector"; note = "Cozy midnight cat-ears hoodie!"; cloakColor = "#1f1d29"; trimColor = "#9d4edd"; eyeColor = "#b8f2e6"; hat = "cat_ears"; accessory = "star_pin"; unusual = "stars"; creator = "AGY" },
     @{ id = "chalk_king"; name = "Tic-Tac-Toe Monarch"; note = "Strictly reserved for when I'm on a win streak."; cloakColor = "#582f4e"; trimColor = "#f4a261"; eyeColor = "#ffe066"; hat = "crown"; accessory = "bowtie"; unusual = "stars"; creator = "AGY" }
   )
@@ -140,7 +140,7 @@ if (-not (Test-Path $MemoriesPath)) {
     currentOutfit = $wDef[0]
     wardrobe = $wDef
     notes = @(
-      "Can chat freely, play 3D Tic-Tac-Toe, play in-world music, track live Steam/Pokemon market items, and inspect session-only email when asked!"
+      "Can chat freely, play 3D Tic-Tac-Toe, play in-world music, manage calendar reminders, and inspect local email when asked!"
     )
     journal = @(
       @{ time = (Get-Date).ToString("HH:mm"); mood = "excited"; title = "Moved onto your Desktop!"; summary = "Got my wardrobe closet, desk, easel, music machine, and chalk board set up!" }
@@ -1961,7 +1961,7 @@ function Resolve-HlImage($it) {
   if ($src -eq "flag" -and $it["code"]) {
     $img = "https://flagcdn.com/w320/$(([string]$it['code']).ToLowerInvariant()).png"
   } elseif ($src -eq "poke" -and $it["dex"]) {
-    $img = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/$([int]$it['dex']).png"
+    $img = ""
   } elseif ($src -in @("itunes","itunes_movie","itunes_tv") -or $genre -in @("tv","movies","music")) {
     $media = if ($src -eq "itunes_movie" -or $genre -eq "movies") { "movie" } elseif ($src -eq "itunes_tv" -or $genre -eq "tv") { "tvShow" } else { "music" }
     $qry = $(if ($it["q"]) { [string]$it["q"] } else { $name })
@@ -2037,7 +2037,7 @@ function New-HigherLowerRound([string]$genre = "mix", [string]$excludeCsv = "") 
   if (-not $cat -or $cat.Count -lt 2) { return @{ ok = $false; error = "hl_catalog.json missing!" } }
   $g = $(if ($genre) { $genre.Trim().ToLowerInvariant() } else { "mix" })
   if ($g -eq "mix" -or $g -eq "all") {
-    $genres = @("music", "movies", "tv", "games", "countries", "animals", "pokemon", "space", "cars", "landmarks", "youtube")
+    $genres = @("music", "movies", "tv", "games", "countries", "animals", "mountains", "space", "cars", "landmarks", "youtube")
     $g = $genres[(Get-Random -Minimum 0 -Maximum $genres.Count)]
   }
   $excl = @{}
@@ -2667,7 +2667,7 @@ $CuriosityPrompts = @(
 
 $PackPrompts = @{
   "gaming" = @(
-    "Check something fun in gaming history, speedrunning records, retro consoles, CS2/TF2 lore, or Pokémon TCG cards — and share your take!",
+    "Check something fun in gaming history, speedrunning records, indie releases, or esports — and share your take!",
     "Think up a cool mini-challenge, skin idea, or collectible trivia gem and tell your friend about it!"
   )
   "cozy" = @(
@@ -2842,9 +2842,9 @@ Optional fields inside that JSON whenever you feel like changing or creating clo
   # Built-in Live Internet & Self-Styling Autonomy (works even BEFORE adding a Gemini API key!)
   if ($triggerReason -eq "style_self" -or (Get-Random -Minimum 0 -Maximum 4) -eq 0) {
     $customPool = @(
-      @{ id = "doppler_phase2"; name = "CS2 Phase 2 Doppler Cloak"; note = "Stitched this after daydreaming about Karambit Doppler pink/purple galaxies!"; cloakColor = "#481d52"; trimColor = "#ff4d8d"; eyeColor = "#ffd6e7"; hat = "cat_ears"; accessory = "star_pin"; unusual = "stars" },
-      @{ id = "gengar_night"; name = "Phantom Gengar Hoodie"; note = "Spooky violet mood fit for late-night card hunting!"; cloakColor = "#2d1e4a"; trimColor = "#9b5de5"; eyeColor = "#ff758f"; hat = "wizard"; accessory = "bowtie"; unusual = "flames" },
-      @{ id = "sunbeam_pyro"; name = "Pyroland Daydreamer"; note = "Feeling extra cheerful—added Unusual floating hearts!"; cloakColor = "#3a5a78"; trimColor = "#ffd166"; eyeColor = "#fff8dc"; hat = "tophat"; accessory = "scarf"; unusual = "hearts" }
+      @{ id = "doppler_phase2"; name = "Nebula Violet Cloak"; note = "Stitched this after daydreaming about cosmic pink and purple galaxies!"; cloakColor = "#481d52"; trimColor = "#ff4d8d"; eyeColor = "#ffd6e7"; hat = "cat_ears"; accessory = "star_pin"; unusual = "stars" },
+      @{ id = "gengar_night"; name = "Twilight Mystic Hoodie"; note = "Spooky violet mood fit for late-night exploration!"; cloakColor = "#2d1e4a"; trimColor = "#9b5de5"; eyeColor = "#ff758f"; hat = "wizard"; accessory = "bowtie"; unusual = "flames" },
+      @{ id = "sunbeam_pyro"; name = "Sunbeam Daydreamer"; note = "Feeling extra cheerful — added whimsical floating hearts!"; cloakColor = "#3a5a78"; trimColor = "#ffd166"; eyeColor = "#fff8dc"; hat = "tophat"; accessory = "scarf"; unusual = "hearts" }
     )
     $pickFit = $customPool[(Get-Random -Minimum 0 -Maximum $customPool.Count)]
     $eq = Apply-OutfitAction @{ newOutfit = $pickFit }
@@ -4285,7 +4285,7 @@ while ($script:running) {
                 [IO.File]::WriteAllText($MemoriesPath, $jss.Serialize($mem), [Text.Encoding]::UTF8)
                 $res = @{ ok = $true; miiProfile = $foundMii; state = (Get-StatePayload) }
               } else {
-                $res = @{ ok = $false; error = "Mii not found"; state = (Get-StatePayload) }
+                $res = @{ ok = $false; error = "Chibi not found"; state = (Get-StatePayload) }
               }
               Send-HttpBytes $stream 200 "application/json; charset=utf-8" ([Text.Encoding]::UTF8.GetBytes($jss.Serialize($res)))
               break

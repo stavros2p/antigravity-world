@@ -14,7 +14,7 @@ Antigravity World was designed to deliver an interactive 3D desktop environment 
 | --- | --- |
 | **Native Windows Binary (`src/*.cs`)** | Multi-file C# backend (`AppCore.cs`, `AiBrain.cs`, `Calendar.cs`, `MediaAndRoom.cs`, `RamEmail.cs`) compiled via built-in `.NET` `csc.exe` with embedded frontend assets (`index.html`, `world.ico`, `hl_catalog.json`, `three.min.js`) into a portable `.exe`. |
 | **Cross-Platform Parity (`server.py`)** | Full Python 3.8+ standard-library mirror of the C# HTTP router, AI orchestration, weather geocoding, `.ics` parser, email client, and room server for Linux & macOS. |
-| **Custom 3D Engine (`index.html`)** | Spherical Three.js miniature planet with comic-ink silhouette shaders, procedural 3D Mii-style avatar customization & shareable `MII1:...` presets, day/night celestial lighting, and dynamic weather particle physics. |
+| **Custom 3D Engine (`index.html`)** | Spherical Three.js miniature planet with comic-ink silhouette shaders, procedural 3D Chibi Studio avatar customization & shareable `CHIBI1:...` presets, day/night celestial lighting, and dynamic weather particle physics. |
 | **Raw Email Protocol & Vault (`src/RamEmail.cs`)** | Direct TLS IMAP/SMTP implementation featuring RFC 3501 Modified UTF-7 folder decoding (e.g., non-ASCII Gmail labels), RFC 2047 folded header decoding, multipart Quoted-Printable cleanup, and **Windows DPAPI** encrypted local credential storage (`data/mail_vault.bin`). |
 | **Calendar & Google `.ics` Sync (`src/Calendar.cs`)** | Built-in monthly planner + RFC 5545 `.ics` feed parser with UTC/`TZID` local timezone conversion, `RRULE` recurrence expansion (`DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY`), and live in-world notification banners with snooze. |
 | **8-Player Real-Time Relay (`relay/`)** | Instant 5-character lobby codes supporting Wi-Fi LAN discovery, standalone C#/PowerShell/Python relay mode (`-Relay` / `--relay`), or serverless **Cloudflare Workers + Durable Objects** (`relay/cloudflare-worker.js`). |
@@ -37,7 +37,7 @@ Antigravity World was designed to deliver an interactive 3D desktop environment 
 
 ### 2. Games, Audio & Interactive 3D Companion
 - **2D Chess • 10 Elo Bots**: Complete legal move generator (castling, en passant, promotions, check/mate detection) with 10 offline AI personalities spanning 250–2400+ Elo.
-- **Higher or Lower (12 Genres / 250 Cards)**: Play across Music, Movies, TV & Anime, Game Sales, Countries, Animals, Pokémon, Space, Cars, Landmarks, and YouTube using multi-source live art resolution (`Wikipedia pilicense=any`, `Wikimedia Commons`, `iTunes`, `Steam`, `CheapShark`, `PokeAPI`, `FlagCDN`).
+- **Higher or Lower (12 Genres / 250 Cards)**: Play across Music, Movies, TV & Anime, Game Sales, Countries, Animals, Mountain Peaks, Space, Cars, Landmarks, and YouTube using multi-source live art resolution (`Wikipedia pilicense=any`, `Wikimedia Commons`, `iTunes`, `Steam`, `CheapShark`, `FlagCDN`).
 - **3D Tic-Tac-Toe** inside the globe's cottage + **World Music Mixer & YouTube Mini-Player** + **Spotify Desktop/OAuth Sync** + **Curiosity Field Journal**.
 
 ---

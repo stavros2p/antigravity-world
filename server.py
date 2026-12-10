@@ -149,9 +149,9 @@ CURIOSITY_PROMPTS = [
 def default_wardrobe():
     return [
         {"id": "classic_midnight", "name": "Midnight Sketch Cloak", "note": "Signature cozy indigo comic outfit", "cloakColor": "#2d264c", "trimColor": "#e06d53", "eyeColor": "#f9f5d7", "hat": "none", "accessory": "none", "unusual": "none", "creator": "Original"},
-        {"id": "trader_fedora", "name": "TF2 Mann Co. High-Roller", "note": "Burning Flames Unusual for checking steam keys!", "cloakColor": "#5c3d2e", "trimColor": "#e6b84c", "eyeColor": "#fff1b8", "hat": "tophat", "accessory": "bowtie", "unusual": "flames", "creator": "Original"},
+        {"id": "trader_fedora", "name": "High-Roller Top Hat", "note": "Warm amber & gilded flames studio collector fit", "cloakColor": "#5c3d2e", "trimColor": "#e6b84c", "eyeColor": "#fff1b8", "hat": "tophat", "accessory": "bowtie", "unusual": "flames", "creator": "Original"},
         {"id": "cozy_pajamas", "name": "Rainy Matcha PJs", "note": "Soft sleepy mint robe & nightcap", "cloakColor": "#284d46", "trimColor": "#95d5b2", "eyeColor": "#e9f5db", "hat": "sleepcap", "accessory": "scarf", "unusual": "stars", "creator": "Original"},
-        {"id": "pokemon_ace", "name": "Pikachu Volt Hoodie", "note": "Electric golden hoodie & crown", "cloakColor": "#d9a426", "trimColor": "#2b2b2b", "eyeColor": "#ffffff", "hat": "crown", "accessory": "star_pin", "unusual": "stars", "creator": "Original"},
+        {"id": "pokemon_ace", "name": "Volt Crown Hoodie", "note": "Electric golden hoodie & crown", "cloakColor": "#d9a426", "trimColor": "#2b2b2b", "eyeColor": "#ffffff", "hat": "crown", "accessory": "star_pin", "unusual": "stars", "creator": "Original"},
         {"id": "artist_beret", "name": "Crimson Easel Painter", "note": "Warm crimson studio smock + French beret", "cloakColor": "#7a2e40", "trimColor": "#f4d19b", "eyeColor": "#fff8dc", "hat": "beret", "accessory": "scarf", "unusual": "hearts", "creator": "Original"},
         {"id": "lo_fi_dj", "name": "Lo-Fi Cassette Vibes", "note": "Neon dusk headphones + floating music notes", "cloakColor": "#1f3a5f", "trimColor": "#4cc9f0", "eyeColor": "#a8f9ff", "hat": "headphones", "accessory": "glasses", "unusual": "notes", "creator": "Original"},
         {"id": "research_nerd", "name": "Midnight Scholar Coat", "note": "Round study glasses + wizard hat for wiki rabbit holes", "cloakColor": "#3a2d4c", "trimColor": "#c8a2f2", "eyeColor": "#fff3b0", "hat": "wizard", "accessory": "glasses", "unusual": "stars", "creator": "Original"},
@@ -728,17 +728,17 @@ def lookup_market_item(game, q):
             low_n = cm.get("low")
             tr_n = cm.get("trend") or low_n or 0
             return {
-                "ok": True, "game": "Pokémon",
+                "ok": True, "game": "Collectible TCG",
                 "name": str(det.get("name", clean)) + (f" #{det['localId']}" if det.get("localId") else ""),
-                "subtitle": str((det.get("set") or {}).get("name", "Pokémon TCG")) + " • Cardmarket EU",
-                "lowestEur": f"€{float(low_n):.2f}" if low_n is not None else "See Cardmarket",
-                "trendEur": f"€{float(tr_n):.2f}" if tr_n else "See Cardmarket",
+                "subtitle": str((det.get("set") or {}).get("name", "Collectible TCG")) + " • Price Guide",
+                "lowestEur": f"€{float(low_n):.2f}" if low_n is not None else "See Price Guide",
+                "trendEur": f"€{float(tr_n):.2f}" if tr_n else "See Price Guide",
                 "numericPrice": float(tr_n or 0),
-                "volume": "Cardmarket EUR",
+                "volume": "EUR Price Guide",
                 "imageUrl": (str(det["image"]) + "/high.png") if det.get("image") else "",
                 "marketUrl": "https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=" + urllib.parse.quote(q or clean),
             }
-    return {"ok": False, "error": f"Could not find Pokémon card '{q}'."}
+    return {"ok": False, "error": f"Could not find collectible card '{q}'."}
 
 
 def resolve_in_world_song(query):
@@ -1970,7 +1970,7 @@ class WorldHandler(BaseHTTPRequestHandler):
                 return self._send_json({"ok": False, "error": "hl_catalog.json missing!"})
             g = (q.get("genre") or "mix").strip().lower()
             if g in ("mix", "all"):
-                g = random.choice(["music", "movies", "tv", "games", "countries", "animals", "pokemon", "space", "cars", "landmarks", "youtube"])
+                g = random.choice(["music", "movies", "tv", "games", "countries", "animals", "mountains", "space", "cars", "landmarks", "youtube"])
             excl = {s.strip().lower() for s in (q.get("exclude") or "").split(",") if s.strip()}
             fb = [x for x in cat if x.get("genre") == g]
             pool = [x for x in fb if str(x.get("id", "")).lower() not in excl]
@@ -1995,7 +1995,7 @@ class WorldHandler(BaseHTTPRequestHandler):
                 if src == "flag" and it.get("code"):
                     return f"https://flagcdn.com/w320/{str(it['code']).lower()}.png"
                 if src == "poke" and it.get("dex"):
-                    return f"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/{int(it['dex'])}.png"
+                    return ""
                 img = ""
                 if src in ("itunes", "itunes_movie", "itunes_tv") or genre in ("tv", "movies", "music"):
                     media = "movie" if (src == "itunes_movie" or genre == "movies") else ("tvShow" if (src == "itunes_tv" or genre == "tv") else "music")
@@ -2076,7 +2076,7 @@ class WorldHandler(BaseHTTPRequestHandler):
                     mem["miiProfile"] = found
                     save_json(MEMORIES_PATH, mem)
                     return self._send_json({"ok": True, "miiProfile": found, "state": get_state_payload()})
-                return self._send_json({"ok": False, "error": "Mii not found", "state": get_state_payload()})
+                return self._send_json({"ok": False, "error": "Chibi not found", "state": get_state_payload()})
             if req.get("deleteId"):
                 mem["savedMiis"] = [m for m in saved if m.get("id") != req["deleteId"]]
                 save_json(MEMORIES_PATH, mem)

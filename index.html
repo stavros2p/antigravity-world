@@ -192,7 +192,7 @@
   body.night .ico-sun { display: none; }
   body.night .ico-moon { display: inline-block; }
 
-  /* Nintendo Wii / Switch Channel Grid Modal */
+  /* Apps & Games Plaza Grid Modal */
   .channel-grid {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; margin-top: 10px;
   }
@@ -499,7 +499,7 @@
     border-radius: 12px; font-size: 12.5px; font-weight: 700; display: none;
   }
 
-  /* Wii Mii Channel Studio Modal */
+  /* Chibi Studio Modal */
   .modal.mii-modal {
     width: min(1020px, calc(100% - 26px));
     max-height: 92vh;
@@ -948,7 +948,7 @@
 
 <!-- Top-Left Status Pills (Clean & Clear) -->
 <div class="top-left-hud">
-  <button class="pill" id="btnCustomizeMii" title="Open Chibi Mii Studio & View Current Mood">
+  <button class="pill" id="btnCustomizeMii" title="Open Chibi Studio &amp; View Current Mood">
     <span>☺</span>
     <span id="hudChibiName">Agy</span>
     <span style="opacity:0.4;">•</span>
@@ -1107,7 +1107,7 @@
   </div>
 </div>
 
-<!-- Chess Modal (2D Board + 10 Elo Bots Inspired by Chess.com) -->
+<!-- Chess Modal (2D Board + 10 Adaptive Elo Bots) -->
 <div class="modal-backdrop" id="modalChess">
   <div class="modal" style="width:min(880px, calc(100% - 28px));">
     <h3>
@@ -1118,7 +1118,7 @@
       </div>
     </h3>
     <div style="font-size:11.6px; color:var(--ink-soft); margin:-4px 0 8px 0;">
-      Built-in 100% original offline AI • Elo rating system inspired by Chess.com (unaffiliated).
+      Built-in 100% original offline AI • 10 adaptive Elo difficulty tiers (250–2400+).
     </div>
     <div class="chess-elo-bar">
       <label for="chessBotSelect" style="font-size:13px; font-weight:900;">ELO:</label>
@@ -1175,14 +1175,14 @@
       <button class="chip" data-genre="games" onclick="setHLGenre('games', this)">🎮 Game Sales</button>
       <button class="chip" data-genre="countries" onclick="setHLGenre('countries', this)">🌍 Country Pop</button>
       <button class="chip" data-genre="animals" onclick="setHLGenre('animals', this)">🐆 Animal Speed</button>
-      <button class="chip" data-genre="pokemon" onclick="setHLGenre('pokemon', this)">⚡ Pokémon Stats</button>
+      <button class="chip" data-genre="mountains" onclick="setHLGenre('mountains', this)">🏔️ Mountain Peaks</button>
       <button class="chip" data-genre="space" onclick="setHLGenre('space', this)">🪐 Space Size</button>
       <button class="chip" data-genre="cars" onclick="setHLGenre('cars', this)">🏎️ Car Speed</button>
       <button class="chip" data-genre="landmarks" onclick="setHLGenre('landmarks', this)">🗼 Landmarks</button>
       <button class="chip" data-genre="youtube" onclick="setHLGenre('youtube', this)">▶️ YouTube Subs</button>
     </div>
     <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:700;">
-      <span id="hlGenreSubtitle">Music, movies, TV, games, countries, animals, Pokémon, space, cars, landmarks &amp; YouTube</span>
+      <span id="hlGenreSubtitle">Music, movies, TV, games, countries, animals, mountains, space, cars, landmarks &amp; YouTube</span>
       <span>Streak: <span id="hlStreak">0</span> (Best: <span id="hlBest">0</span>)</span>
     </div>
     <div id="hlContent" style="margin-top:10px; text-align:center;">Pick a genre above and click Deal Live Round!</div>
@@ -1257,8 +1257,8 @@
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
         <button class="action-btn" id="btnSeqPlay" onclick="toggleSeq()">Play Loop</button>
         <button class="action-btn secondary" onclick="loadPreset('moopy')">Lullaby</button>
-        <button class="action-btn secondary" onclick="loadPreset('kazotsky')">TF2 Folk</button>
-        <button class="action-btn secondary" onclick="loadPreset('pallet')">Poké Chill</button>
+        <button class="action-btn secondary" onclick="loadPreset('kazotsky')">Folk Bounce</button>
+        <button class="action-btn secondary" onclick="loadPreset('pallet')">Cozy Chill</button>
       </div>
       <button class="action-btn secondary" onclick="clearSeq()">Clear</button>
     </div>
@@ -1542,7 +1542,7 @@
       </label>
       <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.4px; font-weight:700; cursor:pointer;">
         <input type="checkbox" id="chkVoiceBlips" checked style="width:15px; height:15px;" />
-        Tomodachi voice blips
+        Chibi voice blips
       </label>
     </div>
 
@@ -1763,15 +1763,15 @@
   </div>
 </div>
 
-<!-- Wii Mii Channel Maker Modal (Auto-opens on First Launch + Anytime via Dock) -->
+<!-- Chibi Studio Maker Modal (Auto-opens on First Launch + Anytime via HUD) -->
 <div class="modal-backdrop" id="modalMii">
   <div class="modal mii-modal">
     <h3>
-      <span id="miiModalHeading">Wii Mii Channel • Create Your Chibi</span>
+      <span id="miiModalHeading">Chibi Studio • Create Your Companion</span>
       <button class="close-btn" onclick="closeMiiMaker()">✕</button>
     </h3>
     <div class="mii-studio">
-      <!-- Left: 3D Rotating Wii Mii Stage + Name Your Chibi -->
+      <!-- Left: 3D Rotating Chibi Stage + Name Your Companion -->
       <div class="mii-stage-card">
         <div style="display:flex; align-items:center; gap:6px; width:100%; background:rgba(255,255,255,0.92); border:1.8px solid #16304b; border-radius:8px; padding:5px 9px;">
           <span style="font-size:11px; font-weight:900; color:#125694; white-space:nowrap;">NAME:</span>
@@ -1795,7 +1795,7 @@
         </div>
       </div>
 
-      <!-- Right: Authentic Wii Mii Maker Category Tabs & Controls -->
+      <!-- Right: Studio Category Tabs & Controls -->
       <div class="mii-controls-card">
         <div class="mii-tabs" id="miiTabBar">
           <button class="mii-tab active" data-tab="body" onclick="selectMiiTab('body')">👕 Body</button>
@@ -1815,7 +1815,7 @@
           </div>
           <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center;">
             <button class="action-btn secondary" id="btnSaveNewMii" onclick="saveMiiProfile(true)" title="Save as a separate chibi and replace the current one">+ Create New &amp; Replace</button>
-            <button class="mii-save-btn" id="btnSaveMii" onclick="saveMiiProfile(false)">OK! Save Mii &amp; Enter World</button>
+            <button class="mii-save-btn" id="btnSaveMii" onclick="saveMiiProfile(false)">OK! Save Chibi &amp; Enter World</button>
           </div>
         </div>
       </div>
@@ -1823,7 +1823,7 @@
   </div>
 </div>
 
-<!-- Nintendo-Style Separate Games & Apps Channel Plaza -->
+<!-- Games & Apps Launcher Plaza -->
 <div class="modal-backdrop" id="modalChannels">
   <div class="modal" style="width:min(820px, calc(100% - 28px));">
     <h3><span id="plazaModalHeading">🎮 Mini-Games Plaza</span> <button class="close-btn" onclick="closeModals()">✕</button></h3>
@@ -1852,7 +1852,7 @@
       <button class="channel-tile" id="btnChess" onclick="closeModals(); openChessModal();">
         <div class="channel-ico" style="background:rgba(118,150,86,0.22);">♟️</div>
         <div class="channel-title"><span>Chess • 10 Elo Bots</span><span class="channel-badge" id="chChessRecord">250–2400+</span></div>
-        <div class="channel-sub">Play classic 2D chess across 10 tiers (250–2400+ Elo rating system inspired by Chess.com).</div>
+        <div class="channel-sub">Play classic 2D chess across 10 built-in Elo tiers (250–2400+).</div>
       </button>
     </div>
 
@@ -3020,7 +3020,7 @@ let campfireFlameOuter = null, campfireFlameInner = null;
   }
 })();
 
-// ==================== 5. TRUE 3D WII MEME-MII CHIBI CHARACTER & CUSTOMIZER ====================
+// ==================== 5. TRUE 3D CHIBI CHARACTER & CUSTOMIZER ====================
 const MII_SHIRT_COLORS = [
   '#292346', '#d62828', '#f77f00', '#fcbf49', '#52b788', '#1b4332',
   '#1d6fe8', '#62b6cb', '#f26a8d', '#7b2cbf', '#6f4e37', '#f1f0ea', '#1b1b22'
@@ -5146,7 +5146,7 @@ const HL_GENRE_LABELS = {
   games: 'All-time video game sales (millions of copies)',
   countries: 'Country population (millions of people)',
   animals: 'Wildlife top sprint / dive speed (km/h)',
-  pokemon: 'Official Pokémon Base Stat Total (BST)',
+  mountains: 'Famous world mountain peak elevation (meters)',
   space: 'Celestial diameter across planets, moons & stars (km)',
   cars: 'Supercar & hypercar top speed (km/h)',
   landmarks: 'Famous monuments & skyscrapers height (meters)',
@@ -5163,7 +5163,7 @@ function makeHlFallbackPng(title, cat, genre) {
     games: ['#231e3d', '#845ef7', '#ff922b', 'pad'],
     countries: ['#173042', '#38b2ac', '#fbd38d', 'globe'],
     animals: ['#1e3525', '#51cf66', '#ffe066', 'paw'],
-    pokemon: ['#331e24', '#ff595e', '#ffca3a', 'poke'],
+    mountains: ['#1b2a38', '#38bdf8', '#f8fafc', 'peak'],
     space: ['#12142b', '#5c7cfa', '#fcc419', 'planet'],
     cars: ['#2d1b1b', '#ff6b6b', '#f8f9fa', 'speed'],
     landmarks: ['#202c39', '#4dabf7', '#ffd43b', 'tower'],
@@ -5231,7 +5231,7 @@ function hlCardImgTag(item) {
   const fb = makeHlFallbackPng(item.name, item.game, item.genre);
   const src = item.imageUrl ? proxImg(item.imageUrl) : fb;
   const orig = escapeHtml(item.imageUrl || '');
-  const isPngCutout = item.genre === 'pokemon';
+  const isPngCutout = false;
   const fit = isPngCutout ? 'object-fit:contain;padding:6px;background:radial-gradient(circle at 50% 45%,#ffffff 0%,#ece9de 100%);' : 'object-fit:cover;background:#f4f2eb;';
   return `<img src="${src}" data-orig="${orig}" data-fb="${fb}" style="width:128px;height:128px;${fit}border-radius:10px;border:2px solid var(--ink);margin:6px auto;" onerror="if(!this.dataset.raw&&this.dataset.orig){this.dataset.raw='1';this.src=this.dataset.orig;}else{this.onerror=null;this.src=this.dataset.fb;}" />`;
 }
@@ -5454,8 +5454,8 @@ async function sendChatMessage(msg) {
 const INTEREST_MAX = 5;
 const INTEREST_SUGGESTIONS = [
   { label: 'Gaming', icon: '🎮' },
-  { label: 'TF2 / CS2', icon: '📦' },
-  { label: 'Pokémon TCG', icon: '🃏' },
+  { label: 'PC & Esports', icon: '🎮' },
+  { label: 'Card Games', icon: '🃏' },
   { label: 'Anime & Manga', icon: '👾' },
   { label: 'Music & Vinyl', icon: '🎧' },
   { label: 'Coding & Tech', icon: '💻' },
@@ -6500,7 +6500,7 @@ async function spPlaySearch() {
   }
 }
 
-// ==================== WII MII CHANNEL STUDIO CONTROLLER ====================
+// ==================== CHIBI STUDIO CONTROLLER ====================
 let miiDraft = normalizeMiiProfile(DEFAULT_MII_PROFILE);
 let miiActiveTab = 'body';
 let miiPreviewEmote = 'curious';
@@ -6525,7 +6525,7 @@ function ensureMiiPreviewStudio() {
   dir.position.set(1.6, 2.8, 2.5);
   pScene.add(dir);
 
-  // Classic Wii Mii Channel Spinning Pedestal
+  // Spinning Studio Pedestal
   const pedGeo = new THREE.CylinderGeometry(0.46, 0.50, 0.06, 32);
   const pedMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: toonGrad });
   const ped = new THREE.Mesh(pedGeo, pedMat);
@@ -6743,11 +6743,11 @@ function renderMiiPanel() {
             </div>
           </div>`;
         }).join('')
-      : `<div style="font-size:12.2px; opacity:0.8; padding:10px; border:1.5px dashed rgba(22,48,75,0.35); border-radius:8px;">Save your current chibi or click <b>+ Create New Chibi</b> below to build a whole Wii Plaza roster you can swap anytime!</div>`;
+      : `<div style="font-size:12.2px; opacity:0.8; padding:10px; border:1.5px dashed rgba(22,48,75,0.35); border-radius:8px;">Save your current chibi or click <b>+ Create New Chibi</b> below to build a whole companion roster you can swap anytime!</div>`;
 
     box.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <div class="mii-sec-label" style="margin:0;">Your Wii Plaza Chibis (${saved.length})</div>
+        <div class="mii-sec-label" style="margin:0;">Your Saved Chibis (${saved.length})</div>
         <button type="button" class="mii-mini-btn active" onclick="startCreateNewChibi()">+ Create Another Chibi &amp; Replace</button>
       </div>
       <label style="display:inline-flex; align-items:center; gap:7px; font-size:11.8px; font-weight:800; cursor:pointer;">
@@ -6756,10 +6756,10 @@ function renderMiiPanel() {
       </label>
       <div style="display:flex; flex-direction:column; gap:7px;">${cardsHtml}</div>
       <div style="border-top:1.5px dashed rgba(22,48,75,0.28); padding-top:8px; margin-top:4px; display:flex; flex-direction:column; gap:6px;">
-        <div class="mii-sec-label" style="margin:0;">Share / Import Wii Mii Code</div>
+        <div class="mii-sec-label" style="margin:0;">Share / Import Chibi Code</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="mii-mini-btn" onclick="copyMiiShareCode()">📋 Copy Current Mii Code</button>
-          <input id="miiImportInput" type="text" placeholder="Paste MII1:... code from a friend" style="flex:1; min-width:140px; padding:4px 8px; border:1.5px solid #16304b; border-radius:6px; font-family:inherit; font-size:11.5px; user-select:text;" />
+          <button type="button" class="mii-mini-btn" onclick="copyMiiShareCode()">📋 Copy Current Chibi Code</button>
+          <input id="miiImportInput" type="text" placeholder="Paste CHIBI1:... code from a friend" style="flex:1; min-width:140px; padding:4px 8px; border:1.5px solid #16304b; border-radius:6px; font-family:inherit; font-size:11.5px; user-select:text;" />
           <button type="button" class="mii-mini-btn active" onclick="importMiiShareCode()">Import</button>
         </div>
       </div>`;
@@ -6769,13 +6769,13 @@ function renderMiiPanel() {
   if (miiActiveTab === 'body') {
     box.innerHTML = `
       <div>
-        <div class="mii-sec-label">Mii Nickname</div>
+        <div class="mii-sec-label">Companion Nickname</div>
         <div class="field-row" style="margin:4px 0 8px 0;">
           <input id="miiBodyNameInput" type="text" maxlength="18" value="${escapeHtml(p.miiName)}" placeholder="Name your chibi..." oninput="setMiiNameLive(this.value)" />
         </div>
       </div>
       <div>
-        <div class="mii-sec-label">Favorite Shirt Color (Wii Palette)</div>
+        <div class="mii-sec-label">Favorite Shirt Color (Studio Palette)</div>
         ${miiSwatchBar(MII_SHIRT_COLORS, p.shirtColor, 'shirtColor')}
       </div>
       <div>
@@ -6833,7 +6833,7 @@ function renderMiiPanel() {
       <div>
         <div class="mii-sec-label">Hairstyle</div>
         ${miiTileGrid([
-          ['bald', 'Bald Egg'], ['swoop', 'Side Swoop'], ['bowl', 'Mii Bowl'], ['spiky', 'Spiky'],
+          ['bald', 'Bald Egg'], ['swoop', 'Side Swoop'], ['bowl', 'Classic Bowl'], ['spiky', 'Spiky'],
           ['afro', 'Meme Afro'], ['mohawk', 'Mohawk'], ['pigtails', 'Pigtails'], ['curls', 'Fluffy']
         ], p.hairStyle, 'hairStyle', id => {
           if (id === 'bald') return `<circle cx="22" cy="15" r="9.5" fill="#fbe0c4"/><path d="M18 9c2-1 4-1 5 0" stroke="#fff"/>`;
@@ -6878,7 +6878,7 @@ function renderMiiPanel() {
       <div>
         <div class="mii-sec-label">Eye Style</div>
         ${miiTileGrid([
-          ['wii', 'Classic Wii'], ['wide_meme', 'Meme Stare'], ['dot', 'Button Dot'], ['half_smug', 'Smug'],
+          ['wii', 'Classic Oval'], ['wide_meme', 'Meme Stare'], ['dot', 'Button Dot'], ['half_smug', 'Smug'],
           ['happy', 'Happy ^ ^'], ['lash', 'Lashes'], ['intense', 'Serious'], ['void', 'Cursed']
         ], p.eyeStyle, 'eyeStyle', id => {
           if (id === 'happy') return `<path d="M8 17q5-8 10 0M26 17q5-8 10 0" stroke-width="3"/>`;
@@ -6905,7 +6905,7 @@ function renderMiiPanel() {
       <div>
         <div class="mii-sec-label">Nose Style</div>
         ${miiTileGrid([
-          ['triangle', 'Wii Hook'], ['button', 'Tiny Dot'], ['bulb', 'Big Bulb'],
+          ['triangle', 'Triangle Hook'], ['button', 'Tiny Dot'], ['bulb', 'Big Bulb'],
           ['hook', 'Long Hook'], ['line', 'Flat Bar'], ['snout', 'Snout']
         ], p.noseStyle, 'noseStyle', id => {
           if (id === 'button') return `<circle cx="22" cy="15" r="4" fill="#e6a985"/>`;
@@ -7032,12 +7032,12 @@ function openMiiMaker(isFirstTime = false, createNew = false) {
   miiPreviewEmote = 'curious';
   const hd = document.getElementById('miiModalHeading');
   if (hd) hd.textContent = miiIsFirstLaunch
-    ? 'welcome to your world! • name & create your wii mii'
-    : (miiCreateNewMode ? 'create new wii mii & replace active chibi' : 'wii mii channel • name & customize your chibi');
+    ? 'welcome to your world! • name & create your chibi'
+    : (miiCreateNewMode ? 'create new chibi & replace active companion' : 'chibi studio • name & customize your companion');
   const sb = document.getElementById('btnSaveMii');
   if (sb) sb.textContent = miiIsFirstLaunch
-    ? 'OK! Save Mii & Enter World'
-    : (miiCreateNewMode ? 'Create Chibi & Replace Current' : 'Save Mii Changes');
+    ? 'OK! Save Chibi & Enter World'
+    : (miiCreateNewMode ? 'Create Chibi & Replace Current' : 'Save Chibi Changes');
   const snb = document.getElementById('btnSaveNewMii');
   if (snb) snb.style.display = (miiIsFirstLaunch || miiCreateNewMode) ? 'none' : 'inline-block';
   const sInp = document.getElementById('miiStageNameInput');
@@ -8223,7 +8223,7 @@ async function addTodoFromUI() {
 
 document.getElementById('btnFocus').onclick = () => { openTimerModal(); };
 
-// ==================== TOMODACHI VOICE BLIPS, MII SHARE CODES & CROWD MODE ====================
+// ==================== CHIBI VOICE BLIPS, SHARE CODES & CROWD MODE ====================
 function speakMiiBlips(text, emote = 'curious') {
   try {
     const sfxScale = getEffectiveSfxScale();
@@ -8258,11 +8258,11 @@ function copyMiiShareCode() {
   delete clean.id;
   const json = JSON.stringify(clean);
   const b64 = btoa(unescape(encodeURIComponent(json))).split('+').join('-').split('/').join('_').replace(/=+$/, '');
-  const code = 'MII1:' + b64;
+  const code = 'CHIBI1:' + b64;
   const inp = document.getElementById('miiImportInput');
   if (inp) inp.value = code;
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(code).then(() => toast('copied Mii share code!')).catch(() => toast('code ready in box below — press Ctrl+C!'));
+    navigator.clipboard.writeText(code).then(() => toast('copied Chibi share code!')).catch(() => toast('code ready in box below — press Ctrl+C!'));
   } else {
     toast('code ready in box below — press Ctrl+C!');
   }
@@ -8271,10 +8271,13 @@ function copyMiiShareCode() {
 function importMiiShareCode() {
   const inp = document.getElementById('miiImportInput');
   const raw = (inp && inp.value || '').trim();
-  if (!raw) { toast('paste a MII1:... code first!'); return; }
+  if (!raw) { toast('paste a CHIBI1:... code first!'); return; }
   try {
     let jsonStr = raw;
-    if (raw.startsWith('MII1:')) {
+    if (raw.startsWith('CHIBI1:')) {
+      const b64 = raw.slice(7).replace(/-/g, '+').replace(/_/g, '/');
+      jsonStr = decodeURIComponent(escape(atob(b64)));
+    } else if (raw.startsWith('MII1:')) {
       const b64 = raw.slice(5).replace(/-/g, '+').replace(/_/g, '/');
       jsonStr = decodeURIComponent(escape(atob(b64)));
     }
@@ -8285,9 +8288,9 @@ function importMiiShareCode() {
     miiCreateNewMode = true;
     syncMiiPreviewAndWorld();
     selectMiiTab('body');
-    toast(`imported ${miiDraft.miiName || 'friend mii'}! click Save to apply!`);
+    toast(`imported ${miiDraft.miiName || 'friend chibi'}! click Save to apply!`);
   } catch (e) {
-    toast('invalid Mii share code.');
+    toast('invalid Chibi share code.');
   }
 }
 
@@ -9401,7 +9404,7 @@ syncRealTimeTheme();
 setInterval(syncRealTimeTheme, 15000);
 refreshState().then(() => { pollSpotify(); if (typeof updateScoreUI === 'function') updateScoreUI(); });
 
-// ==================== CHESS MINI-GAME (10 ELO TIERS INSPIRED BY CHESS.COM) ====================
+// ==================== CHESS MINI-GAME (10 ADAPTIVE ELO TIERS) ====================
 const CHESS_BOTS = [
   { elo: 250,  name: 'Pip',     ico: '🌱', title: 'Complete Beginner',  desc: 'Misses free captures & drops pieces often.', depth: 1, quiesce: 0, pst: 0.15, mob: 0,   pawn: 0,   endgame: 0,   noise: 650, blunder: 0.56, hangIgnore: 0.72, book: false, tt: false, budget: 60 },
   { elo: 400,  name: 'Breeze',  ico: '🐣', title: 'Novice',             desc: 'Notices obvious captures but falls for simple traps.', depth: 1, quiesce: 0, pst: 0.35, mob: 0,   pawn: 0,   endgame: 0,   noise: 380, blunder: 0.36, hangIgnore: 0.40, book: false, tt: false, budget: 80 },
