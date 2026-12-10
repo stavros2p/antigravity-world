@@ -1,66 +1,108 @@
 # 🌍 Antigravity World
 
-An open-source, comic-ink **3D Little-Planet Desktop Companion** for Windows.  
-Create your own custom **Wii-style Mii Chibi**, pick their personality vibe, watch them roam a real-time 3D globe around your cottage, campfire, pond, observatory, study desk, and music machine — and hang out together offline or online.
+**A zero-dependency 3D desktop companion & productivity workspace** — built with a native **C# (.NET)** Windows backend, a pure stdlib **Python 3** Linux/macOS server, a custom **Three.js** comic-ink 3D globe frontend, **hybrid local/cloud LLMs**, raw **IMAP/SMTP** & **RFC 5545 iCal** protocol parsers, and **8-player LAN/Cloudflare multiplayer**.
 
-## ✨ Key Features
+![Antigravity World 3D Workspace](assets/showcase-world.png)
 
-- **Wii Mii Channel Studio (`#modalMii`)**: First-time launch opens straight into a full 3D Wii-inspired character creator (real 3D head shapes, hair, brows, eyes, nose, mouth, glasses, height/weight, custom name, presets, multiple saved chibis, and shareable `MII1:...` copy/paste codes).
-- **Cozy Arcade HUD & 🎮 Apps Plaza**: Clean 4-pill top-left bar + 4 labeled corner buttons opening a Nintendo-style **Apps & Games Plaza** (`Higher or Lower`, `Field Journal`, `Mailbox`, `Mii Maker`, `3D Wardrobe`, `3D Tic-Tac-Toe`, `Weather`, `Day/Night Sky`, `Multiplayer Lobby`).
-- **Multi-Mii Crowd Mode & Organic Chibi Banter**: Toggle multiple saved chibis to wander and chat with each other on your globe, sharing curiosities from their Field Journal.
-- **Built-In 8-Player Lobbies (`🌐 solo` → `Create Lobby` / `Join Lobby`)**: Click **Create Lobby** for an instant 5-character code (`K7M2P`) hosted directly inside the app with automatic Wi-Fi LAN discovery (plus optional custom/Cloudflare Worker relay URL for friends across the internet).
-- **Multi-Genre Higher or Lower (124 Cards)**: Trivia across Music (Spotify plays), Movies (IMDb ratings), Games, Countries, Animals, or shuffled Mix with images.
-- **Encrypted Local Email Vault (`Mailbox`)**: Connect Gmail, Outlook (OAuth), Yahoo, or Custom IMAP/SMTP with optional `"stay logged in"` (Windows DPAPI `data/mail_vault.bin` / Linux `0600`). See [SECURITY.md](SECURITY.md).
+---
 
-## 🚀 Download & Play (Super Simple!)
+## 🎯 Why This Project Exists (Engineering Highlights)
 
-Pick just **one** download on the [Releases](../../releases/latest) page based on your PC:
+Antigravity World was designed to deliver an interactive 3D desktop environment with zero external package dependencies (`0` NuGet packages, `0` pip packages, single-binary distribution):
 
-- **Windows 10 / 11:** Download **`AntigravityWorld-Win.zip`**, unzip the **`AntigravityWorld`** folder, and double-click **`AntigravityWorld.exe`** inside it!
-- **Linux / macOS:** Download **`AntigravityWorld-Linux.zip`**, unzip the **`AntigravityWorld-Linux`** folder, and run `./Launch-Linux.sh` (or `python3 server.py`).
+| Area | What Was Built |
+| --- | --- |
+| **Native Windows Binary (`src/*.cs`)** | Multi-file C# backend (`AppCore.cs`, `AiBrain.cs`, `Calendar.cs`, `MediaAndRoom.cs`, `RamEmail.cs`) compiled via built-in `.NET` `csc.exe` with embedded frontend assets (`index.html`, `world.ico`, `hl_catalog.json`, `three.min.js`) into a portable `.exe`. |
+| **Cross-Platform Parity (`server.py`)** | Full Python 3.8+ standard-library mirror of the C# HTTP router, AI orchestration, weather geocoding, `.ics` parser, email client, and room server for Linux & macOS. |
+| **Custom 3D Engine (`index.html`)** | Spherical Three.js miniature planet with comic-ink silhouette shaders, procedural 3D Mii-style avatar customization & shareable `MII1:...` presets, day/night celestial lighting, and dynamic weather particle physics. |
+| **Raw Email Protocol & Vault (`src/RamEmail.cs`)** | Direct TLS IMAP/SMTP implementation featuring RFC 3501 Modified UTF-7 folder decoding (e.g., non-ASCII Gmail labels), RFC 2047 folded header decoding, multipart Quoted-Printable cleanup, and **Windows DPAPI** encrypted local credential storage (`data/mail_vault.bin`). |
+| **Calendar & Google `.ics` Sync (`src/Calendar.cs`)** | Built-in monthly planner + RFC 5545 `.ics` feed parser with UTC/`TZID` local timezone conversion, `RRULE` recurrence expansion (`DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY`), and live in-world notification banners with snooze. |
+| **8-Player Real-Time Relay (`relay/`)** | Instant 5-character lobby codes supporting Wi-Fi LAN discovery, standalone C#/PowerShell/Python relay mode (`-Relay` / `--relay`), or serverless **Cloudflare Workers + Durable Objects** (`relay/cloudflare-worker.js`). |
+| **Hybrid AI Router (`src/AiBrain.cs`)** | Connects to Google Gemini (with optional Google Search grounding) **or** runs 100% offline via local **Ollama** / **LM Studio** (OpenAI-compatible `/v1/chat/completions`), complete with multi-provider weather and trivia image fallbacks. |
 
-### Optional: Building From Source (Windows)
-1. Clone or download this repository.
-2. Double-click **`Launch Antigravity World.bat`**, or run `package_release.ps1` to rebuild `dist/AntigravityWorld-Win.zip` and `dist/AntigravityWorld-Linux.zip`:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\package_release.ps1
-   ```
-3. On your first launch, the **Wii Mii Studio** opens automatically so you can design, name, and pick up to 5 interests for your chibi.
+---
 
-## 🐧 Running Linux / macOS Commands
+## ✨ Feature Gallery
 
-Requires only standard **Python 3** (`python3`, no `pip install` needed):
+### 1. Planet Apps, Productivity & In-World Widgets
+- **Calendar & Google Calendar Sync**: Monthly grid view, local event scheduling with custom lead reminders (`0`–`30m`), optional Google Calendar Secret iCal (`.ics`) auto-sync, and live top-right event popups (`Snooze 5m`, `Open`, `Dismiss`).
+- **Connectable Multi-List To-Do Boards**: Floating draggable board supporting multiple named lists (`+ Create & Connect`), side-by-side linked views, inline renaming, and automatic persistence across restarts.
+- **Custom Timers & World Clock**: Configurable hours/minutes/seconds countdowns (`Timer`) alongside a live bottom-left clock with 12h/24h formatting and instant timezone switching.
+- **Personal Email (`Mailbox`) & Notes**: Clean inbox reader with expandable full message bodies, spam cleanup, chibi email drafting, and personal workspace notes.
+- **Live Weather Sky Sync**: Multi-provider geocoding & transliteration (`Open-Meteo` → `Nominatim` → `wttr.in`) driving live rain, snow, cloud, and thunderstorm shaders on the globe.
+
+| Planet Apps Launcher | Calendar & Google `.ics` Sync |
+| --- | --- |
+| ![Planet Apps](assets/showcase-apps.png) | ![Calendar & World Reminders](assets/showcase-calendar.png) |
+
+### 2. Games, Audio & Interactive 3D Companion
+- **2D Chess • 10 Elo Bots**: Complete legal move generator (castling, en passant, promotions, check/mate detection) with 10 offline AI personalities spanning 250–2400+ Elo.
+- **Higher or Lower (12 Genres / 250 Cards)**: Play across Music, Movies, TV & Anime, Game Sales, Countries, Animals, Pokémon, Space, Cars, Landmarks, and YouTube using multi-source live art resolution (`Wikipedia pilicense=any`, `Wikimedia Commons`, `iTunes`, `Steam`, `CheapShark`, `PokeAPI`, `FlagCDN`).
+- **3D Tic-Tac-Toe** inside the globe's cottage + **World Music Mixer & YouTube Mini-Player** + **Spotify Desktop/OAuth Sync** + **Curiosity Field Journal**.
+
+---
+
+## 🚀 Quick Start
+
+Download the latest archive from the [Releases](../../releases/latest) page:
+
+### Windows 10 / 11
+1. Download **`AntigravityWorld-Win.zip`** and extract it.
+2. Double-click **`AntigravityWorld.exe`** (or **`Launch Antigravity World.bat`**).
+3. On first launch, the **Character Studio** opens automatically so you can design your avatar and select up to 5 interests.
+
+### Linux / macOS
+Requires only **Python 3.8+** (`python3`, no `pip install` needed):
 ```bash
+unzip AntigravityWorld-Linux.zip
 cd AntigravityWorld-Linux
 chmod +x Launch-Linux.sh Launch-Linux-Relay.sh
 ./Launch-Linux.sh
 ```
-*(Use `./Launch-Linux-Relay.sh` or `python3 server.py --relay` to host an 8-player room relay on port `45888`.)*
 
-## 🌐 Testing Multiple Worlds with Friends
+---
 
-1. **Host a Relay** (pick either option):
-   - **Self-hosted**: Double-click **`Launch Relay Server.bat`** (or deploy `cloudflared tunnel --url http://127.0.0.1:45888` to get a quick HTTPS link).
-   - **Free Cloudflare Worker**: `cd relay && npx wrangler deploy` for an always-on public relay URL.
-2. In Antigravity World, click **🌐 solo** (top-left) or the globe dock button, paste the Relay URL, pick a **Room Code** (up to **8 chibis**), and share that Room Code + Relay URL with your friends!
+## 🛠️ Building & Testing From Source (Windows)
 
-## 📦 Publishing Releases on GitHub
+```powershell
+# Compile pure native C# desktop app & generate Win/Linux/Source release archives
+powershell -ExecutionPolicy Bypass -File .\package_release.ps1
 
-Push this repository (never includes `data/`) and trigger `.github/workflows/release.yml` (push tag `v1.0.0` or click **Actions → Run workflow**) to auto-generate a GitHub Releases download page with `AntigravityWorld.exe` and `AntigravityWorld-Win.zip`.
+# Run backend startup smoke test
+powershell -ExecutionPolicy Bypass -File .\Start-AntigravityWorld.ps1 -SmokeTest
+```
+
+### 🌐 Running Your Own 8-Player Relay Server
+1. **Self-hosted**: Double-click **`Launch Relay Server.bat`**, run `AntigravityWorld.exe -Relay`, or run `./Launch-Linux-Relay.sh` (`python3 server.py --relay` on port `45888`).
+2. **Cloudflare Workers (Serverless)**:
+   ```bash
+   cd relay
+   npx wrangler deploy
+   ```
+3. Open **Multi World** in the bottom dock, paste your Relay URL (or host directly), and share your 5-character room code with up to 8 friends.
+
+---
 
 ## 🧱 Architecture
 
-| File | Role |
+| Path | Responsibility |
 | --- | --- |
-| `src/*.cs` | Pure native C# backend compiled into `AntigravityWorld.exe` (Windows HTTP server, AI router, weather, RAM-only mail, 8-player room sync + `-Relay`) |
-| `server.py` / `Launch-Linux.sh` | Cross-platform Python 3 stdlib backend & launcher for **Linux / macOS** (supports 8-player rooms, `--relay`, AI, weather, focus, IMAP/SMTP) |
-| `Start-AntigravityWorld.ps1` | Standalone Windows PowerShell script alternative used by `Launch Antigravity World.bat` |
-| `index.html` | Three.js 3D comic planet, Wii Mii procedural rig & studio, 8-player remote Mii renderer, weather particles, synth/music sequencer, Pomodoro timer, and HUD |
-| `relay-server.ps1` | Lightweight self-hosted 8-player RAM-only HTTP room relay (or use `AntigravityWorld.exe -Relay`) |
-| `relay/cloudflare-worker.js` | Free-tier Cloudflare Workers + Durable Objects room relay (`npx wrangler deploy`) |
-| `build_exe.ps1` / `package_release.ps1` | Compiles native `AntigravityWorld.exe` using Windows built-in `.NET` `csc.exe` and creates release archives |
-| `SECURITY.md` | RAM-only credential lifecycle and privacy guarantees |
+| `src/AppCore.cs` | Native HTTP listener (`/api/*`), JSON array normalizer, Windows app window & Edge profile config, desktop/startup shortcuts |
+| `src/AiBrain.cs` | Gemini / Ollama / LM Studio routing, autonomous curiosity loop, multi-list To-Do persistence, multi-provider Weather & HL art resolvers |
+| `src/Calendar.cs` | Local calendar CRUD + RFC 5545 `.ics` parser (`DTSTART`/`TZID`/`UTC`/`RRULE` recurrence expansion) |
+| `src/RamEmail.cs` | Direct TLS IMAP/SMTP client, mUTF-7 folder decoding, MIME/QP UTF-8 parser, Windows DPAPI local mail vault |
+| `src/MediaAndRoom.cs` | Spotify Desktop + OAuth tracker, Deezer/iTunes/YouTube song resolver, 8-player room sync & crowd chatter |
+| `server.py` | Cross-platform Python 3 stdlib backend mirroring all API routes & relay mode |
+| `Start-AntigravityWorld.ps1` | Standalone PowerShell Windows fallback server & smoke-test harness |
+| `index.html` | Self-contained Three.js 3D scene, Staunton SVG Chess engine, audio/sequencer HUD, modals, and live notification scheduler |
+| `relay/` | Cloudflare Workers + Durable Objects relay implementation (`cloudflare-worker.js`, `wrangler.toml`) |
+| `build_exe.ps1` / `package_release.ps1` | Zero-dependency `.NET` `csc.exe` native compiler & multi-platform release bundler |
+| `SECURITY.md` | Credential encryption, RAM-only session options, and local privacy architecture |
+
+---
+
+## 🔐 Security & Privacy
+All user configuration, To-Do boards, notes, local calendar events, and encrypted email credentials stay on your machine under `data/` (excluded via `.gitignore`). See [SECURITY.md](SECURITY.md) for full details on DPAPI / `0600` credential handling.
 
 ## 📜 License
-
 Released under the [MIT License](LICENSE).
