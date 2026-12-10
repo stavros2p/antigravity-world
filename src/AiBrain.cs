@@ -445,7 +445,7 @@ namespace AntigravityWorld
                 catch { }
             }
 
-            string imgUrl = "", apiName = query, apiSet = "Pokémon TCG", apiLow = "", apiTrend = "";
+            string imgUrl = "", apiName = query, apiSet = "Collectible TCG", apiLow = "", apiTrend = "";
             double apiNum = 0.0;
             if (hitCols != null)
                 imgUrl = ResolveTcgCsvImage(hitCols[iName], iSet >= 0 ? hitCols[iSet] : "", iNum >= 0 ? hitCols[iNum] : "", iLang >= 0 ? hitCols[iLang] : "EN");
@@ -496,7 +496,7 @@ namespace AntigravityWorld
             {
                 return new Dictionary<string, object>
                 {
-                    { "ok", true }, { "game", "Pokémon" },
+                    { "ok", true }, { "game", "Collectible TCG" },
                     { "name", hitCols[iName] + " #" + (iNum >= 0 ? hitCols[iNum] : "") },
                     { "subtitle", (iSet >= 0 ? hitCols[iSet] : "") + " (" + (iLang >= 0 ? hitCols[iLang] : "EN") + " • In Your Local Portfolio!)" },
                     { "lowestEur", "€" + (iLow >= 0 ? hitCols[iLow] : "0") },
@@ -513,13 +513,13 @@ namespace AntigravityWorld
                 if (string.IsNullOrEmpty(apiTrend)) apiTrend = apiLow;
                 return new Dictionary<string, object>
                 {
-                    { "ok", true }, { "game", "Pokémon" }, { "name", apiName }, { "subtitle", apiSet + " • Cardmarket EU" },
+                    { "ok", true }, { "game", "Collectible TCG" }, { "name", apiName }, { "subtitle", apiSet + " • Price Guide" },
                     { "lowestEur", apiLow }, { "trendEur", apiTrend }, { "numericPrice", apiNum },
-                    { "volume", "Cardmarket EUR" }, { "imageUrl", imgUrl },
+                    { "volume", "EUR Price Guide" }, { "imageUrl", imgUrl },
                     { "marketUrl", "https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=" + Uri.EscapeDataString(query) }
                 };
             }
-            return new Dictionary<string, object> { { "ok", false }, { "error", "Could not find Pokémon card '" + query + "'." } };
+            return new Dictionary<string, object> { { "ok", false }, { "error", "Could not find collectible card '" + query + "'." } };
         }
 
         internal static Dictionary<string, object> LookupMarketItem(string game, string q)
@@ -597,7 +597,7 @@ namespace AntigravityWorld
             }
             else if (src == "poke" && !string.IsNullOrEmpty(Str(it, "dex")))
             {
-                imgUrl = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/" + Str(it, "dex") + ".png";
+                imgUrl = "";
             }
             else if (src == "itunes" || src == "itunes_movie" || src == "itunes_tv" || genre == "tv" || genre == "movies" || genre == "music")
             {
@@ -747,7 +747,7 @@ namespace AntigravityWorld
             string g = (genre ?? "mix").Trim().ToLowerInvariant();
             if (g == "mix" || g == "all")
             {
-                var genres = new[] { "music", "movies", "tv", "games", "countries", "animals", "pokemon", "space", "cars", "landmarks", "youtube" };
+                var genres = new[] { "music", "movies", "tv", "games", "countries", "animals", "mountains", "space", "cars", "landmarks", "youtube" };
                 g = genres[Rng.Next(genres.Length)];
             }
             var excl = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

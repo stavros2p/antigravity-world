@@ -23,7 +23,7 @@ namespace AntigravityWorld
 {
     internal static partial class App
     {
-        internal const string AppVersion = "1.0.47";
+        internal const string AppVersion = "1.0.48";
         internal static readonly object FileLock = new object();
         internal static readonly object StateLock = new object();
         internal static readonly object CacheLock = new object();
@@ -219,9 +219,9 @@ namespace AntigravityWorld
             return new object[]
             {
                 new Dictionary<string, object> { { "id", "classic_midnight" }, { "name", "Midnight Sketch Cloak" }, { "note", "Signature cozy indigo comic outfit" }, { "cloakColor", "#2d264c" }, { "trimColor", "#e06d53" }, { "eyeColor", "#f9f5d7" }, { "hat", "none" }, { "accessory", "none" }, { "unusual", "none" }, { "creator", "Original" } },
-                new Dictionary<string, object> { { "id", "trader_fedora" }, { "name", "TF2 Mann Co. High-Roller" }, { "note", "Burning Flames Unusual for checking steam keys!" }, { "cloakColor", "#5c3d2e" }, { "trimColor", "#e6b84c" }, { "eyeColor", "#fff1b8" }, { "hat", "tophat" }, { "accessory", "bowtie" }, { "unusual", "flames" }, { "creator", "Original" } },
+                new Dictionary<string, object> { { "id", "trader_fedora" }, { "name", "High-Roller Top Hat" }, { "note", "Warm amber & gilded flames studio collector fit" }, { "cloakColor", "#5c3d2e" }, { "trimColor", "#e6b84c" }, { "eyeColor", "#fff1b8" }, { "hat", "tophat" }, { "accessory", "bowtie" }, { "unusual", "flames" }, { "creator", "Original" } },
                 new Dictionary<string, object> { { "id", "cozy_pajamas" }, { "name", "Rainy Matcha PJs" }, { "note", "Soft sleepy mint robe & nightcap" }, { "cloakColor", "#284d46" }, { "trimColor", "#95d5b2" }, { "eyeColor", "#e9f5db" }, { "hat", "sleepcap" }, { "accessory", "scarf" }, { "unusual", "stars" }, { "creator", "Original" } },
-                new Dictionary<string, object> { { "id", "pokemon_ace" }, { "name", "Pikachu Volt Hoodie" }, { "note", "Electric golden hoodie & crown" }, { "cloakColor", "#d9a426" }, { "trimColor", "#2b2b2b" }, { "eyeColor", "#ffffff" }, { "hat", "crown" }, { "accessory", "star_pin" }, { "unusual", "stars" }, { "creator", "Original" } },
+                new Dictionary<string, object> { { "id", "pokemon_ace" }, { "name", "Volt Crown Hoodie" }, { "note", "Electric golden hoodie & crown" }, { "cloakColor", "#d9a426" }, { "trimColor", "#2b2b2b" }, { "eyeColor", "#ffffff" }, { "hat", "crown" }, { "accessory", "star_pin" }, { "unusual", "stars" }, { "creator", "Original" } },
                 new Dictionary<string, object> { { "id", "artist_beret" }, { "name", "Crimson Easel Painter" }, { "note", "Warm crimson studio smock + French beret" }, { "cloakColor", "#7a2e40" }, { "trimColor", "#f4d19b" }, { "eyeColor", "#fff8dc" }, { "hat", "beret" }, { "accessory", "scarf" }, { "unusual", "hearts" }, { "creator", "Original" } },
                 new Dictionary<string, object> { { "id", "lo_fi_dj" }, { "name", "Lo-Fi Cassette Vibes" }, { "note", "Neon dusk headphones + floating music notes" }, { "cloakColor", "#1f3a5f" }, { "trimColor", "#4cc9f0" }, { "eyeColor", "#a8f9ff" }, { "hat", "headphones" }, { "accessory", "glasses" }, { "unusual", "notes" }, { "creator", "Original" } },
                 new Dictionary<string, object> { { "id", "research_nerd" }, { "name", "Midnight Scholar Coat" }, { "note", "Round study glasses + wizard hat for wiki rabbit holes" }, { "cloakColor", "#3a2d4c" }, { "trimColor", "#c8a2f2" }, { "eyeColor", "#fff3b0" }, { "hat", "wizard" }, { "accessory", "glasses" }, { "unusual", "stars" }, { "creator", "Original" } },
@@ -977,7 +977,7 @@ namespace AntigravityWorld
                     SaveJsonFile(MemoriesPath, mem);
                     return new Dictionary<string, object> { { "ok", true }, { "miiProfile", found }, { "state", GetStatePayload() } };
                 }
-                return new Dictionary<string, object> { { "ok", false }, { "error", "Mii not found" }, { "state", GetStatePayload() } };
+                return new Dictionary<string, object> { { "ok", false }, { "error", "Chibi not found" }, { "state", GetStatePayload() } };
             }
             string did = Str(reqObj, "deleteId");
             if (!string.IsNullOrEmpty(did))
